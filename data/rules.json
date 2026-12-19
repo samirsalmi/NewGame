@@ -1,0 +1,46 @@
+{
+  "note": "Rules for the first playable version that are not in the economy sheet yet. All values are starting values to tune in playtests.",
+  "start_coins": 100,
+  "start_energy": 100,
+  "board_columns": 7,
+  "board_rows": 9,
+  "start_open_cells": 49,
+  "cells_for_sale_level": 5,
+  "cell_price": 100,
+  "free_tap_hours": 4,
+  "energy_pack_amount": 20,
+  "energy_pack_first_price": 50,
+  "customer_seats": [
+    {
+      "level": 1,
+      "seats": 3
+    },
+    {
+      "level": 4,
+      "seats": 4
+    },
+    {
+      "level": 6,
+      "seats": 5
+    }
+  ],
+  "next_customer_seconds": [
+    3,
+    5
+  ],
+  "order_min_tier": 2,
+  "dish_order_share": {
+    "start": 0.2,
+    "per_level": 0.05,
+    "max": 0.6
+  },
+  "xp_per_coin": 1.0,
+  "level_gift_energy": 20,
+  "level_gift_coins_per_level": 10,
+  "v1_shops": [
+    "greengrocer"
+  ],
+  "v1_stations": [
+    "cutting_board"
+  ]
+}

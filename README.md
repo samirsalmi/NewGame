@@ -6,6 +6,43 @@ A casual merge-and-cook game for Android, built in Godot 4. Customers come into 
 - Economy sheet: https://claude.ai/artifact/H3WUa9hdMVo8xKhg65UVpb
 - Execution plan: https://claude.ai/artifact/DKPmi2WW3H5gLdYQMtaM7r
 
+## Play the first version
+
+1. Install [Godot 4.3 or later](https://godotengine.org/download) (the standard build, no .NET needed).
+2. Open Godot, choose **Import**, and pick this folder's `project.godot`. The first open takes a moment while Godot imports the pictures.
+3. Press **F5** (or the play button). The game opens in a phone-shaped window; the mouse stands in for your finger.
+
+To try it on an Android phone, use **Project > Export** with an Android preset. In the preset's **Resources** tab, add `data/*.json` to "Filters to export non-resource files", or the game won't find its data.
+
+## What's in v1
+
+The first playable version covers levels 1 to 9 of the execution plan, with the art that's already done: the Greengrocer, the fruit and vegetable chains, the cutting board and its four salads.
+
+- **Board:** 7 × 9 cells, 49 open at the start. Drag an item onto an empty cell to move it, onto an identical item to merge them into the next tier, or onto a different item to swap. Top-tier items and dishes don't merge. Tap an item to see its chain, value and what it merges into.
+- **Greengrocer:** tap it for a random fruit or vegetable (3 coins and 1 energy; one free tap every 4 hours). The item lands in the empty cell nearest the shop. Long press for its chains and drop chances.
+- **Cutting board:** drag ingredients onto it, one per chain. When they match an unlocked recipe the dish appears on the board at once. Combinations that aren't a recipe are refused with a message; tap a filled slot to take the ingredient back. The Recipes button shows every recipe, locked or not, and what you have.
+- **Customers:** 3 seats (4 at level 4, 5 at level 6). Each asks for one item from tier 2 up, or a dish, more often dishes as you level. Drag what they want onto them to get paid (150% of an item's value, or the dish's price) and earn XP. Tap X to send one away; someone new arrives 3 to 5 seconds later. At least one order can always be filled from the board or with one more merge. A green dot marks items a customer wants.
+- **Levels:** XP from orders. Each level gives 20 energy and some coins; new recipes at 3, 5 and 8, seats at 4 and 6, extra board cells for sale from level 5.
+- **Energy:** up to 100, +1 every 2 minutes, also while the game is closed. Packs of 20 in the store cost 50 coins, doubling with each pack bought the same day.
+- **Saving:** progress saves after every change and when the app goes to the background. Menu > Start a new game wipes it.
+
+### Not in v1 yet
+
+Sound and vibration, the UI kit art (buttons and panels are plain placeholders), the guided first 5 minutes, the juicer and stove, the herb stall, shop upgrades, the farm, and customer characters (customers are coloured cards for now).
+
+### Where the numbers live
+
+Everything comes from `data/`. Two files are new in v1 and hold starting values to tune in playtests: `data/rules.json` (starting coins and energy, seats, board size, cell and energy pack prices, how often customers ask for dishes) and `data/levels.json` (XP per level, aimed at level 10 in about an hour).
+
+### Code
+
+| File | What it does |
+|---|---|
+| `scripts/game_data.gd` | Autoload `GameData`: reads `data/*.json`, answers questions about items, chains, shops, dishes |
+| `scripts/game_state.gd` | Autoload `GameState`: the player's progress and every rule that changes it, plus saving |
+| `scripts/main.gd` | The game screen and its panels, built in code from the data |
+| `scripts/cell.gd`, `customer_card.gd`, `shop_tile.gd`, `station_panel.gd` | The board cell, customer, shop and station pieces |
+
 ## Folders
 
 | Folder | What is in it |
@@ -18,7 +55,8 @@ A casual merge-and-cook game for Android, built in Godot 4. Customers come into 
 | `assets/ui/` | UI kit (icons, buttons, panels) |
 | `assets/farm/` | Farm art for later (crop growth stages) |
 | `assets/unused/` | Cut sprites from early sheets that don't fit the current design, kept in case |
-| `data/` | Game data: items, chains, shops, stations, dishes, settings |
+| `data/` | Game data: items, chains, shops, stations, dishes, settings, v1 rules, levels |
+| `scripts/`, `scenes/` | The game code and its one scene |
 | `tools/` | Scripts that cut sheets and report missing art |
 | `docs/` | How to add art, and the generated asset status |
 
