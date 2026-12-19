@@ -22,7 +22,6 @@ var _hovering := false
 func _init() -> void:
 	custom_minimum_size = Vector2(206, 300)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	tooltip_text = "Compost bin"
 	add_theme_stylebox_override("panel", UiKit.art_box("panel", 12, 10))
 	_empty_tex = Juice.texture("compost_empty")
 	_full_tex = Juice.texture("compost_full")

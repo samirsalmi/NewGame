@@ -13,10 +13,21 @@ const Juice := preload("res://scripts/juice.gd")
 const CompostBinScript := preload("res://scripts/compost_bin.gd")
 const DockCarouselScript := preload("res://scripts/dock_carousel.gd")
 const InfoStripScript := preload("res://scripts/info_strip.gd")
+const MenuButtonScript := preload("res://scripts/menu_button.gd")
 
 const CELL_SIZE := 136
 const MAX_SEATS := 6
 const INK := Color("1f3a56")
+const BROWN := Color("4a2c1a")       # the dark brown outline and text of the glossy look
+const HONEY := Color("c98a4b")
+const CREAM := Color("fff4dc")
+const PILL_HEIGHT := 104.0           # the pill art's own height
+const PILL_KNOB := Vector2(51, 50)   # centre of the round knob at the pill art's left end
+const PILL_ICON := 80.0
+const PANEL_WIDTH := 940.0
+const CLOSE_SIDE := 104.0
+const SOFT := Color("8a6a4f")        # quieter brown text in panels
+const GOLD := Color("a5650f")        # prices and gifts in panels
 
 var _cells: Array = []
 var _cards: Array = []
@@ -27,7 +38,6 @@ var _shop_carousel: Control      # one stall at a time; swipe up or down for the
 var _station_carousel: Control   # one station at a time, the same way
 var _info: Control
 var _selected := -1             # the board cell whose item is selected, or -1
-var _level_label: Label
 var _level_number: Label
 var _xp_bar: ProgressBar
 var _xp_text: Label
@@ -76,6 +86,7 @@ func _ready() -> void:
 	_fx = Control.new()
 	_fx.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fx.z_index = 55   # confetti and flying coins pass over open panels
 	add_child(_fx)
 	add_child(_sunlight())
 	_build_toast()
@@ -108,10 +119,32 @@ func _process(delta: float) -> void:
 
 func _build_top_bar() -> Control:
 	var bar := HBoxContainer.new()
-	bar.add_theme_constant_override("separation", 12)
+	bar.add_theme_constant_override("separation", 14)
 	bar.alignment = BoxContainer.ALIGNMENT_CENTER
 
-	# Level: a gold-framed shield with the number, then the XP bar
+	# Level: the gold shield with the number sits on the left end of the XP
+	# bar, and the bar stops short of the coins so the two don't touch.
+	var level := Control.new()
+	level.custom_minimum_size = Vector2(220, 104)
+	level.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	level.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_xp_bar = ProgressBar.new()
+	_xp_bar.show_percentage = false
+	_xp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_xp_bar.anchor_right = 1.0
+	_xp_bar.anchor_top = 0.5
+	_xp_bar.anchor_bottom = 0.5
+	_xp_bar.offset_left = 58
+	_xp_bar.offset_right = -12
+	_xp_bar.offset_top = -22
+	_xp_bar.offset_bottom = 22
+	_xp_text = UiKit.label("", 22, Color.WHITE, true)
+	_xp_text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_xp_text.offset_left = 30   # centred in the part the shield doesn't cover
+	_xp_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_xp_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_xp_bar.add_child(_xp_text)
+	level.add_child(_xp_bar)
 	var badge := Juice.picture("level_shield", Vector2(92, 104))
 	_level_number = UiKit.label("1", 42, Color.WHITE, true)
 	_level_number.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -120,28 +153,8 @@ func _build_top_bar() -> Control:
 	_level_number.offset_top = 10
 	_level_number.add_theme_color_override("font_outline_color", Color("1d4f80"))
 	badge.add_child(_level_number)
-	bar.add_child(badge)
-
-	var level_box := VBoxContainer.new()
-	level_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	level_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	level_box.add_theme_constant_override("separation", 2)
-	_level_label = UiKit.label("", 30, INK)
-	_level_label.add_theme_font_override("font", UiKit.FONT_BOLD)
-	_level_label.add_theme_color_override("font_outline_color", Color.WHITE)
-	_level_label.add_theme_constant_override("outline_size", 8)
-	_level_label.clip_text = true  # never pushes the buttons off a narrow screen
-	level_box.add_child(_level_label)
-	_xp_bar = ProgressBar.new()
-	_xp_bar.show_percentage = false
-	_xp_bar.custom_minimum_size = Vector2(0, 40)
-	_xp_text = UiKit.label("", 22, Color.WHITE, true)
-	_xp_text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_xp_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_xp_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_xp_bar.add_child(_xp_text)
-	level_box.add_child(_xp_bar)
-	bar.add_child(level_box)
+	level.add_child(badge)
+	bar.add_child(level)
 
 	_coins_button = _resource_pill("coin")
 	_coins_button.pressed.connect(_show_store)
@@ -150,28 +163,25 @@ func _build_top_bar() -> Control:
 	_energy_button.pressed.connect(_show_store)
 	bar.add_child(_energy_button)
 
-	var menu := Button.new()
-	menu.tooltip_text = "Menu"
-	UiKit.style_button(menu, "blue", 0, 0)
-	menu.custom_minimum_size = Vector2(84, 84)
-	var lines := GlyphScript.new("menu", 42.0)
-	lines.position = Vector2(21, 14)
-	menu.add_child(lines)
+	var menu := MenuButtonScript.new()
 	menu.pressed.connect(_show_menu)
 	bar.add_child(menu)
 	return bar
 
 
-## A thick cream pill for coins or energy, the big icon breaking out of its
-## left end and a green plus at the right that opens the store.
+## A thick cream pill for coins or energy: the icon sits in the round knob at
+## its left end and a green plus at the right opens the store. The pill keeps
+## the art's own height, so the knob stays round.
 func _resource_pill(kind: String) -> Button:
 	var pill := Button.new()
+	pill.custom_minimum_size = Vector2(0, PILL_HEIGHT)
+	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for state in ["normal", "hover", "pressed", "hover_pressed"]:
 		var face := Juice.box("pill", 0, 0)
-		face.content_margin_left = 82
-		face.content_margin_right = 52
+		face.content_margin_left = 100
+		face.content_margin_right = 50
 		face.content_margin_top = 4
-		face.content_margin_bottom = 8
+		face.content_margin_bottom = 10
 		if state.begins_with("hover") or state == "pressed":
 			face.modulate_color = Color(0.94, 0.94, 0.9)
 		pill.add_theme_stylebox_override(state, face)
@@ -179,9 +189,10 @@ func _resource_pill(kind: String) -> Button:
 	pill.add_theme_font_override("font", UiKit.FONT_BOLD)
 	pill.add_theme_font_size_override("font_size", 36)
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
-		pill.add_theme_color_override(state, INK)
+		pill.add_theme_color_override(state, BROWN)
 	pill.add_theme_constant_override("outline_size", 0)
-	var icon := GlyphScript.new(kind, 92.0)
+	var icon := GlyphScript.new(kind, PILL_ICON)
+	icon.position = PILL_KNOB - icon.size / 2.0
 	pill.add_child(icon)
 	var plus := Control.new()
 	plus.size = Vector2(40, 40)
@@ -191,13 +202,12 @@ func _resource_pill(kind: String) -> Button:
 		plus.draw_circle(c + Vector2(0, 2), 19, Color("2e7d1e"))
 		plus.draw_circle(c, 19, Color("6cc24a"))
 		plus.draw_circle(c + Vector2(-5, -6), 6, Color(1, 1, 1, 0.45))
-		plus.draw_arc(c, 19, 0, TAU, 32, Color("4a2c1a"), 2.5, true)
+		plus.draw_arc(c, 19, 0, TAU, 32, BROWN, 2.5, true)
 		plus.draw_line(c - Vector2(10, 0), c + Vector2(10, 0), Color.WHITE, 6.0, true)
 		plus.draw_line(c - Vector2(0, 10), c + Vector2(0, 10), Color.WHITE, 6.0, true))
 	pill.add_child(plus)
 	pill.resized.connect(func():
-		icon.position = Vector2(-18, (pill.size.y - icon.size.y) / 2.0 - 4)
-		plus.position = Vector2(pill.size.x - 46, (pill.size.y - 40) / 2.0 - 2))
+		plus.position = Vector2(pill.size.x - 46, PILL_KNOB.y - 20))
 	return pill
 
 
@@ -261,7 +271,7 @@ func _build_dock() -> Control:
 	for station_id in GameState.owned_stations:
 		var station := StationPanelScript.new()
 		station.setup(station_id)
-		station.recipes_requested.connect(_show_recipes)
+		station.opened.connect(_show_station)
 		_station_carousel.add_page(station)
 		_stations.append(station)
 	_bin = CompostBinScript.new()
@@ -278,7 +288,6 @@ func _build_info_row() -> Control:
 	_info.info_requested.connect(_show_item)
 	row.add_child(_info)
 	var organize := TextureButton.new()
-	organize.tooltip_text = "Organize: line up matching items"
 	organize.texture_normal = Juice.texture("organize_basket")
 	organize.ignore_texture_size = true
 	organize.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
@@ -346,6 +355,7 @@ func _build_toast() -> void:
 	_toast_label.custom_minimum_size = Vector2(760, 0)
 	_toast.add_child(_toast_label)
 	_toast.modulate.a = 0.0
+	_toast.z_index = 60
 	add_child(_toast)
 
 
@@ -386,7 +396,6 @@ func _select(index: int) -> void:
 
 func _refresh_top_bar() -> void:
 	_level_number.text = str(GameState.level)
-	_level_label.text = "Level %d" % GameState.level
 	_xp_text.text = "%d / %d XP" % [GameState.xp, GameData.xp_to_next(GameState.level)]
 	_xp_bar.max_value = GameData.xp_to_next(GameState.level)
 	_xp_bar.value = GameState.xp
@@ -429,7 +438,7 @@ func _on_served(seat: int, coins: int, xp: int) -> void:
 ## Coins burst out of a point, hang for a moment, then arc to the coin counter,
 ## which bounces as they land.
 func _fly_coins(from: Vector2, count: int) -> void:
-	var target := _coins_button.get_global_rect().position + Vector2(26, _coins_button.size.y / 2.0)
+	var target := _coins_button.get_global_rect().position + PILL_KNOB
 	Juice.sparkle_burst(_fx, from, 6, 150.0, 70.0)
 	for k in count:
 		var coin := GlyphScript.new("coin", 64.0)
@@ -518,15 +527,18 @@ func _on_cell_tapped(index: int) -> void:
 
 # --- Panels ----------------------------------------------------------------
 
-## Shows a panel over the screen. A tap outside it, or Close, closes it.
+## Shows a panel over the screen, in the glossy look: a honey-wood frame round
+## a cream card, the title on a red ribbon across its top edge and a round red
+## X on its top-right corner. A tap outside it, or the X, closes it.
 func _open_panel(title: String, body: Control) -> void:
 	_close_panel(false)
 	_overlay = Control.new()
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_overlay.z_index = 50   # over the bouncing badges and ready ticks
 	add_child(_overlay)
 
 	var dim := ColorRect.new()
-	dim.color = Color(0.12, 0.04, 0.12, 0.55)
+	dim.color = Color(0.17, 0.08, 0.03, 0.62)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.gui_input.connect(func(event: InputEvent):
 		if event is InputEventMouseButton and not event.pressed:
@@ -537,52 +549,74 @@ func _open_panel(title: String, body: Control) -> void:
 	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overlay.add_child(centre)
+	# A plain holder, so the ribbon and the X can stick out past the frame
+	var holder := Control.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	centre.add_child(holder)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(940, 0)
-	centre.add_child(panel)
-	var stack := VBoxContainer.new()
-	stack.add_theme_constant_override("separation", 20)
-	panel.add_child(stack)
-
-	# Title on a tangerine ribbon
-	var ribbon := PanelContainer.new()
-	ribbon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var ribbon_style := UiKit.art_box("button_blue", 44, 6)
-	ribbon_style.content_margin_bottom = 6 + UiKit.BUTTON_LIP
-	ribbon.add_theme_stylebox_override("panel", ribbon_style)
-	var heading := UiKit.label(title, 48, Color.WHITE, true)
-	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ribbon.add_child(heading)
-	stack.add_child(ribbon)
+	panel.custom_minimum_size = Vector2(PANEL_WIDTH, 0)
+	var frame := Juice.box("order_frame", 64, 50)
+	frame.content_margin_top = 92        # room under the title ribbon
+	frame.content_margin_bottom = 58
+	panel.add_theme_stylebox_override("panel", frame)
+	holder.add_child(panel)
 
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.custom_minimum_size = Vector2(0, 120)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(body)
-	stack.add_child(scroll)
+	panel.add_child(scroll)
 
-	var close := Button.new()
-	close.text = "Close"
-	UiKit.style_button(close, "red")
+	# Title on a glossy red ribbon across the top edge
+	var ribbon := PanelContainer.new()
+	ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ribbon.add_theme_stylebox_override("panel", Juice.box("reward_banner", 86, 10))
+	var heading := UiKit.label(title, 46, Color.WHITE, true)
+	heading.add_theme_color_override("font_outline_color", Color("7a1a14"))
+	heading.add_theme_color_override("font_shadow_color", Color(0.3, 0.05, 0.02, 0.5))
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.offset_top = -4
+	ribbon.add_child(heading)
+	holder.add_child(ribbon)
+
+	var close := TextureButton.new()
+	close.texture_normal = Juice.texture("button_close")
+	close.ignore_texture_size = true
+	close.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	close.size = Vector2(CLOSE_SIDE, CLOSE_SIDE)
 	close.pressed.connect(_close_panel)
-	stack.add_child(close)
+	close.button_down.connect(func():
+		close.pivot_offset = close.size / 2.0
+		close.scale = Vector2(0.88, 0.88))
+	close.button_up.connect(func(): close.scale = Vector2.ONE)
+	holder.add_child(close)
 
-	panel.modulate.a = 0.0
-	get_tree().process_frame.connect(_fit_panel.bind(panel, scroll, body), CONNECT_ONE_SHOT)
+	holder.modulate.a = 0.0
+	get_tree().process_frame.connect(_fit_panel.bind(holder, panel, scroll, body, ribbon, close), CONNECT_ONE_SHOT)
 
 
-## Sizes the scroll area to its content once the layout has run, then fades
-## the panel in.
-func _fit_panel(panel: Variant, scroll: Variant, body: Variant) -> void:
-	if not is_instance_valid(panel) or not panel.is_inside_tree():
+## Sizes the scroll area to its content once the layout has run, places the
+## ribbon and the X on the frame, then pops the panel in.
+func _fit_panel(holder: Variant, panel: Variant, scroll: Variant, body: Variant, ribbon: Variant, close: Variant) -> void:
+	if not is_instance_valid(holder) or not holder.is_inside_tree():
 		return
-	scroll.custom_minimum_size.y = mini(1500, int(body.get_combined_minimum_size().y) + 10)
-	panel.pivot_offset = panel.get_combined_minimum_size() / 2.0
-	panel.scale = Vector2(0.85, 0.85)
-	var tween: Tween = panel.create_tween().set_parallel()
-	tween.tween_property(panel, "modulate:a", 1.0, 0.15)
-	tween.tween_property(panel, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var room := int(size.y) - 520    # keeps the frame clear of the screen's edges
+	scroll.custom_minimum_size.y = clampi(int(body.get_combined_minimum_size().y) + 10, 120, maxi(400, room))
+	panel.reset_size()
+	var panel_size: Vector2 = panel.get_combined_minimum_size()
+	panel.size = panel_size
+	holder.custom_minimum_size = panel_size
+	var ribbon_size: Vector2 = ribbon.get_combined_minimum_size()
+	ribbon_size.x = clampf(maxf(ribbon_size.x, 460.0), 0.0, panel_size.x - 2.0 * CLOSE_SIDE)
+	ribbon.size = ribbon_size
+	ribbon.position = Vector2((panel_size.x - ribbon_size.x) / 2.0, -ribbon_size.y / 2.0 + 18)
+	close.position = Vector2(panel_size.x - CLOSE_SIDE + 22, -30)
+	holder.pivot_offset = panel_size / 2.0
+	holder.scale = Vector2(0.85, 0.85)
+	var tween: Tween = holder.create_tween().set_parallel()
+	tween.tween_property(holder, "modulate:a", 1.0, 0.15)
+	tween.tween_property(holder, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _close_panel(show_next := true) -> void:
@@ -594,7 +628,7 @@ func _close_panel(show_next := true) -> void:
 		next.call()
 
 
-func _label(text: String, font_size := 32, color := INK) -> Label:
+func _label(text: String, font_size := 32, color := BROWN) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -603,80 +637,186 @@ func _label(text: String, font_size := 32, color := INK) -> Label:
 	return label
 
 
+func _title(text: String, font_size := 36, color := BROWN, wrap := true) -> Label:
+	var label := _label(text, font_size, color)
+	label.add_theme_font_override("font", UiKit.FONT_BOLD)
+	if not wrap:
+		label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	return label
+
+
+## A soft cream card with a honey edge, for one row or section of a panel.
+func _card(content: Control, padding := 20) -> PanelContainer:
+	var card := PanelContainer.new()
+	var style := UiKit.box(Color("fffaee"), 26, 0, 3, Color(HONEY, 0.75))
+	style.shadow_color = Color(BROWN, 0.12)
+	style.shadow_size = 4
+	style.shadow_offset = Vector2(0, 3)
+	UiKit.margins(style, padding, padding * 0.8)
+	card.add_theme_stylebox_override("panel", style)
+	card.add_child(content)
+	return card
+
+
+## A small sunken slot for an item picture in a panel.
+func _slot(id: String, side: int, dim := false) -> PanelContainer:
+	var slot := PanelContainer.new()
+	var style := UiKit.box(Color("f3e2bf"), 18, 0, 2, Color(HONEY, 0.6))
+	UiKit.margins(style, 4, 4)
+	slot.add_theme_stylebox_override("panel", style)
+	var picture := _picture(id, side)
+	if id != "":
+		picture.material = Juice.shine_material()
+	if dim:
+		picture.modulate = Color(1, 1, 1, 0.4)
+	slot.add_child(picture)
+	return slot
+
+
 func _picture(id: String, side: int) -> TextureRect:
 	var picture := TextureRect.new()
-	picture.texture = GameData.texture(id)
+	picture.texture = GameData.texture(id) if id != "" else null
 	picture.custom_minimum_size = Vector2(side, side)
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	picture.tooltip_text = GameData.display_name(id)
 	return picture
 
 
 func _show_item(id: String) -> void:
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 14)
+	body.add_theme_constant_override("separation", 16)
 	var big := _picture(id, 260)
+	big.material = Juice.shine_material()
 	big.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	body.add_child(big)
+	var facts := VBoxContainer.new()
+	facts.add_theme_constant_override("separation", 8)
 	if GameData.is_item(id):
 		var item: Dictionary = GameData.items[id]
 		var chain: String = item["chain"]
-		body.add_child(_label("%s, tier %d of %d" % [GameData.chains[chain]["name"], int(item["tier"]), GameData.max_tier(chain)]))
-		body.add_child(_label("Worth %s coins. A customer pays %d for it." % [str(snapped(float(item["value"]), 0.01)), GameData.order_price(id)]))
+		facts.add_child(_title("%s, tier %d of %d" % [GameData.chains[chain]["name"], int(item["tier"]), GameData.max_tier(chain)], 32))
+		facts.add_child(_label("Worth %s coins. A customer pays %d for it." % [str(snapped(float(item["value"]), 0.01)), GameData.order_price(id)], 30, SOFT))
 		var next := GameData.next_item(id)
 		if next != "":
-			body.add_child(_label("Merge two to make: %s" % GameData.display_name(next)))
+			facts.add_child(_label("Merge two to make: %s" % GameData.display_name(next), 30, SOFT))
 		else:
-			body.add_child(_label("Top of its chain. It doesn't merge any further."))
+			facts.add_child(_label("Top of its chain. It doesn't merge any further.", 30, SOFT))
+		body.add_child(_card(facts))
 		var chain_row := HFlowContainer.new()
+		chain_row.alignment = FlowContainer.ALIGNMENT_CENTER
+		chain_row.add_theme_constant_override("h_separation", 10)
+		chain_row.add_theme_constant_override("v_separation", 10)
 		for other in GameData.chain_items[chain]:
-			var small := _picture(other, 100)
-			if other != id:
-				small.modulate = Color(1, 1, 1, 0.45)
-			chain_row.add_child(small)
+			chain_row.add_child(_slot(other, 92, other != id))
 		body.add_child(chain_row)
 	else:
 		var dish: Dictionary = GameData.dishes[id]
 		var names: Array = []
 		for ingredient in dish["ingredients"]:
 			names.append(GameData.display_name(ingredient).to_lower())
-		body.add_child(_label("Made at the %s from %s." % [str(GameData.stations[dish["station"]]["name"]).to_lower(), ", ".join(PackedStringArray(names))]))
-		body.add_child(_label("A customer pays %d coins for it. Dishes don't merge." % int(dish["price"])))
+		facts.add_child(_label("Made at the %s from %s." % [str(GameData.stations[dish["station"]]["name"]).to_lower(), ", ".join(PackedStringArray(names))], 30))
+		facts.add_child(_label("A customer pays %d coins for it. Dishes don't merge." % int(dish["price"]), 30, SOFT))
+		body.add_child(_card(facts))
 	_open_panel(GameData.display_name(id), body)
+
+
+## The cutting board (or another station) opened: what is on it, one slot per
+## ingredient kind, and the recipes. Tap an ingredient to put it back on the board.
+func _show_station(station_id: String) -> void:
+	var filled: Dictionary = GameState.station_slots.get(station_id, {})
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 22)
+	var slots := HBoxContainer.new()
+	slots.alignment = BoxContainer.ALIGNMENT_CENTER
+	slots.add_theme_constant_override("separation", 24)
+	for chain in GameData.station_chains(station_id):
+		if not filled.has(chain) and not _chain_sold(chain):
+			continue
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", 6)
+		var slot := _slot(filled.get(chain, ""), 150)
+		slot.mouse_filter = Control.MOUSE_FILTER_STOP
+		if filled.has(chain):
+			var chain_id: String = chain
+			slot.gui_input.connect(func(event: InputEvent):
+				if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+					GameState.station_take_back(station_id, chain_id)
+					_show_station(station_id))
+		column.add_child(slot)
+		var name := GameData.display_name(filled[chain]) if filled.has(chain) else str(GameData.chains[chain]["name"])
+		var caption := _label(name, 26, BROWN if filled.has(chain) else SOFT)
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(caption)
+		slots.add_child(column)
+	body.add_child(_card(slots, 24))
+	var hint := "Tap an ingredient to put it back on the board." if not filled.is_empty() \
+			else "Nothing on it yet. Drag ingredients from the board onto it."
+	var hint_label := _label(hint, 28, SOFT)
+	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(hint_label)
+	var recipes := Button.new()
+	recipes.text = "Recipes"
+	UiKit.style_button(recipes, "blue", 34, 30)
+	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		recipes.get_theme_stylebox(state).content_margin_left = 90
+	recipes.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	recipes.custom_minimum_size = Vector2(320, 0)
+	var book := Juice.picture("recipe_book", Vector2(78, 78))
+	book.position = Vector2(4, -10)
+	recipes.add_child(book)
+	recipes.pressed.connect(_show_recipes.bind(station_id))
+	body.add_child(recipes)
+	_open_panel(str(GameData.stations[station_id]["name"]), body)
+
+
+## Whether one of the player's shops sells this chain.
+func _chain_sold(chain: String) -> bool:
+	for shop in GameState.owned_shops:
+		if GameData.shops[shop]["chains"].has(chain):
+			return true
+	return false
 
 
 func _show_recipes(station_id: String) -> void:
 	var counts := GameState.holdings()
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 22)
+	body.add_theme_constant_override("separation", 16)
 	for dish in GameData.recipes_for_station(station_id):
 		var unlocked := GameState.recipe_unlocked(dish)
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 16)
+		row.add_theme_constant_override("separation", 18)
 		var picture := _picture(dish["id"], 130)
-		if not unlocked:
+		picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		if unlocked:
+			picture.material = Juice.shine_material()
+		else:
 			picture.modulate = Color(0.3, 0.3, 0.3, 0.6)
 		row.add_child(picture)
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_theme_constant_override("separation", 6)
 		var title := str(dish["name"])
 		if not unlocked:
 			title += "  (level %d)" % int(dish["unlock_level"])
-		info.add_child(_label(title, 32, INK if unlocked else Color(0.5, 0.45, 0.4)))
+		info.add_child(_title(title, 32, BROWN if unlocked else SOFT))
 		var needs := HBoxContainer.new()
-		needs.add_theme_constant_override("separation", 10)
+		needs.add_theme_constant_override("separation", 12)
 		for ingredient in dish["ingredients"]:
 			var have: bool = counts.get(ingredient, 0) > 0
 			var part := VBoxContainer.new()
-			part.add_child(_picture(ingredient, 72))
-			part.add_child(_label("have" if have else "need", 20,
-					Color(0.2, 0.55, 0.25) if have else Color(0.6, 0.5, 0.4)))
+			part.add_theme_constant_override("separation", 2)
+			part.add_child(_slot(ingredient, 64, not have))
+			var mark := _label("have" if have else "need", 20, Color("3f8a2a") if have else SOFT)
+			mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			part.add_child(mark)
 			needs.add_child(part)
 		info.add_child(needs)
-		info.add_child(_label("Sells for %d coins" % int(dish["price"]), 26, Color(0.55, 0.38, 0.0)))
+		info.add_child(_label("Sells for %d coins" % int(dish["price"]), 26, GOLD))
 		row.add_child(info)
-		body.add_child(row)
+		var card := _card(row, 18)
+		if not unlocked:
+			card.modulate = Color(1, 1, 1, 0.8)
+		body.add_child(card)
 	_open_panel("%s recipes" % GameData.stations[station_id]["name"], body)
 
 
@@ -684,66 +824,91 @@ func _show_shop_info(shop_id: String) -> void:
 	var shop: Dictionary = GameData.shops[shop_id]
 	var shop_level := int(GameState.shop_levels.get(shop_id, 1))
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 14)
-	body.add_child(_label("Shop level %d. Each tap costs %d coins and 1 energy, and drops a random item from its chain. One tap every %d hours is free." % [shop_level, GameData.shop_tap_price(shop_id), int(GameState.rule("free_tap_hours", 4))]))
+	body.add_theme_constant_override("separation", 16)
+	body.add_child(_label("Shop level %d. Each tap costs %d coins and 1 energy, and drops a random item from its chain. One tap every %d hours is free." % [shop_level, GameData.shop_tap_price(shop_id), int(GameState.rule("free_tap_hours", 4))], 30))
 	for chain in shop["chains"]:
-		body.add_child(_label(str(GameData.chains[chain]["name"]), 36))
+		var section := VBoxContainer.new()
+		section.add_theme_constant_override("separation", 10)
+		section.add_child(_title(str(GameData.chains[chain]["name"]), 34))
 		var row := HFlowContainer.new()
+		row.add_theme_constant_override("h_separation", 10)
+		row.add_theme_constant_override("v_separation", 10)
 		for id in GameData.chain_items[chain]:
-			row.add_child(_picture(id, 90))
-		body.add_child(row)
+			row.add_child(_slot(id, 84))
+		section.add_child(row)
+		body.add_child(_card(section))
 	var odds := GameData.drop_odds(shop["chains"][0], shop_level)
 	var parts: Array = []
 	for t in odds.size():
 		if float(odds[t]) > 0.0:
 			parts.append("tier %d: %d%%" % [t + 1, int(round(float(odds[t]) * 100.0))])
-	body.add_child(_label("Drop chances: " + ", ".join(PackedStringArray(parts)), 28))
+	body.add_child(_label("Drop chances: " + ", ".join(PackedStringArray(parts)), 28, SOFT))
 	_open_panel(str(shop["name"]), body)
 
 
 func _show_store() -> void:
 	GameState.catch_up()
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 24)
-	body.add_child(_store_row("%d energy" % int(GameState.rule("energy_pack_amount", 20)),
+	body.add_theme_constant_override("separation", 18)
+	body.add_child(_store_row("energy", "%d energy" % int(GameState.rule("energy_pack_amount", 20)),
 			"The price doubles with each pack you buy today.", GameState.energy_pack_price(),
 			func(): GameState.buy_energy_pack()))
 	if GameState.cells_for_sale():
-		body.add_child(_store_row("Board cell", "Opens one more cell on the board. %d still locked." % GameState.locked_cells_left(),
+		body.add_child(_store_row("lock", "Board cell", "Opens one more cell on the board. %d still locked." % GameState.locked_cells_left(),
 				int(GameState.rule("cell_price", 100)), func(): GameState.buy_cell()))
 	elif GameState.locked_cells_left() > 0:
-		body.add_child(_label("Extra board cells go on sale at level %d." % int(GameState.rule("cells_for_sale_level", 5)), 28, Color(0.45, 0.4, 0.35)))
+		var note := _label("Extra board cells go on sale at level %d." % int(GameState.rule("cells_for_sale_level", 5)), 28, SOFT)
+		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		body.add_child(note)
 	_open_panel("Store", body)
 
 
-func _store_row(title: String, detail: String, price: int, buy: Callable) -> Control:
+func _store_row(icon: String, title: String, detail: String, price: int, buy: Callable) -> Control:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
+	row.add_theme_constant_override("separation", 18)
+	var glyph := GlyphScript.new(icon, 88.0, BROWN)
+	glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(glyph)
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.add_child(_label(title, 36))
-	info.add_child(_label(detail, 24, Color(0.45, 0.4, 0.35)))
+	info.alignment = BoxContainer.ALIGNMENT_CENTER
+	info.add_child(_title(title, 36))
+	info.add_child(_label(detail, 24, SOFT))
 	row.add_child(info)
-	var button := Button.new()
-	button.text = "%d coins" % price
-	button.disabled = GameState.coins < price
-	button.pressed.connect(func():
+	row.add_child(_price_button(price, func():
 		buy.call()
-		_show_store())
-	row.add_child(button)
-	return row
+		_show_store()))
+	return _card(row, 22)
+
+
+## A glossy green button showing a price with a coin.
+func _price_button(price: int, on_press: Callable) -> Button:
+	var button := Button.new()
+	button.text = str(price)
+	UiKit.style_button(button, "green", 34, 26)
+	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		button.get_theme_stylebox(state).content_margin_left = 76
+	button.custom_minimum_size = Vector2(190, 0)
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var coin := GlyphScript.new("coin", 54.0)
+	button.add_child(coin)
+	button.resized.connect(func(): coin.position = Vector2(16, (button.size.y - UiKit.BUTTON_LIP - coin.size.y) / 2.0))
+	button.disabled = GameState.coins < price
+	button.pressed.connect(on_press)
+	return button
 
 
 func _show_buy_cell() -> void:
 	var price := int(GameState.rule("cell_price", 100))
 	var body := VBoxContainer.new()
-	body.add_child(_label("Open one more board cell for %d coins?" % price))
-	var buy := Button.new()
-	buy.text = "Buy for %d coins" % price
-	buy.disabled = GameState.coins < price
-	buy.pressed.connect(func():
+	body.add_theme_constant_override("separation", 22)
+	var question := _label("Open one more board cell for %d coins?" % price, 32)
+	question.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(question)
+	var buy := _price_button(price, func():
 		GameState.buy_cell()
 		_close_panel())
+	buy.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	body.add_child(buy)
 	_open_panel("Board cell", body)
 
@@ -752,10 +917,24 @@ func _on_leveled_up(level: int, unlocks: Array, gift_coins: int, gift_energy: in
 	_confetti()
 	var build := func():
 		var body := VBoxContainer.new()
-		body.add_theme_constant_override("separation", 14)
+		body.add_theme_constant_override("separation", 16)
+		var news := VBoxContainer.new()
+		news.add_theme_constant_override("separation", 8)
 		for line in unlocks:
-			body.add_child(_label(line, 34))
-		body.add_child(_label("Gift: %d coins and %d energy" % [gift_coins, gift_energy], 32, Color(0.55, 0.38, 0.0)))
+			news.add_child(_label(line, 32))
+		if not unlocks.is_empty():
+			body.add_child(_card(news))
+		var gift := HBoxContainer.new()
+		gift.alignment = BoxContainer.ALIGNMENT_CENTER
+		gift.add_theme_constant_override("separation", 14)
+		gift.add_child(GlyphScript.new("coin", 64.0))
+		gift.add_child(_title("+%d" % gift_coins, 40, GOLD, false))
+		var spacer := Control.new()
+		spacer.custom_minimum_size = Vector2(20, 0)
+		gift.add_child(spacer)
+		gift.add_child(GlyphScript.new("energy", 64.0))
+		gift.add_child(_title("+%d" % gift_energy, 40, GOLD, false))
+		body.add_child(gift)
 		_open_panel("Level %d!" % level, body)
 	if _overlay:
 		_panel_queue.append(build)
@@ -765,10 +944,14 @@ func _on_leveled_up(level: int, unlocks: Array, gift_coins: int, gift_energy: in
 
 func _show_menu() -> void:
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 18)
-	body.add_child(_label("Your progress saves by itself after every move.", 28, Color(0.45, 0.4, 0.35)))
+	body.add_theme_constant_override("separation", 22)
+	var note := _label("Your progress saves by itself after every move.", 28, SOFT)
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(note)
 	var reset := Button.new()
 	reset.text = "Start a new game"
+	UiKit.style_button(reset, "red", 34, 40)
+	reset.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	reset.pressed.connect(_confirm_new_game)
 	body.add_child(reset)
 	_open_panel("Menu", body)
@@ -776,10 +959,14 @@ func _show_menu() -> void:
 
 func _confirm_new_game() -> void:
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 18)
-	body.add_child(_label("This wipes your coins, level and board. Start again?"))
+	body.add_theme_constant_override("separation", 22)
+	var question := _label("This wipes your coins, level and board. Start again?", 32)
+	question.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(question)
 	var yes := Button.new()
 	yes.text = "Yes, start a new game"
+	UiKit.style_button(yes, "red", 34, 40)
+	yes.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	yes.pressed.connect(_new_game)
 	body.add_child(yes)
 	_open_panel("New game", body)

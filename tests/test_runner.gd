@@ -488,6 +488,48 @@ func _test_screen() -> void:
 	check(_main._selected == 11 and _main._overlay == null, "tapping an item selects it and shows it in the info strip")
 	await _tap(cells[11])
 	check(_main._overlay != null, "tapping the selected item again opens its card")
+	var close_x := _find_close(_main._overlay)
+	check(close_x != null, "the panel has a round X at the top")
+	if close_x:
+		await get_tree().process_frame
+		await _tap(close_x)
+		await get_tree().process_frame
+		check(_main._overlay == null, "the X closes the panel")
+
+	# The cutting board is one drop target; a tap opens what's on it.
+	GS.station_slots["cutting_board"] = {}
+	GS.board[12] = "apple"
+	GS.changed.emit()
+	await get_tree().process_frame
+	await _drag(cells[12], station)
+	check(GS.station_slots["cutting_board"].get("fruit", "") == "apple", "dropping an apple on the board puts it on")
+	check(station.held() == ["apple"], "the board shows the apple lying on it")
+	await _tap(station)
+	await get_tree().process_frame
+	check(_main._overlay != null, "tapping the cutting board opens its dialog")
+	_main._close_panel()
+	GS.station_take_back("cutting_board", "fruit")
+	check(GS.station_slots["cutting_board"].is_empty(), "the apple comes back off the board")
+	check(_no_tooltips(_main), "nothing on the screen shows a tooltip after a drop or a press")
+
+
+func _find_close(node: Node) -> Control:
+	for child in node.get_children():
+		if child is TextureButton and child.texture_normal and child.texture_normal.resource_path.ends_with("button_close.png"):
+			return child
+		var found := _find_close(child)
+		if found:
+			return found
+	return null
+
+
+func _no_tooltips(node: Node) -> bool:
+	if node is Control and node.tooltip_text != "":
+		return false
+	for child in node.get_children():
+		if not _no_tooltips(child):
+			return false
+	return true
 
 
 func _point(control: Control) -> Vector2:

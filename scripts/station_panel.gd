@@ -1,15 +1,22 @@
 extends PanelContainer
-## A cooking station under the board: one slot per chain its recipes use.
-## Drop ingredients on it; tap a filled slot to take that ingredient back.
+## A cooking station in the dock under the board, shown as one board you drop
+## ingredients straight onto. What is on it lies on the picture; tap it to open
+## a dialog with each ingredient (tap one there to take it back) and the recipes.
+## A red badge counts the unlocked recipes you could make right now.
 
-signal recipes_requested(station_id: String)
+signal opened(station_id: String)
 
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Juice := preload("res://scripts/juice.gd")
+const TAP_DISTANCE := 24.0
+const BROWN := Color("4a2c1a")
 
 var station_id := ""
+var _picture: TextureRect
+var _on_board: Control       # the ingredients lying on the board picture
 var _badge: Control          # how many unlocked recipes you could make now
-var _slots: Dictionary = {}   # chain id -> {"panel": Panel, "icon": TextureRect, "label": Label}
+var _press_position := Vector2.ZERO
+var _hovering := false
 
 
 func setup(id: String) -> void:
@@ -17,89 +24,41 @@ func setup(id: String) -> void:
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	custom_minimum_size = Vector2(0, 300)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var style := UiKit.art_box("panel", 14, 12)
-	add_theme_stylebox_override("panel", style)
+	add_theme_stylebox_override("panel", UiKit.art_box("panel", 14, 10))
 
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(row)
-
-	var left := VBoxContainer.new()
-	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(left)
-	var picture := TextureRect.new()
-	picture.texture = GameData.texture(id)
-	picture.custom_minimum_size = Vector2(160, 150)
-	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	left.add_child(picture)
-	var title := Label.new()
-	title.text = str(GameData.stations[id]["name"])
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 2)
+	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(stack)
+	_picture = TextureRect.new()
+	_picture.texture = GameData.texture(id)
+	_picture.custom_minimum_size = Vector2(200, 190)
+	_picture.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.add_child(_picture)
+	_on_board = Control.new()
+	_on_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_on_board.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_picture.add_child(_on_board)
+	var title := UiKit.label(str(GameData.stations[id]["name"]), 28, BROWN)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 26)
-	title.add_theme_color_override("font_color", UiKit.PLUM)
-	left.add_child(title)
-	var recipes := Button.new()
-	recipes.text = "Recipes"
-	recipes.alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	UiKit.style_button(recipes, "blue", 26, 14)
-	for state in ["normal", "hover", "pressed", "hover_pressed"]:
-		recipes.get_theme_stylebox(state).content_margin_left = 58
-	recipes.pressed.connect(func(): recipes_requested.emit(station_id))
-	left.add_child(recipes)
-	var book := Juice.picture("recipe_book", Vector2(66, 66))
-	book.position = Vector2(-8, -14)
-	recipes.add_child(book)
-	_badge = Juice.Badge.new(42.0)
-	recipes.add_child(_badge)
-	recipes.resized.connect(func(): _badge.place(Vector2(recipes.size.x - 26, -20)))
+	stack.add_child(title)
+	var hint := UiKit.label("Drop ingredients here", 20, UiKit.PLUM_SOFT)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(hint)
 
-	for chain in GameData.station_chains(id):
-		if not _sold_in_owned_shop(chain):
-			continue
-		var slot := Panel.new()
-		slot.custom_minimum_size = Vector2(118, 0)
-		slot.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		slot.mouse_filter = Control.MOUSE_FILTER_PASS
-		var box := UiKit.art_box("slot", 0, 0)
-		slot.add_theme_stylebox_override("panel", box)
-		var icon := TextureRect.new()
-		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		icon.offset_left = 10
-		icon.offset_right = -10
-		icon.offset_top = 10
-		icon.offset_bottom = -44
-		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		slot.add_child(icon)
-		var label := Label.new()
-		label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-		label.offset_top = -40
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.add_theme_font_size_override("font_size", 19)
-		label.add_theme_color_override("font_color", UiKit.PLUM_SOFT)
-		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		slot.add_child(label)
-		var chain_id: String = chain
-		slot.gui_input.connect(func(event: InputEvent):
-			if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT \
-					and not event.pressed:
-				GameState.station_take_back(station_id, chain_id))
-		row.add_child(slot)
-		_slots[chain] = {"icon": icon, "label": label}
+	# The badge rides on the tile's top-right corner, outside the layout.
+	var corner := Control.new()
+	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	corner.size_flags_horizontal = Control.SIZE_SHRINK_END
+	corner.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	add_child(corner)
+	_badge = Juice.Badge.new(50.0)
+	corner.add_child(_badge)
+	_badge.place(Vector2(-30, -22))
 	refresh()
-
-
-## Only chains the player can buy get a slot, so recipes from later shops
-## (herbs, olive oil) don't crowd the station before they matter.
-func _sold_in_owned_shop(chain: String) -> bool:
-	for shop in GameState.owned_shops:
-		if GameData.shops[shop]["chains"].has(chain):
-			return true
-	return false
 
 
 func refresh() -> void:
@@ -116,17 +75,60 @@ func refresh() -> void:
 			makeable += 1
 	if _badge:
 		_badge.set_text(str(makeable) if makeable > 0 else "")
+	_show_on_board()
+
+
+## Lays what is on the station across the middle of the board picture.
+func _show_on_board() -> void:
+	if _on_board == null:
+		return
+	for child in _on_board.get_children():
+		child.queue_free()
+	var items: Array = held()
+	var side := 76.0
+	var gap := 4.0
+	var width := items.size() * side + maxf(0, items.size() - 1) * gap
+	for k in items.size():
+		var icon := UiKit.picture(GameData.texture(items[k]), side)
+		icon.material = Juice.shine_material()
+		icon.anchor_left = 0.5
+		icon.anchor_right = 0.5
+		icon.anchor_top = 0.5
+		icon.anchor_bottom = 0.5
+		icon.offset_left = -width / 2.0 + k * (side + gap)
+		icon.offset_right = icon.offset_left + side
+		icon.offset_top = -side / 2.0 + 8
+		icon.offset_bottom = side / 2.0 + 8
+		_on_board.add_child(icon)
+
+
+## The ingredients on the station now, in chain order.
+func held() -> Array:
 	var filled: Dictionary = GameState.station_slots.get(station_id, {})
-	for chain in _slots:
-		var icon: TextureRect = _slots[chain]["icon"]
-		var label: Label = _slots[chain]["label"]
+	var result: Array = []
+	for chain in GameData.station_chains(station_id):
 		if filled.has(chain):
-			icon.texture = GameData.texture(filled[chain])
-			icon.modulate = Color.WHITE
-			label.text = GameData.display_name(filled[chain])
-		else:
-			icon.texture = null
-			label.text = str(GameData.chains[chain]["name"])
+			result.append(filled[chain])
+	return result
+
+
+func _process(_delta: float) -> void:
+	# Glow while an item is dragged over the board
+	var over := get_viewport().gui_is_dragging() and get_global_rect().has_point(get_global_mouse_position())
+	if over != _hovering:
+		_hovering = over
+		modulate = Color(1.12, 1.1, 0.95) if over else Color.WHITE
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_press_position = event.position
+		elif event.position.distance_to(_press_position) < TAP_DISTANCE:
+			_picture.pivot_offset = _picture.size / 2.0
+			_picture.scale = Vector2(0.92, 0.92)
+			_picture.create_tween().tween_property(_picture, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK)
+			opened.emit(station_id)
 
 
 func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:

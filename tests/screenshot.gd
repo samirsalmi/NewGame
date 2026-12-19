@@ -23,6 +23,7 @@ func _ready() -> void:
 	GS.board[1] = "onion"
 	GS.board[2] = "onion"
 	GS.compost_fill = 35
+	GS.station_slots["cutting_board"] = {"fruit": "apple"}
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	GS.changed.emit()
@@ -36,6 +37,18 @@ func _ready() -> void:
 		GS.move_item(1, 2)
 		for k in 6:
 			await get_tree().process_frame
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--panel="):
+			match arg.trim_prefix("--panel="):
+				"store": main._show_store()
+				"station": main._show_station("cutting_board")
+				"recipes": main._show_recipes("cutting_board")
+				"menu": main._show_menu()
+				"item": main._show_item("carrot")
+				"shop": main._show_shop_info("fruit_stall")
+				"level": main._on_leveled_up(4, ["New recipe: Fresh tomato salsa"], 50, 20)
+			for k in 30:
+				await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out)
 	print("saved ", out)

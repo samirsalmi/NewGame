@@ -13,6 +13,8 @@ const Juice := preload("res://scripts/juice.gd")
 const CARD_TOP := 78.0       # the person's head rises above the card
 const FIGURE_WIDTH := 236.0
 const TAP_DISTANCE := 24.0
+const TAG_SIZE := Vector2(150, 61)
+const BROWN := Color("4a2c1a")
 
 static var _figures: Array = []   # whole-figure pictures found in assets/customers/
 
@@ -28,7 +30,6 @@ var _order_box: PanelContainer
 var _waiting: Label
 var _send_away: TextureButton
 var _ready_tick: Control     # glowing tick: the wanted item is on the board
-var _bow: TextureRect
 var _press_position := Vector2.ZERO
 var _time := 0.0
 
@@ -79,22 +80,27 @@ func _ready() -> void:
 	_icon = UiKit.picture(null, 124)
 	_icon.material = Juice.shine_material()
 	_order_box.add_child(_icon)
-	# The reward on a red ribbon, the coin breaking out of its left end
-	var ribbon := PanelContainer.new()
-	ribbon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ribbon.add_theme_stylebox_override("panel", Juice.box("reward_banner", 34, 2))
-	order.add_child(ribbon)
-	var price_row := HBoxContainer.new()
-	price_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	price_row.add_theme_constant_override("separation", 6)
-	price_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ribbon.add_child(price_row)
-	price_row.add_child(GlyphScript.new("coin", 50.0))
-	_pay = UiKit.label("", 34, Color.WHITE, true)
-	_pay.add_theme_color_override("font_outline_color", Color("8a1f1a"))
-	price_row.add_child(_pay)
-	_price = ribbon
+	# The reward on a small cream pill, the coin sitting in its round knob
+	var tag := TextureRect.new()
+	tag.texture = Juice.texture("pill")
+	tag.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tag.stretch_mode = TextureRect.STRETCH_SCALE
+	tag.custom_minimum_size = TAG_SIZE
+	tag.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	order.add_child(tag)
+	var knob := Vector2(51, 50) * (TAG_SIZE.y / 104.0)
+	var coin := GlyphScript.new("coin", TAG_SIZE.y * 0.78)
+	coin.position = knob - coin.size / 2.0
+	tag.add_child(coin)
+	_pay = UiKit.label("", 34, BROWN)
+	_pay.add_theme_font_override("font", UiKit.FONT_BOLD)
+	_pay.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pay.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_pay.position = Vector2(knob.x * 2.0 - 4, 0)
+	_pay.size = Vector2(TAG_SIZE.x - knob.x * 2.0 - 4, TAG_SIZE.y - 6)
+	tag.add_child(_pay)
+	_price = tag
 	_waiting = UiKit.label("Next guest soon...", 26, UiKit.PLUM_SOFT)
 	_waiting.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_waiting.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -108,9 +114,6 @@ func _ready() -> void:
 	_ready_tick.z_index = 3
 	add_child(_ready_tick)
 
-	_bow = Juice.picture("order_bow", Vector2(64, 48))
-	add_child(_bow)
-
 	# The person, standing over the left of the card
 	_figure = Control.new()
 	_figure.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -118,7 +121,6 @@ func _ready() -> void:
 	add_child(_figure)
 
 	_send_away = TextureButton.new()
-	_send_away.tooltip_text = "Send this customer away"
 	_send_away.texture_normal = Juice.texture("button_close")
 	_send_away.ignore_texture_size = true
 	_send_away.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
@@ -135,7 +137,6 @@ func _place() -> void:
 	_figure.position = Vector2(8, 0)
 	_figure.size = Vector2(FIGURE_WIDTH, size.y - 10)
 	_send_away.position = Vector2(size.x - 60, CARD_TOP - 24)
-	_bow.position = Vector2(size.x - 148, CARD_TOP - 20)
 	_figure.queue_redraw()
 
 
@@ -174,7 +175,6 @@ func refresh() -> void:
 		_figure_texture = _figures[look % _figures.size()] if not _figures.is_empty() else null
 		_figure.queue_redraw()
 		_icon.texture = GameData.texture(_order)
-		_icon.tooltip_text = GameData.display_name(_order)
 		_pay.text = str(GameData.order_price(_order))
 	var ready := has_order and GameState.board.has(_order)
 	if ready and not _ready_tick.visible:
