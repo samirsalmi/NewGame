@@ -217,6 +217,11 @@ func slide_in(dx: float, delay := 0.0) -> void:
 	_slide.tween_property(_body, "position:x", 0.0, 0.32).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
+## The middle of the order box, on screen.
+func order_centre() -> Vector2:
+	return _order_box.get_global_rect().get_center()
+
+
 func celebrate() -> void:
 	Juice.sparkle_burst(self, _order_box.position + _card.position + _order_box.size / 2.0 + Vector2(0, 20), 10, 170.0, 64.0)
 	pivot_offset = size / 2.0

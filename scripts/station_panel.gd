@@ -8,7 +8,6 @@ signal opened(station_id: String)
 
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Juice := preload("res://scripts/juice.gd")
-const Picto := preload("res://scripts/picto.gd")
 const TAP_DISTANCE := 24.0
 const BROWN := Color("4a2c1a")
 ## Generated dock art for a station, when there is some, and where on that
@@ -48,8 +47,9 @@ func setup(id: String) -> void:
 	_on_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_on_board.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_picture.add_child(_on_board)
-	# A small down arrow: drop ingredients here
-	stack.add_child(Picto.row(["down"], 84.0, Color("c98a4b")))
+	var hint := UiKit.label("Drop ingredients here", 20, UiKit.PLUM_SOFT)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(hint)
 
 	# The badge rides on the tile's top-right corner, outside the layout.
 	var corner := Control.new()

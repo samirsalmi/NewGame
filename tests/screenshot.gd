@@ -56,6 +56,9 @@ func _ready() -> void:
 				"dish": main._show_item("carrot_and_apple_salad")
 				"hint": main.show_hint(["onion", "+", "lemon", "no"])
 				"finale": main._on_guide_finished(true)
+				"thumb":
+					Engine.time_scale = 0.03   # slow it down, so the picture catches the thumb
+					main._thumbs_up(main._cards[0].order_centre())
 				"shop": main._show_shop_info("fruit_stall")
 				"level": main._on_leveled_up(5, GS.unlocks_at(5), 50, 20)
 			for k in 30:

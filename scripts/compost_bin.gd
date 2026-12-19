@@ -6,14 +6,12 @@ extends PanelContainer
 
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Juice := preload("res://scripts/juice.gd")
-const Picto := preload("res://scripts/picto.gd")
 const TAP_DISTANCE := 24.0
 
 var _picture: TextureRect
 var _bar: ProgressBar
 var _bar_text: Label
-var _hint: Control       # pictures: drop here, or tap to sell
-var _hint_bags := -1
+var _hint: Label
 var _badge: Control
 var _empty_tex: Texture2D
 var _full_tex: Texture2D
@@ -49,9 +47,9 @@ func _init() -> void:
 	_bar_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_bar_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_bar.add_child(_bar_text)
-	_hint = CenterContainer.new()
-	_hint.custom_minimum_size = Vector2(0, 52)
-	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint = UiKit.label("", 20, UiKit.PLUM_SOFT)
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stack.add_child(_hint)
 
 	_badge = Juice.Badge.new(54.0)
@@ -79,12 +77,7 @@ func refresh() -> void:
 	var holding := GameState.compost_fill > 0 or GameState.compost_bags > 0
 	_picture.texture = _full_tex if holding else _empty_tex
 	_badge.set_text(str(GameState.compost_bags) if GameState.compost_bags > 0 else "")
-	var selling := 1 if GameState.compost_bags > 0 else 0
-	if selling != _hint_bags:
-		_hint_bags = selling
-		for child in _hint.get_children():
-			child.queue_free()
-		_hint.add_child(Picto.row(["tap", "coin"] if selling == 1 else ["down"], 84.0, Color("6a8a2a")))
+	_hint.text = "Tap to sell" if GameState.compost_bags > 0 else "Drop items here"
 
 
 func _on_composted(_bags_made: int) -> void:

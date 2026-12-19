@@ -541,7 +541,6 @@ func _cook(station_id: String, dish: Dictionary) -> void:
 	station_slots[station_id] = {}
 	board[cell] = dish["id"]
 	item_added.emit(cell)
-	hint.emit([dish["id"], "check"])
 
 
 ## Tap a filled station slot to put the ingredient back on the board.
@@ -763,7 +762,7 @@ func compost(from: int) -> void:
 ## Tap the bin: sells every waiting bag of compost.
 func sell_compost() -> void:
 	if compost_bags <= 0:
-		hint.emit(["down", "bin", ">", "coin"])
+		toast.emit("Drag items you don't need onto the bin. A full bin makes a bag of compost.")
 		return
 	var paid := compost_bags * compost_bag_price()
 	var sold := compost_bags

@@ -45,10 +45,6 @@ func setup(id: String) -> void:
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(_picture)
-	# A small blue lightning badge: this tile makes items
-	var bolt := Juice.picture("badge_generator", Vector2(48, 48))
-	bolt.position = Vector2(4, 0)
-	_picture.add_child(bolt)
 	var chain_badge := _chain_badge(id)
 	_picture.add_child(chain_badge)
 	_picture.resized.connect(func(): chain_badge.position = _picture.size - chain_badge.size + Vector2(6, 4))

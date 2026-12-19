@@ -1,7 +1,7 @@
 extends Control
 ## A small icon drawn in code, so the UI needs no extra art:
 ## menu, close, sparkle, ring, and the symbols of the picture hints
-## (plus, equals, arrow, up, down, back, no, tap, clock, grid, play). Coin, energy, star, check and lock use the
+## (plus, equals, arrow, up, down, back, no, tap, clock, grid, play, thumb). Coin, energy, star, check and lock use the
 ## pictures from tools/make_ui_art.py.
 
 const UiKit := preload("res://scripts/ui_kit.gd")
@@ -184,3 +184,24 @@ func _draw() -> void:
 			var tri := PackedVector2Array([c + Vector2(-s * 0.2, -s * 0.3), c + Vector2(s * 0.32, 0),
 					c + Vector2(-s * 0.2, s * 0.3)])
 			draw_colored_polygon(tri, tint)
+		"thumb":
+			# A white thumbs-up on a green disc, for a happy customer
+			_disc(c + Vector2(0, s * 0.04), s * 0.47, Color("2e7d3a"))
+			_disc(c, s * 0.47, Color("4cb85a"))
+			draw_arc(c, s * 0.47, 0, TAU, 48, Color(1, 1, 1, 0.8), s * 0.04, true)
+			var ink := Color("2a5a2e")
+			var parts := [
+				[Rect2(c.x - s * 0.04, c.y - s * 0.34, s * 0.15, s * 0.36), s * 0.075],   # thumb
+				[Rect2(c.x - s * 0.13, c.y - s * 0.06, s * 0.36, s * 0.33), s * 0.08],    # curled fingers
+				[Rect2(c.x - s * 0.29, c.y - s * 0.06, s * 0.13, s * 0.34), s * 0.03],    # cuff
+			]
+			for pass_k in 2:
+				for part in parts:
+					var box := StyleBoxFlat.new()
+					box.bg_color = ink if pass_k == 0 else Color.WHITE
+					box.set_corner_radius_all(int(part[1] + (s * 0.03 if pass_k == 0 else 0.0)))
+					box.anti_aliasing = true
+					draw_style_box(box, (part[0] as Rect2).grow(s * 0.03 if pass_k == 0 else 0.0))
+			for k in 3:
+				var y := c.y + s * (0.03 + k * 0.08)
+				draw_line(Vector2(c.x + s * 0.04, y), Vector2(c.x + s * 0.2, y), Color(ink, 0.6), s * 0.025, true)

@@ -446,15 +446,33 @@ func _pop_toast() -> void:
 	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.4)
 
 
-func _on_served(seat: int, coins: int, xp: int) -> void:
+func _on_served(seat: int, coins: int, _xp: int) -> void:
 	if seat >= _cards.size():
 		return
 	var card: Control = _cards[seat]
 	card.celebrate()
 	var at := card.get_global_rect().get_center()
+	_thumbs_up(card.order_centre())
 	_fly_coins(at, clampi(2 + coins / 8, 3, 8))
-	_float_text("+%d" % coins, at + Vector2(0, -40), UiKit.SUN)
-	_float_text("+%d XP" % xp, at + Vector2(0, 30), UiKit.LIME, 0.15)
+
+
+## A green thumbs-up pops out of a customer's order box when they're served,
+## bounces, floats up a little and fades.
+func _thumbs_up(at: Vector2) -> void:
+	var thumb := GlyphScript.new("thumb", 120.0)
+	thumb.position = at - thumb.size / 2.0
+	thumb.scale = Vector2(0.2, 0.2)
+	thumb.rotation = -0.4
+	_fx.add_child(thumb)
+	Juice.sparkle_burst(_fx, at, 8, 130.0, 56.0)
+	var tween := thumb.create_tween()
+	tween.tween_property(thumb, "scale", Vector2(1.2, 1.2), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(thumb, "rotation", 0.0, 0.22)
+	tween.tween_property(thumb, "scale", Vector2.ONE, 0.12)
+	tween.tween_interval(0.35)
+	tween.tween_property(thumb, "position:y", thumb.position.y - 60.0, 0.35).set_ease(Tween.EASE_IN)
+	tween.parallel().tween_property(thumb, "modulate:a", 0.0, 0.35)
+	tween.tween_callback(thumb.queue_free)
 
 
 ## A customer left `seat`: the cards from there on slide in from the right, so
@@ -733,14 +751,12 @@ func _show_item(id: String) -> void:
 	big.material = Juice.shine_material()
 	big.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	body.add_child(big)
-	# What it makes (two merge into the next) or how it is made, then what a
-	# customer pays for it, all in pictures
+	# What it makes (two merge into the next) or how it is made, in pictures
 	var facts: Array = []
 	if GameData.is_item(id):
 		facts.append(Picto.merge(id))
 	else:
 		facts.append(Picto.recipe(id, true))
-	facts.append(["guest", ">", "coin:%d" % GameData.order_price(id)])
 	var lines := VBoxContainer.new()
 	lines.add_theme_constant_override("separation", 22)
 	for tokens in facts:
