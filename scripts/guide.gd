@@ -5,7 +5,7 @@ extends Control
 ##
 ## It lies over the game screen. Everything is dimmed except the places the
 ## current step is about, which are lit up and are the only places that take a
-## tap or a drop. A speech card shows what to do in pictures; a bouncing arrow or a moving
+## tap or a drop. A speech card says what to do in a short sentence; a bouncing arrow or a moving
 ## ghost of the item shows where. The stalls hand out the guide's items for
 ## free, so nobody can run out of coins or energy on the way.
 ## Skip ends it at any step; Menu > Play the guide starts it again.
@@ -15,7 +15,6 @@ signal finished(completed: bool)
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Juice := preload("res://scripts/juice.gd")
 const Picto := preload("res://scripts/picto.gd")
-const GlyphScript := preload("res://scripts/glyph.gd")
 
 const DISH := "carrot_and_apple_salad"
 const FRUIT := "fruit_stall"
@@ -99,25 +98,24 @@ func _build_steps() -> void:
 	steps = [
 		{
 			"title": "Welcome!",
-			# guests come, you make what they want, they pay
-			"pictures": [["guest", ">", DISH, ">", "coin"]],
-			"next": true,
+			"text": "Customers come to buy fresh food. Let's make your first sale!",
+			"next": "Let's go",
 		},
 		{
 			"title": "A customer",
-			"pictures": [["guest", ">", DISH, "=", "coin:%d" % GameData.order_price(DISH)]],
+			"text": "This customer wants a carrot and apple salad. The tag shows what they pay.",
 			"holes": func(): return [_hole(_card_of_guest(), false)],
-			"next": true,
+			"next": "Next",
 		},
 		{
-			"title": "Buy",
-			"pictures": [["tap", "stall:" + FRUIT, ">", "lemon"], ["coin:0", "energy:0"]],
+			"title": "Buy fruit",
+			"text": "Tap the Fruit stall twice. These taps are free.",
 			"start": func():
 				_show_stall(FRUIT)
 				GameState.guide_give(FRUIT, ["lemon", "lemon"]),
 			"update": func():
 				if _stall_queue(FRUIT) == 1:
-					_set_pictures([["tap", "stall:" + FRUIT, ">", "lemon", "t:x1"]]),
+					_set_text("One more tap!"),
 			"holes": func(): return [_hole(main._shop_carousel, true)],
 			"hint": "tap",
 			"hint_at": func(): return [_centre(main._shop_carousel)],
@@ -125,7 +123,7 @@ func _build_steps() -> void:
 		},
 		{
 			"title": "Merge",
-			"pictures": [["lemon", "+", "lemon", "=", "apple"]],
+			"text": "Drag one lemon onto the other to make an apple.",
 			"holes": func(): return _cell_holes(["lemon"]),
 			"hint": "drag",
 			"hint_at": func():
@@ -135,8 +133,8 @@ func _build_steps() -> void:
 			"done": func(): return not _guide_cells_with(["apple"]).is_empty(),
 		},
 		{
-			"title": "Swipe",
-			"pictures": [["stall:" + FRUIT, "up", "stall:" + VEG]],
+			"title": "Next stall",
+			"text": "Swipe the stall up to see the Vegetable stall.",
 			"start": func(): main._shop_carousel.locked = false,
 			"holes": func(): return [_hole(main._shop_carousel, true)],
 			"hint": "swipe",
@@ -144,8 +142,8 @@ func _build_steps() -> void:
 			"done": func(): return _showing_stall() == VEG,
 		},
 		{
-			"title": "Buy",
-			"pictures": [["tap", "stall:" + VEG, ">", "carrot"]],
+			"title": "Buy vegetables",
+			"text": "Tap the Vegetable stall for a carrot.",
 			"start": func():
 				_show_stall(VEG)
 				GameState.guide_give(VEG, ["carrot"]),
@@ -155,22 +153,21 @@ func _build_steps() -> void:
 			"done": func(): return _stall_queue(VEG) == 0,
 		},
 		{
-			"title": "Cutting board",
-			# ingredients on the board make the dish; tap the board for its recipes
-			"pictures": [["apple", "+", "carrot", ">", "station:cutting_board", ">", DISH],
-					["tap", "station:cutting_board", "=", "book"]],
+			"title": "The cutting board",
+			"text": "Put ingredients on the cutting board to cook a dish. Tap it any time to see the recipes.",
+			"pictures": [["apple", "+", "carrot", "=", DISH]],
 			"holes": func(): return [_hole(main._station_carousel, false)],
-			"next": true,
+			"next": "Next",
 		},
 		{
-			"title": "Cook",
-			"pictures": [["apple", "+", "carrot", ">", "station:cutting_board"]],
+			"title": "Make the salad",
+			"text": "Drag the apple and the carrot onto the cutting board.",
 			"update": func():
 				var held: Dictionary = GameState.station_slots.get("cutting_board", {})
 				if held.values().has("apple"):
-					_set_pictures([["carrot", ">", "station:cutting_board"]])
+					_set_text("Now the carrot.")
 				elif held.values().has("carrot"):
-					_set_pictures([["apple", ">", "station:cutting_board"]]),
+					_set_text("Now the apple."),
 			"holes": func():
 				var list := _cell_holes(["apple", "carrot"])
 				list.append(_hole(main._station_carousel, true))
@@ -183,8 +180,8 @@ func _build_steps() -> void:
 			"done": func(): return not _guide_cells_with([DISH]).is_empty(),
 		},
 		{
-			"title": "Serve",
-			"pictures": [[DISH, ">", "guest", "=", "coin:%d" % GameData.order_price(DISH)]],
+			"title": "Serve it",
+			"text": "Drag the salad onto the customer to sell it.",
 			"holes": func():
 				var list := _cell_holes([DISH])
 				list.append(_hole(_card_of_guest(), true))
@@ -211,8 +208,10 @@ func _go(index: int) -> void:
 	_card_title.text = s["title"]
 	_set_text(s.get("text", ""))
 	_next.visible = s.has("next")
-	_skip.text = "Skip"
-	_shown_pictures = []
+	if s.has("next"):
+		_next.text = s["next"]
+	_skip.text = "Skip guide"
+	_shown_pictures = [null]   # never equal, so the new step always rebuilds the rows
 	_set_pictures(s.get("pictures", []))
 	_hint = s.get("hint", "")
 	_placed_for = -1
@@ -552,11 +551,7 @@ func _build_card() -> void:
 	buttons.add_child(_skip)
 	_next = Button.new()
 	UiKit.style_button(_next, "green", 36, 44)
-	_next.custom_minimum_size = Vector2(220, 100)
-	var go := GlyphScript.new("play", 70.0, Color.WHITE)   # an arrow: go on
-	go.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	go.position -= Vector2(0, 5)
-	_next.add_child(go)
+	_next.custom_minimum_size = Vector2(260, 0)
 	_next.pressed.connect(next)
 	buttons.add_child(_next)
 

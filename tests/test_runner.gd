@@ -549,22 +549,21 @@ func _test_pictures() -> void:
 	var recipe := Picto.recipe("carrot_and_apple_salad")
 	check(recipe.has("station:cutting_board") and recipe[-1] == "carrot_and_apple_salad"
 			and recipe.has("carrot") and recipe.has("apple"), "a dish's recipe shows its ingredients, the cutting board and the dish")
-	var hints: Array = []
-	var catch := func(tokens: Array): hints.append(tokens)
-	GS.hint.connect(catch)
+	var toasts: Array = []
+	var catch := func(text: String): toasts.append(text)
+	GS.toast.connect(catch)
 	fresh(1)
 	GS.board[0] = "lemon"
 	GS.board[1] = "carrot"
 	GS.seats[0] = {"order": "apple", "look": 0}
 	GS.serve(0, 0)
-	check(not hints.is_empty() and hints[-1].has("apple") and hints[-1].has("no"),
-			"serving the wrong item shows it crossed out next to the wanted one")
+	check(not toasts.is_empty() and "apple" in toasts[-1], "serving the wrong item says in words what the customer wants")
 	GS.coins = 0
 	GS.energy = 10
 	GS.free_tap_at = GS.now() + 999.0
 	GS.shop_tap("fruit_stall")
-	check(hints[-1][0].begins_with("coin:") and hints[-1].has("no"), "no coins shows the price crossed out")
-	GS.hint.disconnect(catch)
+	check(toasts[-1].begins_with("You need"), "no coins says so in words")
+	GS.toast.disconnect(catch)
 	check(not GS.unlocks_at(5).is_empty() and GS.unlocks_at(5)[0] is Array, "level-up news comes as picture lines")
 	# Panels: no sentences, only pictures, numbers and the title
 	for open in [func(): _main._show_item("carrot"), func(): _main._show_item("carrot_and_apple_salad"),

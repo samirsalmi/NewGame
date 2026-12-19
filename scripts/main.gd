@@ -48,7 +48,6 @@ var _coins_button: Button
 var _energy_button: Button
 var _toast: PanelContainer
 var _toast_label: Label
-var _toast_pictures: Control   # a picture hint shown in the toast instead of text
 var _toast_tween: Tween
 var _overlay: Control
 var _fx: Control                # flying coins, floating text, confetti
@@ -98,7 +97,6 @@ func _ready() -> void:
 
 	GameState.changed.connect(_refresh)
 	GameState.toast.connect(show_toast)
-	GameState.hint.connect(show_hint)
 	GameState.merged.connect(func(i: int):
 		_cells[i].squash()
 		_select(i))
@@ -356,10 +354,7 @@ func _build_toast() -> void:
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_toast_label.custom_minimum_size = Vector2(760, 0)
-	var stack := VBoxContainer.new()
-	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stack.add_child(_toast_label)
-	_toast.add_child(stack)
+	_toast.add_child(_toast_label)
 	_toast.modulate.a = 0.0
 	_toast.z_index = 60
 	add_child(_toast)
@@ -415,24 +410,6 @@ func _refresh_top_bar() -> void:
 
 func show_toast(text: String) -> void:
 	_toast_label.text = text
-	_toast_label.visible = true
-	if is_instance_valid(_toast_pictures):
-		_toast_pictures.queue_free()
-		_toast_pictures = null
-	_pop_toast()
-
-
-## Shows a short message made of pictures (see picto.gd) in the toast.
-func show_hint(tokens: Array) -> void:
-	_toast_label.visible = false
-	if is_instance_valid(_toast_pictures):
-		_toast_pictures.free()
-	_toast_pictures = Picto.row(tokens, 84.0, Color.WHITE, true)
-	_toast_label.get_parent().add_child(_toast_pictures)
-	_pop_toast()
-
-
-func _pop_toast() -> void:
 	_toast.reset_size()
 	_toast.position.x = (size.x - _toast.size.x) / 2.0
 	if _toast_tween:
@@ -573,7 +550,7 @@ func _on_cell_tapped(index: int) -> void:
 	elif GameState.cells_for_sale():
 		_show_buy_cell()
 	else:
-		show_hint(["tile", "lock", "level:%d" % int(GameState.rule("cells_for_sale_level", 5))])
+		show_toast("Board cells go on sale at level %d." % int(GameState.rule("cells_for_sale_level", 5)))
 
 
 # --- Panels ----------------------------------------------------------------
@@ -1009,7 +986,7 @@ func start_guide() -> bool:
 		return false
 	if not GameState.guide_start():
 		var missing := GameState.guide_room_missing()
-		show_hint(["grid", "no", "t: ", "t:+%d" % missing, "tile"])
+		show_toast("Free %d more %s on the board first." % [missing, "space" if missing == 1 else "spaces"])
 		return false
 	_select(-1)
 	_customers_scroll().scroll_horizontal = 0
@@ -1027,7 +1004,7 @@ func _customers_scroll() -> ScrollContainer:
 func _on_guide_finished(completed: bool) -> void:
 	_guide = null
 	if not completed:
-		show_hint(["menu", ">", "tap"])
+		show_toast("You can play the guide again from the menu.")
 		return
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 22)
@@ -1037,18 +1014,16 @@ func _on_guide_finished(completed: bool) -> void:
 	body.add_child(dish)
 	var paid := GameData.order_price("carrot_and_apple_salad")
 	body.add_child(Picto.row(["coin:+%d" % paid], 96.0, GOLD))
+	var words := _label("Your first sale! That's the game: buy, merge, cook and serve.", 32)
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(words)
 	# The whole game in one line: buy, merge, cook, serve
 	var loop: Array = ["stall:fruit_stall", ">", "lemon", "+", "lemon", ">", "station:cutting_board", ">", "guest"]
 	body.add_child(_card(Picto.row(loop, Picto.fit_side(loop, 780.0, 90.0), BROWN), 24))
 	var play := Button.new()
-	play.name = "Play"
+	play.text = "Let's play!"
 	UiKit.style_button(play, "green", 38, 50)
-	play.custom_minimum_size = Vector2(240, 110)
 	play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var triangle := GlyphScript.new("play", 80.0, Color.WHITE)
-	triangle.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	triangle.position -= Vector2(0, 6)
-	play.add_child(triangle)
 	play.pressed.connect(_close_panel)
 	body.add_child(play)
 	_confetti()

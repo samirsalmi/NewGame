@@ -54,7 +54,7 @@ func _ready() -> void:
 				"menu": main._show_menu()
 				"item": main._show_item("carrot")
 				"dish": main._show_item("carrot_and_apple_salad")
-				"hint": main.show_hint(["onion", "+", "lemon", "no"])
+				"toast": main.show_toast("The board is full. Merge or serve to make room.")
 				"finale": main._on_guide_finished(true)
 				"thumb":
 					Engine.time_scale = 0.03   # slow it down, so the picture catches the thumb
