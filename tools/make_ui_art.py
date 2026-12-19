@@ -1,4 +1,5 @@
-"""Draws the UI kit art (buttons, panels, tiles, icons, background) into assets/ui/.
+"""Draws the UI kit art (buttons, panels, tiles, icons) into assets/ui/.
+The background, assets/ui/backdrop_village.jpg, is painted art and is left alone.
 
 Everything is rendered at 4x and scaled down, so edges are smooth. Run from the
 project folder:  python tools/make_ui_art.py
@@ -133,95 +134,6 @@ def panel(name, w, h, r, top, bottom, outline, pad=22, inner_light=True, border=
     finish(canvas, name, [m, m, m, m], pad)
 
 
-def tile(name, side, r, top, bottom, edge, locked=False):
-    S = SS
-    W, R = side * S, r * S
-    canvas = Image.new("RGBA", (W, W), (0, 0, 0, 0))
-    whole = rrect_mask(canvas.size, (0, 0, W - 1, W - 1), R)
-    paste_masked(canvas, Image.new("RGBA", canvas.size, hex_rgba(edge)), whole)
-    face_mask = rrect_mask(canvas.size, (0, 0, W - 1, W - 1 - 5 * S), R)
-    paste_masked(canvas, vgradient(W, W, [(0, top), (1, bottom)]), face_mask)
-    if locked:
-        # Inset shadow at the top so it looks sunk into the frame
-        inner = rrect_mask(canvas.size, (0, 7 * S, W - 1, W - 1 + 10 * S), R).filter(ImageFilter.GaussianBlur(4 * S))
-        dark = Image.new("RGBA", canvas.size, (5, 40, 38, 0))
-        dark.putalpha(Image.composite(Image.new("L", canvas.size, 0), Image.new("L", canvas.size, 150), inner))
-        paste_masked(canvas, dark, face_mask)
-    else:
-        # Soft light in the middle and a bright top edge
-        glow = rgradient(canvas.size, (W * 0.5, W * 0.38), W * 0.7, (255, 255, 255, 110), (255, 255, 255, 0))
-        paste_masked(canvas, glow, face_mask)
-        top_edge = rrect_mask(canvas.size, (2 * S, 2 * S, W - 1 - 2 * S, W * 0.4), R - 2 * S)
-        cut = rrect_mask(canvas.size, (2 * S, 5 * S, W - 1 - 2 * S, W * 0.4 + 3 * S), R - 2 * S)
-        rim = Image.composite(Image.new("L", canvas.size, 0), top_edge, cut)
-        layer = Image.new("RGBA", canvas.size, (255, 255, 255, 0))
-        layer.putalpha(rim.point(lambda v: int(v * 0.9)))
-        canvas.alpha_composite(layer)
-    m = r + 4
-    finish(canvas, name, [m, m, m, m], 0)
-
-
-def frame(name):
-    """The board's frame: glossy teal crate with a dark recess for the tiles."""
-    S = SS
-    w = h = 240
-    r, pad, lip, inset = 46, 22, 10, 14
-    W, H, P, R = w * S, h * S, pad * S, r * S
-    canvas = Image.new("RGBA", (W + 2 * P, H + 2 * P), (0, 0, 0, 0))
-    x0, y0, x1, y1 = P, P, P + W - 1, P + H - 1
-    sh = rrect_mask(canvas.size, (x0, y0 + 10 * S, x1, y1 + 10 * S), R).filter(ImageFilter.GaussianBlur(12 * S))
-    layer = Image.new("RGBA", canvas.size, (58, 20, 50, 0))
-    layer.putalpha(sh.point(lambda v: int(v * 0.5)))
-    canvas.alpha_composite(layer)
-    paste_masked(canvas, Image.new("RGBA", canvas.size, hex_rgba("#0a4a46")), rrect_mask(canvas.size, (x0, y0, x1, y1), R))
-    o = 3 * S
-    paste_masked(canvas, Image.new("RGBA", canvas.size, hex_rgba("#0d5f5a")), rrect_mask(canvas.size, (x0 + o, y0 + o, x1 - o, y1 - o), R - o))
-    face = rrect_mask(canvas.size, (x0 + o, y0 + o, x1 - o, y1 - o - lip * S), R - o)
-    paste_masked(canvas, vgradient(canvas.width, canvas.height, [(0, "#3cc4b8"), (y0 / canvas.height, "#3cc4b8"),
-                                                                 (y1 / canvas.height, "#168a81"), (1, "#168a81")]), face)
-    # Recess
-    i = inset * S
-    rec_box = (x0 + i, y0 + i, x1 - i, y1 - i - lip * S + 4 * S)
-    rec = rrect_mask(canvas.size, rec_box, R - i)
-    paste_masked(canvas, vgradient(canvas.width, canvas.height, [(0, "#0b5652"), (1, "#0f6a64")]), rec)
-    inner = rrect_mask(canvas.size, (rec_box[0], rec_box[1] + 8 * S, rec_box[2], rec_box[3] + 12 * S), R - i).filter(ImageFilter.GaussianBlur(5 * S))
-    dark = Image.new("RGBA", canvas.size, (3, 30, 28, 0))
-    dark.putalpha(Image.composite(Image.new("L", canvas.size, 0), Image.new("L", canvas.size, 140), inner))
-    paste_masked(canvas, dark, rec)
-    # Light rim along the outer top edge
-    rim = Image.composite(Image.new("L", canvas.size, 0), rrect_mask(canvas.size, (x0 + o, y0 + o, x1 - o, y1), R - o),
-                          rrect_mask(canvas.size, (x0 + o, y0 + o + 4 * S, x1 - o, y1), R - o))
-    layer = Image.new("RGBA", canvas.size, (255, 255, 255, 0))
-    layer.putalpha(rim.point(lambda v: int(v * 0.55)))
-    canvas.alpha_composite(layer)
-    m = r + pad + 4
-    finish(canvas, name, [m, m, m, m + lip], pad)
-
-
-def plate(name, side=220):
-    S = SS
-    W = side * S
-    canvas = Image.new("RGBA", (W, W), (0, 0, 0, 0))
-    c = W / 2
-    rad = W * 0.44
-    sh = Image.new("L", canvas.size, 0)
-    ImageDraw.Draw(sh).ellipse((c - rad, c - rad * 0.86 + 12 * S, c + rad, c + rad * 0.86 + 16 * S), fill=255)
-    sh = sh.filter(ImageFilter.GaussianBlur(8 * S))
-    layer = Image.new("RGBA", canvas.size, (58, 20, 50, 0))
-    layer.putalpha(sh.point(lambda v: int(v * 0.35)))
-    canvas.alpha_composite(layer)
-    outer = Image.new("L", canvas.size, 0)
-    ImageDraw.Draw(outer).ellipse((c - rad, c - rad * 0.86, c + rad, c + rad * 0.86), fill=255)
-    paste_masked(canvas, vgradient(W, W, [(0, "#ffffff"), (0.6, "#f3ece4"), (1, "#d9cdbf")]), outer)
-    well = Image.new("L", canvas.size, 0)
-    rw = rad * 0.68
-    ImageDraw.Draw(well).ellipse((c - rw, c - rw * 0.86, c + rw, c + rw * 0.86), fill=255)
-    paste_masked(canvas, rgradient(canvas.size, (c, c - rw * 0.3), rw * 1.1, "#fbf7f2", "#e6dccf"), well)
-    ImageDraw.Draw(canvas).ellipse((c - rw, c - rw * 0.86, c + rw, c + rw * 0.86), outline=(200, 186, 170, 160), width=2 * S)
-    ImageDraw.Draw(canvas).arc((c - rad * 0.92, c - rad * 0.8, c + rad * 0.92, c + rad * 0.8), 200, 300, fill=(255, 255, 255, 230), width=4 * S)
-    finish(canvas, name, [0, 0, 0, 0], 0)
-
-
 # --- Icons -------------------------------------------------------------------
 
 def shine(canvas, box, alpha):
@@ -280,29 +192,6 @@ def icon_coin():
     finish(img, "icon_coin", [0, 0, 0, 0], 0)
 
 
-def icon_energy():
-    img, W = icon_canvas()
-    c = (W / 2, W / 2 - 3 * SS)
-    R = W * 0.42
-    base = Image.new("L", img.size, 0)
-    ImageDraw.Draw(base).ellipse((c[0] - R, c[1] - R, c[0] + R, c[1] + R), fill=255)
-    drop_shadow(img, base, 6 * SS, 4 * SS, 0.45)
-    disc(img, (c[0], c[1] + 5 * SS), R, Image.new("RGBA", img.size, hex_rgba("#0a4f4b")))
-    disc(img, c, R, rgradient(img.size, (c[0] - R * 0.3, c[1] - R * 0.4), R * 1.6, "#7fe6dc", "#13807a"))
-    s = R / 0.42 / 128 * 128
-    bolt = [(0.06, -0.36), (-0.21, 0.05), (-0.02, 0.05), (-0.09, 0.36), (0.21, -0.07), (0.02, -0.07)]
-    pts = [(c[0] + x * s, c[1] + y * s) for x, y in bolt]
-    shadow_pts = [(x, y + 3 * SS) for x, y in pts]
-    d = ImageDraw.Draw(img)
-    d.polygon(shadow_pts, fill=hex_rgba("#08403c"))
-    m = Image.new("L", img.size, 0)
-    ImageDraw.Draw(m).polygon(pts, fill=255)
-    paste_masked(img, vgradient(img.width, img.height, [(0, "#fffbd0"), (0.5, "#ffe14a"), (1, "#ffa81c")]), m)
-    d.line(pts + [pts[0]], fill=hex_rgba("#7a4a05"), width=3 * SS, joint="curve")
-    shine(img, (c[0] - R * 0.66, c[1] - R * 0.72, c[0] - R * 0.28, c[1] - R * 0.42), 170)
-    finish(img, "icon_energy", [0, 0, 0, 0], 0)
-
-
 def icon_star():
     img, W = icon_canvas(160)
     c = (W / 2, W / 2 - 2 * SS)
@@ -341,117 +230,117 @@ def icon_check():
     finish(img, "icon_check", [0, 0, 0, 0], 0)
 
 
-# --- Background ----------------------------------------------------------------
+# --- Cards and tiles -----------------------------------------------------------
 
-def backdrop(w=1080, h=2400):
-    """A warm market at dusk, out of focus behind the game, with glowing lights
-    and a wooden counter at the bottom."""
-    rng = random.Random(11)
-    img = vgradient(w, h, [(0, "#f7b46a"), (0.18, "#ef8f5e"), (0.42, "#c9606a"), (0.75, "#7c3a5e"), (1, "#4a2443")])
-    far = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    d = ImageDraw.Draw(far)
-    # Stalls along the street: awnings, posts and crates of produce
-    x = -60
-    awning_colours = ["#1d8f87", "#e8573f", "#f2b33d", "#2a6f9e", "#c2457a"]
-    while x < w + 60:
-        sw = rng.randint(260, 360)
-        top = rng.randint(330, 430)
-        colour = awning_colours[rng.randrange(len(awning_colours))]
-        for k in range(0, sw, 52):
-            fill = colour if (k // 52) % 2 == 0 else "#f6e7cf"
-            d.polygon([(x + k, top), (x + k + 52, top), (x + k + 60, top + 120), (x + k + 8, top + 120)], fill=fill)
-        d.rectangle((x + 10, top + 120, x + 24, top + 640), fill="#5a2f2a")
-        d.rectangle((x + sw - 24, top + 120, x + sw - 10, top + 640), fill="#5a2f2a")
-        d.rectangle((x, top + 470, x + sw, top + 660), fill="#7a4026")
-        for _ in range(26):
-            fx = x + rng.randint(10, sw - 10)
-            fy = top + rng.randint(410, 500)
-            fr = rng.randint(16, 28)
-            d.ellipse((fx - fr, fy - fr, fx + fr, fy + fr),
-                      fill=rng.choice(["#ff6a3d", "#ffb52e", "#8fd14f", "#e63946", "#ffd23f", "#f4845f"]))
-        x += sw + rng.randint(20, 60)
-    far = far.filter(ImageFilter.GaussianBlur(14))
-    far.putalpha(far.getchannel("A").point(lambda v: int(v * 0.72)))
-    img.alpha_composite(far)
-    # Warm haze over the far stalls
-    img.alpha_composite(vgradient(w, h, [(0, (255, 200, 140, 90)), (0.25, (255, 170, 120, 40)), (0.45, (255, 150, 120, 0)), (1, (0, 0, 0, 0))]))
-    # String lights and bokeh
-    lights = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    ld = ImageDraw.Draw(lights)
-    for row, (y, sag) in enumerate([(170, 70), (300, 60)]):
-        pts = [(t * w / 40, y + sag * 4 * (t / 40) * (1 - t / 40)) for t in range(41)]
-        ld.line(pts, fill=(60, 25, 40, 140), width=3)
-        for t in range(1 + row, 40, 3):
-            px, py = pts[t]
-            ld.ellipse((px - 26, py - 26, px + 26, py + 26), fill=(255, 210, 120, 70))
-            ld.ellipse((px - 9, py - 6, px + 9, py + 12), fill=(255, 240, 190, 255))
-    lights = lights.filter(ImageFilter.GaussianBlur(2.5))
-    img.alpha_composite(lights)
-    bokeh = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    bd = ImageDraw.Draw(bokeh)
-    for _ in range(46):
-        bx, by = rng.randint(0, w), rng.randint(0, int(h * 0.75))
-        br = rng.randint(18, 60)
-        col = rng.choice([(255, 225, 150), (255, 190, 130), (255, 160, 170), (255, 240, 200)])
-        bd.ellipse((bx - br, by - br, bx + br, by + br), fill=col + (rng.randint(30, 70),))
-    bokeh = bokeh.filter(ImageFilter.GaussianBlur(5))
-    img.alpha_composite(bokeh)
-    # Wooden counter at the bottom
-    top = h - 430
-    wood = vgradient(w, h - top, [(0, "#b8693a"), (1, "#7a3b1f")])
-    grain = np.array(wood).astype(float)
-    noise = np.random.default_rng(3).normal(0, 1, (h - top, w // 8 + 1))
-    noise = np.repeat(noise, 8, axis=1)[:, :w]
-    noise = np.array(Image.fromarray(((noise + 3) * 40).clip(0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur((12, 1)))).astype(float)
-    grain[..., :3] *= (0.9 + (noise[..., None] / 255.0) * 0.2)
-    wood = Image.fromarray(grain.clip(0, 255).astype(np.uint8), "RGBA")
-    wd = ImageDraw.Draw(wood)
-    for y in range(70, h - top, 72):
-        wd.rectangle((0, y, w, y + 4), fill=(90, 40, 20, 255))
-        wd.rectangle((0, y + 5, w, y + 7), fill=(255, 200, 150, 40))
-    img.alpha_composite(wood, (0, top))
-    edge = vgradient(w, 40, [(0, "#e7a066"), (0.4, "#c97a45"), (1, "#8e4a26")])
-    img.alpha_composite(edge, (0, top - 20))
-    shade = vgradient(w, 60, [(0, (40, 10, 20, 120)), (1, (40, 10, 20, 0))])
-    img.alpha_composite(shade, (0, top + 20))
-    # Vignette
-    yy, xx = np.mgrid[0:h, 0:w]
-    v = np.hypot((xx - w / 2) / (w * 0.75), (yy - h * 0.45) / (h * 0.7))
-    vig = (np.clip(v - 0.55, 0, 1) * 230).astype(np.uint8)
-    layer = Image.new("RGBA", (w, h), (30, 8, 25, 0))
-    layer.putalpha(Image.fromarray(vig))
+
+def card(name, w, h, r, ring, pad=18):
+    """White order card with a coloured outer border and a white inner ring."""
+    S = SS
+    W, H, P, R = w * S, h * S, pad * S, r * S
+    canvas = Image.new("RGBA", (W + 2 * P, H + 2 * P), (0, 0, 0, 0))
+    x0, y0, x1, y1 = P, P, P + W - 1, P + H - 1
+    sh = rrect_mask(canvas.size, (x0, y0 + 6 * S, x1, y1 + 6 * S), R).filter(ImageFilter.GaussianBlur(7 * S))
+    layer = Image.new("RGBA", canvas.size, (20, 50, 80, 0))
+    layer.putalpha(sh.point(lambda v: int(v * 0.35)))
+    canvas.alpha_composite(layer)
+    paste_masked(canvas, vgradient(canvas.width, canvas.height, [(0, ring), (1, ring)]), rrect_mask(canvas.size, (x0, y0, x1, y1), R))
+    # a lighter band inside the border gives it a rounded, raised edge
+    b1 = 3 * S
+    light = tuple(min(255, int(c + (255 - c) * 0.45)) for c in hex_rgba(ring)[:3]) + (255,)
+    paste_masked(canvas, Image.new("RGBA", canvas.size, light), rrect_mask(canvas.size, (x0 + b1, y0 + b1, x1 - b1, y1 - b1 - S), R - b1))
+    b2 = 7 * S
+    face = rrect_mask(canvas.size, (x0 + b2, y0 + b2, x1 - b2, y1 - b2), R - b2)
+    paste_masked(canvas, vgradient(canvas.width, canvas.height, [(0, "#ffffff"), (0.5, "#f7fafc"), (1, "#e4edf3")]), face)
+    m = r + pad + 4
+    finish(canvas, name, [m, m, m, m], pad)
+
+
+def flat_tile(name, side, r, colour, shade=None):
+    """A plain tile with soft rounded corners: no rim, so the board reads as one grid."""
+    S = SS
+    W, R = side * S, r * S
+    canvas = Image.new("RGBA", (W, W), (0, 0, 0, 0))
+    face = rrect_mask(canvas.size, (0, 0, W - 1, W - 1), R)
+    paste_masked(canvas, vgradient(W, W, [(0, colour), (1, shade or colour)]), face)
+    m = r + 3
+    finish(canvas, name, [m, m, m, m], 0)
+
+
+def icon_lock():
+    img, W = icon_canvas(112)
+    c = W / 2
+    body = (W * 0.2, W * 0.42, W * 0.8, W * 0.9)
+    m = Image.new("L", img.size, 0)
+    ImageDraw.Draw(m).rounded_rectangle(body, W * 0.1, fill=255)
+    shackle = Image.new("L", img.size, 0)
+    ImageDraw.Draw(shackle).arc((W * 0.3, W * 0.12, W * 0.7, W * 0.62), 180, 360, fill=255, width=int(W * 0.09))
+    ImageDraw.Draw(shackle).line([(W * 0.345, W * 0.37), (W * 0.345, W * 0.46)], fill=255, width=int(W * 0.09))
+    ImageDraw.Draw(shackle).line([(W * 0.655, W * 0.37), (W * 0.655, W * 0.46)], fill=255, width=int(W * 0.09))
+    both = Image.composite(Image.new("L", img.size, 255), m, shackle)
+    drop_shadow(img, both, 5 * SS, 4 * SS, 0.45)
+    paste_masked(img, vgradient(img.width, img.height, [(0, "#f2f5f7"), (0.5, "#b9c3ca"), (1, "#8796a1")]), shackle)
+    paste_masked(img, Image.new("RGBA", img.size, hex_rgba("#9a6a0e")), m)
+    inner = Image.new("L", img.size, 0)
+    ImageDraw.Draw(inner).rounded_rectangle((body[0] + 2 * SS, body[1] + 2 * SS, body[2] - 2 * SS, body[3] - 5 * SS), W * 0.09, fill=255)
+    paste_masked(img, vgradient(img.width, img.height, [(0, "#ffe9a0"), (0.55, "#f6c343"), (1, "#d99a1e")]), inner)
+    d = ImageDraw.Draw(img)
+    d.ellipse((c - W * 0.06, W * 0.58, c + W * 0.06, W * 0.7), fill=hex_rgba("#7a4f08"))
+    d.polygon([(c - W * 0.03, W * 0.66), (c + W * 0.03, W * 0.66), (c + W * 0.045, W * 0.79), (c - W * 0.045, W * 0.79)], fill=hex_rgba("#7a4f08"))
+    shine(img, (body[0] + W * 0.05, body[1] + W * 0.04, body[0] + W * 0.22, body[1] + W * 0.12), 200)
+    finish(img, "icon_lock", [0, 0, 0, 0], 0)
+
+
+def icon_bolt():
+    img, W = icon_canvas(128)
+    c = (W / 2, W / 2)
+    s = W
+    bolt = [(0.1, -0.44), (-0.26, 0.06), (-0.03, 0.06), (-0.12, 0.44), (0.27, -0.09), (0.03, -0.09)]
+    pts = [(c[0] + x * s, c[1] + y * s) for x, y in bolt]
+    m = Image.new("L", img.size, 0)
+    ImageDraw.Draw(m).polygon(pts, fill=255)
+    m = m.filter(ImageFilter.MaxFilter(5))
+    drop_shadow(img, m, 5 * SS, 4 * SS, 0.4)
+    outline = m.filter(ImageFilter.MaxFilter(13))
+    paste_masked(img, Image.new("RGBA", img.size, hex_rgba("#1d5f8a")), outline)
+    paste_masked(img, vgradient(img.width, img.height, [(0, "#b8f4ff"), (0.45, "#3fc6f0"), (1, "#1a86c9")]), m)
+    gl = Image.new("L", img.size, 0)
+    ImageDraw.Draw(gl).polygon([pts[0], pts[1], (pts[1][0] + 0.1 * s, pts[1][1]), (pts[0][0] + 0.03 * s, pts[0][1] + 0.12 * s)], fill=150)
+    layer = Image.new("RGBA", img.size, (255, 255, 255, 0))
+    layer.putalpha(Image.composite(gl, Image.new("L", img.size, 0), m))
     img.alpha_composite(layer)
-    img.convert("RGB").save(os.path.join(OUT, "backdrop.jpg"), quality=88)
+    finish(img, "icon_bolt", [0, 0, 0, 0], 0)
+
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
+    for old in os.listdir(OUT):  # start clean, so dropped pieces don't linger
+        if old.endswith(".png"):
+            os.remove(os.path.join(OUT, old))
     buttons = {
-        "tangerine": ("#ffb15c", "#f2701f", "#b84a0d", "#7a2e06"),
-        "teal": ("#4fd1c5", "#14877f", "#0a5752", "#063b38"),
-        "coral": ("#ff8f9a", "#e8434f", "#a8202e", "#6e1420"),
-        "lime": ("#c3f07a", "#5fae2c", "#3c7a17", "#244d0c"),
+        "green": ("#6fe0b0", "#22a873", "#13784f", "#0c5236"),
+        "blue": ("#7ab8f5", "#2f74c4", "#1d4f8f", "#123766"),
+        "red": ("#ff9a92", "#e2463f", "#a6262a", "#6e1418"),
     }
     for name, (top, bottom, lip, outline) in buttons.items():
         glossy("button_" + name, 160, 80, 20, top, bottom, lip, outline, lip=8, pad=10)
         glossy("button_" + name + "_pressed", 160, 80, 20, top, bottom, lip, outline, lip=8, pad=10, pressed=True)
-    glossy("pill", 160, 72, 26, "#6d3a63", "#3a1e3b", "#24101f", "#fff4de", lip=5, pad=10, gloss=0.22)
-    panel("panel", 200, 200, 40, "#fffaf0", "#ffe6c4", "#d9a66f")
-    panel("card", 200, 200, 32, "#fffaf0", "#ffe9cc", "#d9a66f", pad=18)
-    panel("bubble", 160, 160, 26, "#ffffff", "#f6efe6", "#e3d3c0", pad=0, border=2, shadow=0)
-    panel("slot", 160, 160, 24, "#f7dcb8", "#fbe8cf", "#d9a66f", pad=0, border=3, shadow=0, inner_light=False)
-    panel("bar_track", 120, 40, 14, "#24101f", "#4a2743", "#fff4de", pad=0, border=3, shadow=0, inner_light=False)
-    glossy("bar_fill", 120, 40, 14, "#d4f78f", "#5fae2c", "#3c7a17", "#244d0c", lip=3, pad=0, gloss=0.45)
-    tile("tile_light", 132, 24, "#fffaf1", "#fbe9cf", "#e2c39a")
-    tile("tile_dark", 132, 24, "#fde9cb", "#f5d4a6", "#d8b07c")
-    tile("tile_locked", 132, 24, "#0e5a56", "#127068", "#0a4744", locked=True)
-    frame("board_frame")
-    plate("plate")
+    panel("pill", 160, 72, 30, "#ffffff", "#d6e6f0", "#5f93b8", pad=10, border=3, shadow=0.3)
+    panel("panel", 200, 200, 32, "#ffffff", "#e9f1f6", "#8fb3c6", pad=22, border=4)
+    for name, ring in [("teal", "#3d9db3"), ("lavender", "#8a83d4"), ("blue", "#3f8bd0")]:
+        card("card_" + name, 200, 200, 26, ring)
+    panel("slot", 160, 160, 18, "#dfe9ef", "#e8f0f4", "#b5cdd8", pad=0, border=2, shadow=0, inner_light=False)
+    panel("bar_track", 120, 40, 14, "#e3eef3", "#f4f8fa", "#6f9fb6", pad=0, border=3, shadow=0, inner_light=False)
+    glossy("bar_fill", 120, 40, 14, "#9ff0a8", "#33b06a", "#22834c", "#1b6a3d", lip=3, pad=0, gloss=0.4)
+    panel("board_frame", 240, 240, 30, "#c6dbe2", "#b8d0d9", "#86afbd", pad=22, border=4, shadow=0.4)
+    flat_tile("tile_light", 132, 14, "#f3f7f9", "#edf2f5")
+    flat_tile("tile_dark", 132, 14, "#e3ecf0", "#dbe5ea")
+    flat_tile("tile_locked", 132, 14, "#3f818a", "#367480")
     icon_coin()
-    icon_energy()
+    icon_bolt()
     icon_star()
     icon_check()
-    backdrop()
+    icon_lock()
     # The margins go into a script, so exports need no extra file filters.
     lines = ["extends RefCounted", "## Written by tools/make_ui_art.py. Do not edit by hand.",
              "## Per nine-patch: texture margins [left, top, right, bottom] and shadow padding.", "",
@@ -462,7 +351,7 @@ def main():
     lines.append("}")
     with open(os.path.join(HERE, "..", "scripts", "ui_art.gd"), "w") as f:
         f.write("\n".join(lines) + "\n")
-    print("wrote", len(MANIFEST) + 1, "files to", os.path.normpath(OUT), "and scripts/ui_art.gd")
+    print("wrote", len(MANIFEST), "files to", os.path.normpath(OUT), "and scripts/ui_art.gd")
 
 
 if __name__ == "__main__":

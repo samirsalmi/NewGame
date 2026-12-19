@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://ccqnhqesa0jjo"
-path="res://.godot/imported/LilitaOne-Regular.ttf-3fc5417b202255ea31131e19ae8ead4f.fontdata"
+uid="uid://c5mc1oeg1ujrw"
+path="res://.godot/imported/Nunito-Black.ttf-880f0c283166815ed56080446388b042.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/LilitaOne-Regular.ttf"
-dest_files=["res://.godot/imported/LilitaOne-Regular.ttf-3fc5417b202255ea31131e19ae8ead4f.fontdata"]
+source_file="res://assets/fonts/Nunito-Black.ttf"
+dest_files=["res://.godot/imported/Nunito-Black.ttf-880f0c283166815ed56080446388b042.fontdata"]
 
 [params]
 
