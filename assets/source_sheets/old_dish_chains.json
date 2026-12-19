@@ -1,0 +1,56 @@
+{
+  "grid": [
+    4,
+    4
+  ],
+  "items": [
+    {
+      "dest": "unused/old_dish_chains/bakery_1_flour.png"
+    },
+    {
+      "dest": "unused/old_dish_chains/bakery_2_dough.png"
+    },
+    {
+      "dest": "unused/old_dish_chains/bakery_3_bread.png"
+    },
+    {
+      "dest": "unused/old_dish_chains/bakery_4_cake.png"
+    },
+    {
+      "dest": "unused/old_dish_chains/berry_1_bowl.png"
+    },
+    {
+      "dest": "unused/old_dish_chains/berry_2_jam.png"
+    },
+    {
+      "dest": "unused/old_dish_chains/berry_3_tart.png"
+    },
+    {
+      "dest": "unused/old_dish_chains/berry_4_cake.png"
+    },
+    {
+      "dest": "unused/old_dish_chains/dairy_1_milk_glass.png"
+    },
+    {
+      "dest": "items/milk/t3_cream.png"
+    },
+    {
+      "dest": "items/milk/t4_butter.png"
+    },
+    {
+      "dest": "unused/old_dish_chains/dairy_4_cheese.png"
+    },
+    {
+      "dest": "unused/old_dish_chains/garden_1_chopped_veg.png"
+    },
+    {
+      "dest": "unused/old_dish_chains/garden_2_tomato_sauce.png"
+    },
+    {
+      "dest": "unused/old_dish_chains/garden_3_soup.png"
+    },
+    {
+      "dest": "unused/old_dish_chains/garden_4_pot_pie.png"
+    }
+  ]
+}

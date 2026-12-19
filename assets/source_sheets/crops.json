@@ -1,0 +1,80 @@
+{
+  "grid": [
+    4,
+    4
+  ],
+  "items": [
+    {
+      "dest": "farm/crops/wheat/1_seeds.png"
+    },
+    {
+      "dest": "farm/crops/wheat/2_sprout.png",
+      "group": "crop_stages",
+      "align": "bottom"
+    },
+    {
+      "dest": "farm/crops/wheat/3_growing.png",
+      "group": "crop_stages",
+      "align": "bottom"
+    },
+    {
+      "dest": "farm/crops/wheat/4_ripe.png",
+      "group": "crop_stages",
+      "align": "bottom"
+    },
+    {
+      "dest": "farm/crops/carrot/1_seeds.png"
+    },
+    {
+      "dest": "farm/crops/carrot/2_sprout.png",
+      "group": "crop_stages",
+      "align": "bottom"
+    },
+    {
+      "dest": "farm/crops/carrot/3_growing.png",
+      "group": "crop_stages",
+      "align": "bottom"
+    },
+    {
+      "dest": "farm/crops/carrot/4_ripe.png",
+      "group": "crop_stages",
+      "align": "bottom"
+    },
+    {
+      "dest": "farm/crops/tomato/1_seeds.png"
+    },
+    {
+      "dest": "farm/crops/tomato/2_sprout.png",
+      "group": "crop_stages",
+      "align": "bottom"
+    },
+    {
+      "dest": "farm/crops/tomato/3_growing.png",
+      "group": "crop_stages",
+      "align": "bottom"
+    },
+    {
+      "dest": "farm/crops/tomato/4_ripe.png",
+      "group": "crop_stages",
+      "align": "bottom"
+    },
+    {
+      "dest": "farm/crops/corn/1_seeds.png"
+    },
+    {
+      "dest": "farm/crops/corn/2_sprout.png",
+      "group": "crop_stages",
+      "align": "bottom"
+    },
+    {
+      "dest": "farm/crops/corn/3_growing.png",
+      "group": "crop_stages",
+      "align": "bottom"
+    },
+    {
+      "dest": "farm/crops/corn/4_ripe.png",
+      "group": "crop_stages",
+      "align": "bottom"
+    }
+  ]
+}

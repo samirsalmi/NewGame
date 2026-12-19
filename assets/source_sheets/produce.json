@@ -1,0 +1,56 @@
+{
+  "grid": [
+    4,
+    4
+  ],
+  "items": [
+    {
+      "dest": "items/cereals/t1_wheat.png"
+    },
+    {
+      "dest": "items/vegetables/t2_carrot.png"
+    },
+    {
+      "dest": "items/vegetables/t5_tomato.png"
+    },
+    {
+      "dest": "items/cereals/t2_corn.png"
+    },
+    {
+      "dest": "items/fruit/t6_strawberry.png"
+    },
+    {
+      "dest": "unused/produce/potato.png"
+    },
+    {
+      "dest": "items/vegetables/t4_pumpkin.png"
+    },
+    {
+      "dest": "unused/produce/sunflower_seeds.png"
+    },
+    {
+      "dest": "items/poultry/t1_egg.png"
+    },
+    {
+      "dest": "items/milk/t1_milk.png"
+    },
+    {
+      "dest": "items/spices_and_pantry/t6_honey.png"
+    },
+    {
+      "dest": "items/fruit/t3_apple.png"
+    },
+    {
+      "dest": "unused/produce/basket_tomatoes.png"
+    },
+    {
+      "dest": "unused/produce/basket_carrots.png"
+    },
+    {
+      "dest": "unused/produce/basket_strawberries.png"
+    },
+    {
+      "dest": "unused/produce/basket_eggs.png"
+    }
+  ]
+}

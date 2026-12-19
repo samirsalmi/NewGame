@@ -1,0 +1,56 @@
+{
+  "grid": [
+    4,
+    4
+  ],
+  "items": [
+    {
+      "dest": "unused/generators/seed_crate.png"
+    },
+    {
+      "dest": "unused/generators/chicken_coop.png"
+    },
+    {
+      "dest": "unused/generators/barn.png"
+    },
+    {
+      "dest": "unused/generators/beehive.png"
+    },
+    {
+      "dest": "unused/generators/windmill.png"
+    },
+    {
+      "dest": "stations/oven.png"
+    },
+    {
+      "dest": "unused/generators/cooking_pot.png"
+    },
+    {
+      "dest": "unused/generators/butter_churn.png"
+    },
+    {
+      "dest": "unused/generators/watering_can.png"
+    },
+    {
+      "dest": "unused/generators/harvest_basket.png"
+    },
+    {
+      "dest": "stations/cutting_board.png"
+    },
+    {
+      "dest": "unused/generators/mixing_bowl.png"
+    },
+    {
+      "dest": "unused/generators/delivery_cart.png"
+    },
+    {
+      "dest": "shops/greengrocer.png"
+    },
+    {
+      "dest": "unused/generators/treasure_chest.png"
+    },
+    {
+      "dest": "unused/generators/gift_box.png"
+    }
+  ]
+}

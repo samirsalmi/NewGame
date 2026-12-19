@@ -1,0 +1,100 @@
+[
+  {
+    "id": "fruit",
+    "name": "Fruit",
+    "shop": "greengrocer",
+    "tier1_value": 2,
+    "tiers": 8
+  },
+  {
+    "id": "vegetables",
+    "name": "Vegetables",
+    "shop": "greengrocer",
+    "tier1_value": 2,
+    "tiers": 8
+  },
+  {
+    "id": "coffee",
+    "name": "Coffee",
+    "shop": "caf_cart",
+    "tier1_value": 4,
+    "tiers": 6
+  },
+  {
+    "id": "tea",
+    "name": "Tea",
+    "shop": "caf_cart",
+    "tier1_value": 6,
+    "tiers": 5
+  },
+  {
+    "id": "cereals",
+    "name": "Cereals",
+    "shop": "grain_store",
+    "tier1_value": 3,
+    "tiers": 6
+  },
+  {
+    "id": "legumes_and_nuts",
+    "name": "Legumes and nuts",
+    "shop": "grain_store",
+    "tier1_value": 3,
+    "tiers": 8
+  },
+  {
+    "id": "fresh_herbs",
+    "name": "Fresh herbs",
+    "shop": "herb_stall",
+    "tier1_value": 3,
+    "tiers": 6
+  },
+  {
+    "id": "spices_and_pantry",
+    "name": "Spices and pantry",
+    "shop": "herb_stall",
+    "tier1_value": 5,
+    "tiers": 8
+  },
+  {
+    "id": "milk",
+    "name": "Milk",
+    "shop": "dairy",
+    "tier1_value": 12,
+    "tiers": 4
+  },
+  {
+    "id": "cheese",
+    "name": "Cheese",
+    "shop": "dairy",
+    "tier1_value": 20,
+    "tiers": 5
+  },
+  {
+    "id": "poultry",
+    "name": "Poultry",
+    "shop": "butcher",
+    "tier1_value": 15,
+    "tiers": 6
+  },
+  {
+    "id": "red_meat",
+    "name": "Red meat",
+    "shop": "butcher",
+    "tier1_value": 15,
+    "tiers": 7
+  },
+  {
+    "id": "fish",
+    "name": "Fish",
+    "shop": "fishmonger",
+    "tier1_value": 22,
+    "tiers": 6
+  },
+  {
+    "id": "seafood",
+    "name": "Seafood",
+    "shop": "fishmonger",
+    "tier1_value": 18,
+    "tiers": 7
+  }
+]

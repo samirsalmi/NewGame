@@ -1,0 +1,179 @@
+[
+  {
+    "id": "carrot_and_apple_salad",
+    "name": "Carrot and apple salad",
+    "station": "cutting_board",
+    "ingredients": [
+      "carrot",
+      "apple"
+    ],
+    "price": 39,
+    "unlock_level": 1,
+    "sprite": "dishes/carrot_and_apple_salad.png"
+  },
+  {
+    "id": "cabbage_and_lemon_slaw",
+    "name": "Cabbage and lemon slaw",
+    "station": "cutting_board",
+    "ingredients": [
+      "cabbage",
+      "lemon"
+    ],
+    "price": 39,
+    "unlock_level": 3,
+    "sprite": "dishes/cabbage_and_lemon_slaw.png"
+  },
+  {
+    "id": "watermelon_and_tomato_salad",
+    "name": "Watermelon and tomato salad",
+    "station": "cutting_board",
+    "ingredients": [
+      "watermelon",
+      "tomato"
+    ],
+    "price": 123,
+    "unlock_level": 5,
+    "sprite": "dishes/watermelon_and_tomato_salad.png"
+  },
+  {
+    "id": "strawberry_and_pepper_salsa",
+    "name": "Strawberry and pepper salsa",
+    "station": "cutting_board",
+    "ingredients": [
+      "strawberry",
+      "bell_pepper"
+    ],
+    "price": 490,
+    "unlock_level": 8,
+    "sprite": "dishes/strawberry_and_pepper_salsa.png"
+  },
+  {
+    "id": "apple_and_carrot_juice",
+    "name": "Apple and carrot juice",
+    "station": "juicer",
+    "ingredients": [
+      "apple",
+      "carrot"
+    ],
+    "price": 39,
+    "unlock_level": 10,
+    "sprite": "dishes/apple_and_carrot_juice.png"
+  },
+  {
+    "id": "orange_and_carrot_juice",
+    "name": "Orange and carrot juice",
+    "station": "juicer",
+    "ingredients": [
+      "orange",
+      "carrot"
+    ],
+    "price": 129,
+    "unlock_level": 13,
+    "sprite": "dishes/orange_and_carrot_juice.png"
+  },
+  {
+    "id": "herb_salad",
+    "name": "Herb salad",
+    "station": "cutting_board",
+    "ingredients": [
+      "cabbage",
+      "parsley",
+      "lemon",
+      "olive_oil"
+    ],
+    "price": 340,
+    "unlock_level": 20,
+    "sprite": "dishes/herb_salad.png"
+  },
+  {
+    "id": "orange_and_ginger_juice",
+    "name": "Orange and ginger juice",
+    "station": "juicer",
+    "ingredients": [
+      "orange",
+      "ginger"
+    ],
+    "price": 148,
+    "unlock_level": 20,
+    "sprite": "dishes/orange_and_ginger_juice.png"
+  },
+  {
+    "id": "tomato_and_basil_salad",
+    "name": "Tomato and basil salad",
+    "station": "cutting_board",
+    "ingredients": [
+      "tomato",
+      "basil",
+      "olive_oil"
+    ],
+    "price": 583,
+    "unlock_level": 24,
+    "sprite": "dishes/tomato_and_basil_salad.png"
+  },
+  {
+    "id": "mango_and_coriander_juice",
+    "name": "Mango and coriander juice",
+    "station": "juicer",
+    "ingredients": [
+      "mango",
+      "coriander",
+      "ginger"
+    ],
+    "price": 586,
+    "unlock_level": 27,
+    "sprite": "dishes/mango_and_coriander_juice.png"
+  },
+  {
+    "id": "pumpkin_soup",
+    "name": "Pumpkin soup",
+    "station": "stove",
+    "ingredients": [
+      "pumpkin",
+      "ginger",
+      "coriander"
+    ],
+    "price": 127,
+    "unlock_level": 30,
+    "sprite": "dishes/pumpkin_soup.png"
+  },
+  {
+    "id": "tomato_soup",
+    "name": "Tomato soup",
+    "station": "stove",
+    "ingredients": [
+      "tomato",
+      "basil",
+      "garlic"
+    ],
+    "price": 307,
+    "unlock_level": 30,
+    "sprite": "dishes/tomato_soup.png"
+  },
+  {
+    "id": "onion_soup",
+    "name": "Onion soup",
+    "station": "stove",
+    "ingredients": [
+      "onion",
+      "rosemary",
+      "black_pepper"
+    ],
+    "price": 440,
+    "unlock_level": 34,
+    "sprite": "dishes/onion_soup.png"
+  },
+  {
+    "id": "asparagus_with_lemon",
+    "name": "Asparagus with lemon",
+    "station": "stove",
+    "ingredients": [
+      "asparagus",
+      "lemon",
+      "dill",
+      "olive_oil"
+    ],
+    "price": 1468,
+    "unlock_level": 38,
+    "sprite": "dishes/asparagus_with_lemon.png"
+  }
+]

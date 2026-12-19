@@ -1,0 +1,72 @@
+[
+  {
+    "id": "greengrocer",
+    "name": "Greengrocer",
+    "unlock_level": 1,
+    "chains": [
+      "fruit",
+      "vegetables"
+    ],
+    "sprite": "shops/greengrocer.png"
+  },
+  {
+    "id": "caf_cart",
+    "name": "Café cart",
+    "unlock_level": 40,
+    "chains": [
+      "coffee",
+      "tea"
+    ],
+    "sprite": "shops/caf_cart.png"
+  },
+  {
+    "id": "grain_store",
+    "name": "Grain store",
+    "unlock_level": 50,
+    "chains": [
+      "cereals",
+      "legumes_and_nuts"
+    ],
+    "sprite": "shops/grain_store.png"
+  },
+  {
+    "id": "herb_stall",
+    "name": "Herb stall",
+    "unlock_level": 20,
+    "chains": [
+      "fresh_herbs",
+      "spices_and_pantry"
+    ],
+    "sprite": "shops/herb_stall.png"
+  },
+  {
+    "id": "dairy",
+    "name": "Dairy",
+    "unlock_level": 60,
+    "chains": [
+      "milk",
+      "cheese"
+    ],
+    "sprite": "shops/dairy.png"
+  },
+  {
+    "id": "butcher",
+    "name": "Butcher",
+    "unlock_level": 70,
+    "chains": [
+      "poultry",
+      "red_meat"
+    ],
+    "sprite": "shops/butcher.png"
+  },
+  {
+    "id": "fishmonger",
+    "name": "Fishmonger",
+    "unlock_level": 90,
+    "chains": [
+      "fish",
+      "seafood"
+    ],
+    "sprite": "shops/fishmonger.png"
+  }
+]
