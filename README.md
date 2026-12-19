@@ -28,7 +28,17 @@ The first playable version covers levels 1 to 9 of the execution plan, with the 
 
 ### Not in v1 yet
 
-Sound and vibration, the UI kit art (buttons and panels are plain placeholders), the guided first 5 minutes, the juicer and stove, the herb stall, shop upgrades, the farm, and customer characters (customers are coloured cards for now).
+Sound and vibration, the guided first 5 minutes, the juicer and stove, the herb stall, shop upgrades, the farm, and drawn customer characters (customers have simple faces drawn in code for now).
+
+### The look
+
+The screen is styled as a fruit market at sunset: a striped awning, a low sun and bunting behind the top bar, a teal crate around a checkered board, and a wooden counter under the shop. The palette, fonts and button styles live in `scripts/ui_kit.gd`; the scene in `scripts/backdrop.gd`; icons (coin, energy, star, lock, tick) in `scripts/glyph.gd`; customer faces in `scripts/portrait.gd`. All of it is drawn in code, so it needs no extra art. The font is Fredoka (SIL Open Font License, see `assets/fonts/OFL.txt`).
+
+To save a picture of the screen (needs a display, or `xvfb-run` on Linux):
+
+```
+godot --path . --rendering-driver opengl3 res://tests/screenshot.tscn -- --test-save --out=/tmp/shot.png
+```
 
 ### Where the numbers live
 
@@ -42,6 +52,7 @@ Everything comes from `data/`. Two files are new in v1 and hold starting values 
 | `scripts/game_state.gd` | Autoload `GameState`: the player's progress and every rule that changes it, plus saving |
 | `scripts/main.gd` | The game screen and its panels, built in code from the data |
 | `scripts/cell.gd`, `customer_card.gd`, `shop_tile.gd`, `station_panel.gd` | The board cell, customer, shop and station pieces |
+| `scripts/ui_kit.gd`, `backdrop.gd`, `glyph.gd`, `portrait.gd` | The look: palette and buttons, the market scene, drawn icons, customer faces |
 | `tests/test_runner.gd` | Headless checks of merging, the four salads, customers, the shop, saving and real mouse drags on the screen |
 
 ### Tests
@@ -63,7 +74,8 @@ It prints `... checks, 0 failed` and exits with code 0 when everything passes. T
 | `assets/items/<chain>/` | Food items, one PNG per item, named `t<tier>_<name>.png` |
 | `assets/dishes/` | Finished dishes |
 | `assets/shops/`, `assets/stations/` | Shop and station buildings |
-| `assets/ui/` | UI kit (icons, buttons, panels) |
+| `assets/ui/` | UI kit art for later (the current UI is drawn in code) |
+| `assets/fonts/` | Fredoka, the game's font, with its licence |
 | `assets/farm/` | Farm art for later (crop growth stages) |
 | `assets/unused/` | Cut sprites from early sheets that don't fit the current design, kept in case |
 | `data/` | Game data: items, chains, shops, stations, dishes, settings, v1 rules, levels |
