@@ -1,0 +1,44 @@
+{
+  "grid": [
+    4,
+    3
+  ],
+  "items": [
+    {
+      "dest": "items/fruit/t1_watermelon.png"
+    },
+    {
+      "dest": "items/fruit/t2_lemon.png"
+    },
+    {
+      "dest": "items/fruit/t4_banana.png"
+    },
+    {
+      "dest": "items/fruit/t5_orange.png"
+    },
+    {
+      "dest": "items/fruit/t7_mango.png"
+    },
+    {
+      "dest": "items/fruit/t8_raspberries.png"
+    },
+    {
+      "dest": "unused/extra/cherries.png"
+    },
+    {
+      "dest": "items/vegetables/t8_asparagus.png"
+    },
+    {
+      "dest": "items/vegetables/t1_onion.png"
+    },
+    {
+      "dest": "items/vegetables/t3_cabbage.png"
+    },
+    {
+      "dest": "items/vegetables/t6_bell_pepper.png"
+    },
+    {
+      "dest": "items/vegetables/t7_broccoli.png"
+    }
+  ]
+}

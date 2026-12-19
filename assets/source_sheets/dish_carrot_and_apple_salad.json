@@ -1,0 +1,11 @@
+{
+  "grid": [
+    1,
+    1
+  ],
+  "items": [
+    {
+      "dest": "dishes/carrot_and_apple_salad.png"
+    }
+  ]
+}
