@@ -29,7 +29,9 @@ The first playable version covers levels 1 to 9 of the execution plan, with the 
 
 ### Not in v1 yet
 
-Sound and vibration, the guided first 5 minutes, the juicer and stove, the herb stall, shop upgrades, the farm, and animated customer characters.
+Sound and vibration, the guided first 5 minutes, the compost bin, the juicer and stove, the herb stall, shop upgrades, the farm, and animated customer characters.
+
+Items on the board are never sold. Items the player doesn't need go into a compost bin in the dock below the board; a full bin gives a bag of compost, which sells for coins until the farm is built and is used on the farm after that. Selling items happens only on the farm, from the warehouse. The design and execution plans linked above describe this.
 
 ### The look
 
