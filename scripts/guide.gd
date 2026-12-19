@@ -6,11 +6,14 @@ extends Control
 ## It lies over the game screen. Everything is dimmed except the places the
 ## current step is about, which are lit up and are the only places that take a
 ## tap or a drop. A speech card says what to do in a short sentence; a bouncing arrow or a moving
-## ghost of the item shows where. The stalls hand out the guide's items for
-## free, so nobody can run out of coins or energy on the way.
+## ghost of the item shows where. The guide's customer is an extra one at the
+## front of the row, so the waiting customers keep their orders. The stall taps
+## cost the usual coins and energy and the sale pays as usual; a player short of
+## coins or energy gets a practice round instead, where the guide pays for the
+## taps and the sale earns nothing (and a skipped practice takes its items back).
 ## Skip ends it at any step; Menu > Play the guide starts it again.
 
-signal finished(completed: bool)
+signal finished(completed: bool, practice: bool)
 
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Juice := preload("res://scripts/juice.gd")
@@ -53,6 +56,7 @@ var _next: Button
 var _skip: Button
 var _card_ribbon: PanelContainer
 var _placed_for := -1
+var practice := false            # the guide pays for the taps; the sale earns nothing
 
 
 func _init() -> void:
@@ -86,6 +90,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	practice = GameState.guide_practice
 	GameState.item_added.connect(_on_item_added)
 	GameState.served.connect(_on_served)
 	_build_steps()
@@ -99,6 +104,7 @@ func _build_steps() -> void:
 		{
 			"title": "Welcome!",
 			"text": "Customers come to buy fresh food. Let's make your first sale!",
+			"practice_text": "Let's make a practice sale! You're low on coins or energy, so the guide pays. This sale earns nothing.",
 			"next": "Let's go",
 		},
 		{
@@ -109,7 +115,8 @@ func _build_steps() -> void:
 		},
 		{
 			"title": "Buy fruit",
-			"text": "Tap the Fruit stall twice. These taps are free.",
+			"text": "Tap the Fruit stall twice. Each tap costs %d coins and 1 energy." % GameData.shop_tap_price(FRUIT),
+			"practice_text": "Tap the Fruit stall twice. The guide pays for these taps.",
 			"start": func():
 				_show_stall(FRUIT)
 				GameState.guide_give(FRUIT, ["lemon", "lemon"]),
@@ -206,7 +213,7 @@ func _go(index: int) -> void:
 	if s.has("start"):
 		s["start"].call()
 	_card_title.text = s["title"]
-	_set_text(s.get("text", ""))
+	_set_text(s.get("practice_text", s.get("text", "")) if practice else s.get("text", ""))
 	_next.visible = s.has("next")
 	if s.has("next"):
 		_next.text = s["next"]
@@ -278,9 +285,22 @@ func _finish(completed: bool) -> void:
 		return
 	step = -1
 	main._shop_carousel.locked = false
+	if practice and not completed:
+		_take_back_practice_items()
 	GameState.guide_end()
-	finished.emit(completed)
+	finished.emit(completed, practice)
 	queue_free()
+
+
+## A skipped practice round: what the guide paid for leaves the board and the
+## cutting board, so it gives nothing.
+func _take_back_practice_items() -> void:
+	var ids := ["lemon", "apple", "carrot", DISH]
+	for index in _guide_cells:
+		if index < GameState.board.size() and ids.has(GameState.board[index]):
+			GameState.board[index] = ""
+	for station in GameState.station_slots:
+		GameState.station_slots[station] = {}   # it was emptied when the guide started
 
 
 func _on_item_added(index: int) -> void:

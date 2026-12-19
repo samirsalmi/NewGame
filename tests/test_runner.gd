@@ -598,19 +598,63 @@ func _test_guide_rules() -> void:
 	check(not GS.guide_done, "a new game hasn't had the guide yet")
 	GS.coins = 0
 	GS.energy = 0
+	for i in GS.seats.size():
+		GS.seats[i] = {"order": "lemon" if i % 2 == 0 else "carrot", "look": i}
+	var orders_before: Array = GS.seats.map(func(seat): return seat["order"])
 	check(GS.guide_start(), "the guide starts on an empty board")
-	check(GS.order_of(0) == "carrot_and_apple_salad", "the first customer asks for the guide's salad")
+	check(GS.seats.size() == 7 and GS.order_of(0) == "carrot_and_apple_salad",
+			"the guide adds a 7th customer at the front, who wants the salad")
+	check(GS.seats.slice(1).map(func(seat): return seat["order"]) == orders_before,
+			"the waiting customers keep their orders")
+	check(GS.guide_practice, "with no coins or energy the guide is a practice round")
 	GS.shop_tap("fruit_stall")
 	check(GS.board.count("") == GS.cell_count(), "a stall drops nothing before its turn in the guide")
 	GS.guide_give("fruit_stall", ["lemon", "lemon"])
 	GS.shop_tap("fruit_stall")
 	GS.shop_tap("fruit_stall")
 	check(count_on_board("lemon") == 2 and GS.coins == 0 and GS.energy == 0,
-			"the guide's stall taps are free, even with no coins or energy")
+			"in a practice round the guide pays for the stall taps")
 	GS.shop_tap("fruit_stall")
 	check(count_on_board("lemon") == 2, "the stall stops once the guide's items are out")
 	GS.dismiss(0)
 	check(GS.order_of(0) == "carrot_and_apple_salad", "the guide's customer can't be sent away")
+	GS.board[30] = "carrot_and_apple_salad"
+	GS.serve(0, 30)
+	check(GS.coins == 0 and GS.xp == 0 and GS.level == 1, "a practice sale earns no coins and no XP")
+	check(GS.seats.size() == 6 and GS.seats.map(func(seat): return seat["order"]) == orders_before,
+			"the guide's customer leaves and the row is back to its 6 customers")
+	GS.guide_end()
+	check(GS.seats.size() == 6, "ending the guide after the sale removes no one else")
+
+	# With coins and energy, the guide's taps cost as usual and the sale pays
+	fresh(1)
+	GS.free_tap_at = GS.now() + 999.0
+	for i in GS.seats.size():
+		GS.seats[i] = {"order": "lemon", "look": i}
+	GS.guide_start()
+	check(not GS.guide_practice, "with enough coins and energy the guide is a real sale")
+	GS.guide_give("fruit_stall", ["lemon"])
+	GS.shop_tap("fruit_stall")
+	check(GS.coins == 997 and GS.energy == 99 and count_on_board("lemon") == 1, "a guide tap costs 3 coins and 1 energy")
+	GS.board[30] = "carrot_and_apple_salad"
+	GS.serve(0, 30)
+	check(GS.coins >= 997 + GD.order_price("carrot_and_apple_salad") and (GS.xp > 0 or GS.level > 1),
+			"the real sale pays coins and XP")
+	GS.guide_end()
+	check(GS.seats.size() == 6, "6 customers after the guide")
+
+	# Skipping removes the extra customer and keeps the others
+	fresh(1)
+	for i in GS.seats.size():
+		GS.seats[i] = {"order": "lemon", "look": i}
+	GS.guide_start()
+	GS.guide_end()
+	check(GS.seats.size() == 6 and GS.order_of(0) == "lemon" and GS.guide_seat == -1,
+			"skipping the guide removes its customer and nobody else")
+	GS.guide_start()
+	GS.save_game()
+	GS.load_game()
+	check(GS.seats.size() == 6 and GS.order_of(0) == "lemon", "a guide customer saved mid-guide isn't loaded back")
 	GS.guide_end()
 	check(GS.guide_done and GS.guide_drops.is_empty() and GS.guide_seat == -1, "ending the guide goes back to normal play")
 	GS.energy = 10
@@ -669,6 +713,8 @@ func _test_guide() -> void:
 		await get_tree().process_frame
 	var guide: Control = _main._guide
 	check(is_instance_valid(guide) and guide.step == 0, "a new player gets the guide by itself")
+	check(guide.practice and guide._card_text.text.contains("practice"), "with no coins or energy the welcome says it is a practice sale")
+	check(_main._cards[6].visible and GS.order_of(0) == "carrot_and_apple_salad", "the guide's customer joins as a 7th card at the front")
 	var cells: Array = _main._cells
 	var fruit: Control = _main._shops[0]
 	var veg: Control = _main._shops[1]
@@ -727,10 +773,14 @@ func _test_guide() -> void:
 	check(count_on_board("carrot_and_apple_salad") == 1, "the salad can't go to another customer")
 	await _drag(cells[GS.board.find("carrot_and_apple_salad")], guest)
 	await get_tree().process_frame
-	check(GS.coins > coins_before and count_on_board("carrot_and_apple_salad") == 0, "serving the salad makes the first sale")
+	check(GS.coins == coins_before and GS.xp == 0 and count_on_board("carrot_and_apple_salad") == 0,
+			"serving the salad ends the practice sale, which earns nothing")
 	check(not is_instance_valid(_main._guide) and GS.guide_done, "the guide ends after the sale")
-	check(_main._overlay != null and _main._panel_queue.size() == 1,
-			"the First sale panel shows, with the level-up panel waiting behind it")
+	check(_main._overlay != null and _main._panel_queue.is_empty(), "the end panel shows, with no level-up after a practice sale")
+	await get_tree().process_frame
+	check(GS.seats.size() == 6 and GS.seats.all(func(seat): return seat.get("order", "") == "lemon"),
+			"the waiting customers are back in the row with their own orders")
+	check(not _main._cards[6].visible, "the 7th card hides again")
 	check(not _main._shop_carousel.locked, "the stalls can be swiped again")
 	_close_all_panels()
 	await get_tree().process_frame
@@ -746,10 +796,17 @@ func _test_guide() -> void:
 		await get_tree().process_frame
 	check(is_instance_valid(_main._guide) and _main._overlay == null, "Play the guide starts it again")
 	if is_instance_valid(_main._guide):
+		var g: Control = _main._guide
 		await get_tree().process_frame
+		await _tap(g._next)
+		await _tap(g._next)
+		await _tap(fruit)
+		check(count_on_board("lemon") == 1, "the practice round's first tap gives a lemon")
 		await _tap(_main._guide._skip)
 		await get_tree().process_frame
 	check(not is_instance_valid(_main._guide) and GS.guide_done and GS.guide_drops.is_empty(), "Skip guide ends it")
+	check(count_on_board("lemon") == 0, "skipping a practice round takes back what the guide paid for")
+	check(GS.seats.size() == 6, "skipping removes the guide's customer")
 	GS.energy = 50
 	GS.coins = 50
 	GS.free_tap_at = GS.now() + 999.0

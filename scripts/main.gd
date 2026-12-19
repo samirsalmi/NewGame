@@ -18,7 +18,7 @@ const GuideScript := preload("res://scripts/guide.gd")
 const Picto := preload("res://scripts/picto.gd")
 
 const CELL_SIZE := 136
-const MAX_SEATS := 6
+const MAX_SEATS := 7   # 6 customers, plus the guide's extra one while it runs
 const INK := Color("1f3a56")
 const BROWN := Color("4a2c1a")       # the dark brown outline and text of the glossy look
 const HONEY := Color("c98a4b")
@@ -430,7 +430,8 @@ func _on_served(seat: int, coins: int, _xp: int) -> void:
 	card.celebrate()
 	var at := card.get_global_rect().get_center()
 	_thumbs_up(card.order_centre())
-	_fly_coins(at, clampi(2 + coins / 8, 3, 8))
+	if coins > 0:   # a practice sale in the guide pays nothing
+		_fly_coins(at, clampi(2 + coins / 8, 3, 8))
 
 
 ## A green thumbs-up pops out of a customer's order box when they're served,
@@ -1001,7 +1002,7 @@ func _customers_scroll() -> ScrollContainer:
 	return _cards[0].get_parent().get_parent()
 
 
-func _on_guide_finished(completed: bool) -> void:
+func _on_guide_finished(completed: bool, practice := false) -> void:
 	_guide = null
 	if not completed:
 		show_toast("You can play the guide again from the menu.")
@@ -1012,9 +1013,11 @@ func _on_guide_finished(completed: bool) -> void:
 	dish.material = Juice.shine_material()
 	dish.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	body.add_child(dish)
-	var paid := GameData.order_price("carrot_and_apple_salad")
-	body.add_child(Picto.row(["coin:+%d" % paid], 96.0, GOLD))
-	var words := _label("Your first sale! That's the game: buy, merge, cook and serve.", 32)
+	if not practice:
+		var paid := GameData.order_price("carrot_and_apple_salad")
+		body.add_child(Picto.row(["coin:+%d" % paid], 96.0, GOLD))
+	var words := _label("A practice sale, so it earns nothing. That's the game: buy, merge, cook and serve." if practice
+			else "Your first sale! That's the game: buy, merge, cook and serve.", 32)
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_child(words)
 	# The whole game in one line: buy, merge, cook, serve
@@ -1027,7 +1030,7 @@ func _on_guide_finished(completed: bool) -> void:
 	play.pressed.connect(_close_panel)
 	body.add_child(play)
 	_confetti()
-	_open_panel("First sale!", body)
+	_open_panel("Well done!" if practice else "First sale!", body)
 
 
 func _show_menu() -> void:

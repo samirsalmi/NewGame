@@ -39,6 +39,9 @@ var guide_done := false          # the first-sale guide was finished or skipped
 # seat whose customer belongs to the guide and can't be sent away.
 var guide_drops: Dictionary = {}
 var guide_seat := -1
+# A practice round: the player was short of coins or energy, so the guide pays
+# for its stall taps and its sale earns no coins or XP.
+var guide_practice := false
 
 var rng := RandomNumberGenerator.new()
 var save_path := SAVE_PATH
@@ -178,7 +181,8 @@ func load_game() -> bool:
 	for station in owned_stations:
 		if not station_slots.has(station):
 			station_slots[station] = {}
-	seats = data["seats"]
+	# A guide customer saved mid-guide leaves; the guide adds a new one if it runs again.
+	seats = data["seats"].filter(func(seat): return not seat.get("guide", false))
 	free_tap_at = float(data["free_tap_at"])
 	packs_bought = int(data["packs_bought"])
 	packs_day = str(data["packs_day"])
@@ -410,6 +414,17 @@ func _guide_tap(shop_id: String) -> void:
 	if cell < 0:
 		toast.emit("The board is full. Merge or serve to make room.")
 		return
+	if not guide_practice:
+		# A real purchase, like any other tap (the free tap counts too).
+		var free := free_tap_ready()
+		var price := 0 if free else GameData.shop_tap_price(shop_id)
+		if energy < 1 or coins < price:
+			toast.emit("You need %d coins and 1 energy." % price)
+			return
+		energy -= 1
+		coins -= price
+		if free:
+			free_tap_at = now() + float(rule("free_tap_hours", 4)) * 3600.0
 	board[cell] = queue.pop_front()
 	item_added.emit(cell)
 	_changed()
@@ -434,19 +449,37 @@ func guide_room_missing() -> int:
 	return maxi(0, need - empty)
 
 
+## Stall taps the guide makes: two at the Fruit stall, one at the Vegetable stall.
+const GUIDE_TAPS := {"fruit_stall": 2, "vegetable_stall": 1}
+
+
+## What the guide's stall taps cost: [coins, energy].
+func guide_cost() -> Array:
+	var price := 0
+	var taps := 0
+	for shop in GUIDE_TAPS:
+		price += GameData.shop_tap_price(shop) * int(GUIDE_TAPS[shop])
+		taps += int(GUIDE_TAPS[shop])
+	return [price, taps]
+
+
 ## Gets the board ready for the guide: anything on a station goes back to the
-## board, the first customer asks for the guide's salad and stalls drop only
-## what the guide hands out. False if the board has no room.
+## board, an extra guide customer who wants the salad joins at the front of
+## the row (the waiting customers keep their orders) and stalls drop only what
+## the guide hands out. A player short of coins or energy gets a practice
+## round. False if the board has no room.
 func guide_start(dish := "carrot_and_apple_salad") -> bool:
 	if guide_room_missing() > 0:
 		return false
 	for station in station_slots:
 		for chain in station_slots[station].keys():
 			station_take_back(station, chain)
+	seats = seats.filter(func(seat): return not seat.get("guide", false))
 	_fill_seats()
-	var look: int = seats[0].get("look", rng.randi_range(0, 999))
-	seats[0] = {"order": dish, "look": look}
+	seats.insert(0, {"order": dish, "look": rng.randi_range(0, 999), "guide": true})
 	guide_seat = 0
+	var cost := guide_cost()
+	guide_practice = coins < int(cost[0]) or energy < int(cost[1])
 	guide_drops = {}
 	for shop in owned_shops:
 		guide_drops[shop] = []
@@ -461,8 +494,16 @@ func guide_give(shop_id: String, items: Array) -> void:
 
 ## The guide finished or was skipped: back to normal play.
 func guide_end() -> void:
+	var left := -1
+	for i in seats.size():
+		if seats[i].get("guide", false):
+			left = i
+	if left >= 0:
+		seats.remove_at(left)   # skipped: the guide customer goes; the others keep their seats
+		seat_left.emit(left)
 	guide_drops = {}
 	guide_seat = -1
+	guide_practice = false
 	guide_done = true
 	_changed()
 
@@ -713,10 +754,18 @@ func serve(seat: int, from: int) -> void:
 	board[from] = ""
 	var paid := GameData.order_price(order)
 	var gained := maxi(1, int(round(paid * float(rule("xp_per_coin", 1.0)))))
+	if seat == guide_seat:
+		if guide_practice:
+			paid = 0     # a practice round earns nothing
+			gained = 0
+		seats.remove_at(seat)   # the guide's extra customer leaves the row for good
+		seat_left.emit(seat)
+	else:
+		_empty_seat(seat)
 	coins += paid
-	_empty_seat(seat)
 	served.emit(seat, paid, gained)
-	_add_xp(gained)
+	if gained > 0:
+		_add_xp(gained)
 	_changed()
 
 
