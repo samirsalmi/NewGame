@@ -1,11 +1,13 @@
 extends Control
-## The teal ribbon under the board that tells you about the selected item:
-## its name, level and what two of them merge into. Tap it for the full card.
+## The teal ribbon under the board that tells you about the selected item in
+## pictures: what two of them merge into (item + item = next), or for a dish
+## its recipe (ingredients > station > dish). Tap it for the full card.
 
 signal info_requested(id: String)
 
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Juice := preload("res://scripts/juice.gd")
+const Picto := preload("res://scripts/picto.gd")
 const TEAL_DARK := Color("1c7d75")
 const INK := Color("4a2c1a")
 const BAND_TOP := 6.0
@@ -14,6 +16,7 @@ const BAND_HEIGHT := 60.0
 var _id := ""
 var _picture: TextureRect
 var _text: Label
+var _hint: HBoxContainer         # the picture hint on the band
 var _ribbon: StyleBox
 
 
@@ -52,36 +55,38 @@ func _place() -> void:
 	var band := _band()
 	_picture.position = Vector2(band.position.x + 58, band.position.y - 8)
 	_picture.size = Vector2(band.size.y + 14, band.size.y + 14)
-	var left := band.position.x + 62 + (_picture.size.x + 4 if _id != "" else 0.0)
-	_text.position = Vector2(left, band.position.y)
-	# Width first, then height: a wrapped label sized while it was narrow keeps
-	# that tall height otherwise, and its text sinks far below the ribbon.
-	_text.size = Vector2(band.end.x - left - 6, 0)
-	_text.update_minimum_size()
-	_text.size = Vector2(band.end.x - left - 6, band.size.y)
+	_text.visible = false
+	if _hint:
+		var left := band.position.x + 64
+		_hint.reset_size()
+		var hint_size := _hint.get_combined_minimum_size()
+		var room := band.end.x - left - 6
+		_hint.scale = Vector2.ONE * minf(1.0, room / maxf(hint_size.x, 1.0))
+		_hint.size = hint_size
+		_hint.position = Vector2(left + (room - hint_size.x * _hint.scale.x) / 2.0,
+				band.position.y + (band.size.y - hint_size.y * _hint.scale.y) / 2.0)
 	queue_redraw()
 
 
-## Shows what the item or dish is, or a hint when nothing is selected.
+## Shows what the item or dish makes, in pictures, or a tap hint when nothing
+## is selected.
 func show_item(id: String) -> void:
 	_id = id
-	_picture.visible = id != ""
-	if id == "":
-		_text.text = "Tap an item to see what it makes"
-	else:
-		_picture.texture = GameData.texture(id)
-		var name := GameData.display_name(id)
-		if GameData.is_item(id):
-			var next := GameData.next_item(id)
-			var line := "%s  Lv. %d" % [name, GameData.tier(id)]
-			if next != "":
-				line += "\nMerge two to get: %s" % GameData.display_name(next)
-			else:
-				line += "\nTop of its chain"
-			_text.text = line
-		else:
-			_text.text = "%s  (dish)\nServe it to a customer who wants it" % name
-		Juice.glint(_picture)
+	_picture.visible = false
+	var tokens: Array = ["tap", "t:?"]
+	if id != "" and GameData.is_item(id):
+		tokens = Picto.merge(id)
+	elif id != "":
+		tokens = Picto.recipe(id)
+	if _hint:
+		_hint.queue_free()
+	_hint = Picto.row(tokens, 58.0, Color.WHITE, true)
+	add_child(_hint)
+	if id != "":
+		for child in _hint.get_children():
+			if child is TextureRect and child.material:
+				Juice.glint(child)
+				break
 	_place()
 
 

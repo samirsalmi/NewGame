@@ -53,8 +53,11 @@ func _ready() -> void:
 				"recipes": main._show_recipes("cutting_board")
 				"menu": main._show_menu()
 				"item": main._show_item("carrot")
+				"dish": main._show_item("carrot_and_apple_salad")
+				"hint": main.show_hint(["onion", "+", "lemon", "no"])
+				"finale": main._on_guide_finished(true)
 				"shop": main._show_shop_info("fruit_stall")
-				"level": main._on_leveled_up(4, ["New recipe: Fresh tomato salsa"], 50, 20)
+				"level": main._on_leveled_up(5, GS.unlocks_at(5), 50, 20)
 			for k in 30:
 				await get_tree().process_frame
 	await RenderingServer.frame_post_draw

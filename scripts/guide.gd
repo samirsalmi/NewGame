@@ -5,7 +5,7 @@ extends Control
 ##
 ## It lies over the game screen. Everything is dimmed except the places the
 ## current step is about, which are lit up and are the only places that take a
-## tap or a drop. A speech card says what to do; a bouncing arrow or a moving
+## tap or a drop. A speech card shows what to do in pictures; a bouncing arrow or a moving
 ## ghost of the item shows where. The stalls hand out the guide's items for
 ## free, so nobody can run out of coins or energy on the way.
 ## Skip ends it at any step; Menu > Play the guide starts it again.
@@ -14,6 +14,8 @@ signal finished(completed: bool)
 
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Juice := preload("res://scripts/juice.gd")
+const Picto := preload("res://scripts/picto.gd")
+const GlyphScript := preload("res://scripts/glyph.gd")
 
 const DISH := "carrot_and_apple_salad"
 const FRUIT := "fruit_stall"
@@ -46,7 +48,8 @@ var _ghost: TextureRect          # the item sliding along a drag
 var _card: PanelContainer
 var _card_title: Label
 var _card_text: Label
-var _card_pictures: HBoxContainer
+var _card_pictures: VBoxContainer
+var _shown_pictures: Array = []
 var _next: Button
 var _skip: Button
 var _card_ribbon: PanelContainer
@@ -96,24 +99,25 @@ func _build_steps() -> void:
 	steps = [
 		{
 			"title": "Welcome!",
-			"text": "Customers come to your market for fresh food. Let's make your first sale together. It only takes a minute.",
-			"next": "Let's go",
+			# guests come, you make what they want, they pay
+			"pictures": [["guest", ">", DISH, ">", "coin"]],
+			"next": true,
 		},
 		{
 			"title": "A customer",
-			"text": "This customer wants a carrot and apple salad. What they pay is on the cream tag.",
+			"pictures": [["guest", ">", DISH, "=", "coin:%d" % GameData.order_price(DISH)]],
 			"holes": func(): return [_hole(_card_of_guest(), false)],
-			"next": "Next",
+			"next": true,
 		},
 		{
-			"title": "Buy fruit",
-			"text": "Tap the Fruit stall to buy a fruit. A tap costs 3 coins and 1 energy, but these ones are free.",
+			"title": "Buy",
+			"pictures": [["tap", "stall:" + FRUIT, ">", "lemon"], ["coin:0", "energy:0"]],
 			"start": func():
 				_show_stall(FRUIT)
 				GameState.guide_give(FRUIT, ["lemon", "lemon"]),
 			"update": func():
 				if _stall_queue(FRUIT) == 1:
-					_set_text("One more tap!"),
+					_set_pictures([["tap", "stall:" + FRUIT, ">", "lemon", "t:x1"]]),
 			"holes": func(): return [_hole(main._shop_carousel, true)],
 			"hint": "tap",
 			"hint_at": func(): return [_centre(main._shop_carousel)],
@@ -121,7 +125,7 @@ func _build_steps() -> void:
 		},
 		{
 			"title": "Merge",
-			"text": "Two lemons! Drag one onto the other to merge them into an apple.",
+			"pictures": [["lemon", "+", "lemon", "=", "apple"]],
 			"holes": func(): return _cell_holes(["lemon"]),
 			"hint": "drag",
 			"hint_at": func():
@@ -131,8 +135,8 @@ func _build_steps() -> void:
 			"done": func(): return not _guide_cells_with(["apple"]).is_empty(),
 		},
 		{
-			"title": "Next stall",
-			"text": "Now swipe the stall up to switch to the Vegetable stall.",
+			"title": "Swipe",
+			"pictures": [["stall:" + FRUIT, "up", "stall:" + VEG]],
 			"start": func(): main._shop_carousel.locked = false,
 			"holes": func(): return [_hole(main._shop_carousel, true)],
 			"hint": "swipe",
@@ -140,8 +144,8 @@ func _build_steps() -> void:
 			"done": func(): return _showing_stall() == VEG,
 		},
 		{
-			"title": "Buy vegetables",
-			"text": "Tap the Vegetable stall to buy a carrot.",
+			"title": "Buy",
+			"pictures": [["tap", "stall:" + VEG, ">", "carrot"]],
 			"start": func():
 				_show_stall(VEG)
 				GameState.guide_give(VEG, ["carrot"]),
@@ -151,21 +155,22 @@ func _build_steps() -> void:
 			"done": func(): return _stall_queue(VEG) == 0,
 		},
 		{
-			"title": "The cutting board",
-			"text": "Put ingredients from both stalls on the cutting board. When they make a recipe, the dish appears on the board. Tap the cutting board any time to see what's on it and all the recipes.",
-			"pictures": ["apple", "+", "carrot", "=", DISH],
+			"title": "Cutting board",
+			# ingredients on the board make the dish; tap the board for its recipes
+			"pictures": [["apple", "+", "carrot", ">", "station:cutting_board", ">", DISH],
+					["tap", "station:cutting_board", "=", "book"]],
 			"holes": func(): return [_hole(main._station_carousel, false)],
-			"next": "Next",
+			"next": true,
 		},
 		{
-			"title": "Make the salad",
-			"text": "Drag the apple and the carrot onto the cutting board.",
+			"title": "Cook",
+			"pictures": [["apple", "+", "carrot", ">", "station:cutting_board"]],
 			"update": func():
 				var held: Dictionary = GameState.station_slots.get("cutting_board", {})
 				if held.values().has("apple"):
-					_set_text("Now the carrot.")
+					_set_pictures([["carrot", ">", "station:cutting_board"]])
 				elif held.values().has("carrot"):
-					_set_text("Now the apple."),
+					_set_pictures([["apple", ">", "station:cutting_board"]]),
 			"holes": func():
 				var list := _cell_holes(["apple", "carrot"])
 				list.append(_hole(main._station_carousel, true))
@@ -178,8 +183,8 @@ func _build_steps() -> void:
 			"done": func(): return not _guide_cells_with([DISH]).is_empty(),
 		},
 		{
-			"title": "Serve it",
-			"text": "Your salad is ready! Drag it onto the customer to sell it.",
+			"title": "Serve",
+			"pictures": [[DISH, ">", "guest", "=", "coin:%d" % GameData.order_price(DISH)]],
 			"holes": func():
 				var list := _cell_holes([DISH])
 				list.append(_hole(_card_of_guest(), true))
@@ -204,27 +209,11 @@ func _go(index: int) -> void:
 	if s.has("start"):
 		s["start"].call()
 	_card_title.text = s["title"]
-	_set_text(s["text"])
+	_set_text(s.get("text", ""))
 	_next.visible = s.has("next")
-	if s.has("next"):
-		_next.text = s["next"]
-	_skip.text = "Skip guide"
-	for child in _card_pictures.get_children():
-		child.queue_free()
-	_card_pictures.visible = s.has("pictures")
-	for id in s.get("pictures", []):
-		if id == "+" or id == "=":
-			var sign := UiKit.label(id, 54, BROWN)
-			sign.add_theme_font_override("font", UiKit.FONT_BOLD)
-			_card_pictures.add_child(sign)
-		else:
-			var picture := TextureRect.new()
-			picture.texture = GameData.texture(id)
-			picture.custom_minimum_size = Vector2(120, 120)
-			picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			picture.material = Juice.shine_material()
-			_card_pictures.add_child(picture)
+	_skip.text = "Skip"
+	_shown_pictures = []
+	_set_pictures(s.get("pictures", []))
 	_hint = s.get("hint", "")
 	_placed_for = -1
 	_card.modulate.a = 0.0
@@ -232,9 +221,23 @@ func _go(index: int) -> void:
 
 
 func _set_text(text: String) -> void:
+	_card_text.visible = text != ""
 	if _card_text.text != text:
 		_card_text.text = text
 		_placed_for = -1
+
+
+## The speech card's picture rows (see picto.gd); rebuilt only when they change.
+func _set_pictures(lines: Array) -> void:
+	if lines == _shown_pictures:
+		return
+	_shown_pictures = lines
+	for child in _card_pictures.get_children():
+		child.queue_free()
+	_card_pictures.visible = not lines.is_empty()
+	for line in lines:
+		_card_pictures.add_child(Picto.row(line, Picto.fit_side(line, CARD_WIDTH - 100.0, 110.0), BROWN))
+	_placed_for = -1
 
 
 func _process(delta: float) -> void:
@@ -529,9 +532,8 @@ func _build_card() -> void:
 	_card_text.add_theme_color_override("font_color", BROWN)
 	_card_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(_card_text)
-	_card_pictures = HBoxContainer.new()
-	_card_pictures.alignment = BoxContainer.ALIGNMENT_CENTER
-	_card_pictures.add_theme_constant_override("separation", 14)
+	_card_pictures = VBoxContainer.new()
+	_card_pictures.add_theme_constant_override("separation", 22)
 	_card_pictures.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(_card_pictures)
 
@@ -550,7 +552,11 @@ func _build_card() -> void:
 	buttons.add_child(_skip)
 	_next = Button.new()
 	UiKit.style_button(_next, "green", 36, 44)
-	_next.custom_minimum_size = Vector2(260, 0)
+	_next.custom_minimum_size = Vector2(220, 100)
+	var go := GlyphScript.new("play", 70.0, Color.WHITE)   # an arrow: go on
+	go.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	go.position -= Vector2(0, 5)
+	_next.add_child(go)
 	_next.pressed.connect(next)
 	buttons.add_child(_next)
 

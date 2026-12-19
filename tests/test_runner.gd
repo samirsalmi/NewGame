@@ -29,6 +29,7 @@ func _ready() -> void:
 	_test_save_load()
 	_test_guide_rules()
 	await _test_screen()
+	await _test_pictures()
 	await _test_guide()
 	print("\n%d checks, %d failed" % [_checks, _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -533,6 +534,61 @@ func _test_screen() -> void:
 	GS.station_take_back("cutting_board", "fruit")
 	check(GS.station_slots["cutting_board"].is_empty(), "the apple comes back off the board")
 	check(_no_tooltips(_main), "nothing on the screen shows a tooltip after a drop or a press")
+
+
+# --- Picture hints -------------------------------------------------------------
+
+const Picto := preload("res://scripts/picto.gd")
+
+
+func _test_pictures() -> void:
+	section("picture hints")
+	check(Picto.merge("lemon") == ["lemon", "+", "lemon", "=", "apple"], "a merge reads lemon + lemon = apple")
+	var top: String = GameData.chain_items["fruit"][-1]
+	check(Picto.merge(top)[-1] == "no", "the top of a chain reads item + item, crossed out")
+	var recipe := Picto.recipe("carrot_and_apple_salad")
+	check(recipe.has("station:cutting_board") and recipe[-1] == "carrot_and_apple_salad"
+			and recipe.has("carrot") and recipe.has("apple"), "a dish's recipe shows its ingredients, the cutting board and the dish")
+	var hints: Array = []
+	var catch := func(tokens: Array): hints.append(tokens)
+	GS.hint.connect(catch)
+	fresh(1)
+	GS.board[0] = "lemon"
+	GS.board[1] = "carrot"
+	GS.seats[0] = {"order": "apple", "look": 0}
+	GS.serve(0, 0)
+	check(not hints.is_empty() and hints[-1].has("apple") and hints[-1].has("no"),
+			"serving the wrong item shows it crossed out next to the wanted one")
+	GS.coins = 0
+	GS.energy = 10
+	GS.free_tap_at = GS.now() + 999.0
+	GS.shop_tap("fruit_stall")
+	check(hints[-1][0].begins_with("coin:") and hints[-1].has("no"), "no coins shows the price crossed out")
+	GS.hint.disconnect(catch)
+	check(not GS.unlocks_at(5).is_empty() and GS.unlocks_at(5)[0] is Array, "level-up news comes as picture lines")
+	# Panels: no sentences, only pictures, numbers and the title
+	for open in [func(): _main._show_item("carrot"), func(): _main._show_item("carrot_and_apple_salad"),
+			func(): _main._show_recipes("cutting_board"), func(): _main._show_station("cutting_board"),
+			func(): _main._show_shop_info("fruit_stall"), func(): _main._show_store()]:
+		open.call()
+		await get_tree().process_frame
+		check(_longest_words(_main._overlay) <= 2, "a panel has no sentences (%d words)" % _longest_words(_main._overlay))
+		_main._close_panel(false)
+	_main._info.show_item("apple")
+	check(_longest_words(_main._info) <= 1, "the info ribbon shows pictures, not words")
+
+
+## The most words in any label under `node`, not counting the panel title.
+func _longest_words(node: Node, skip_first := true) -> int:
+	var most := 0
+	var labels: Array = node.find_children("*", "Label", true, false)
+	for label in labels:
+		if skip_first and label.get_parent() is PanelContainer and label.get_parent().get_parent() is Control \
+				and label.get_theme_font_size("font_size") >= 40:
+			continue   # the title on the ribbon
+		if label.visible and label.is_visible_in_tree():
+			most = maxi(most, label.text.strip_edges().split(" ", false).size())
+	return most
 
 
 # --- The first-sale guide ------------------------------------------------------

@@ -4,6 +4,7 @@ extends Node
 
 signal changed                                  # anything changed, redraw
 signal toast(text: String)                      # short message for the player
+signal hint(tokens: Array)                      # a short message in pictures (see picto.gd)
 signal merged(index: int)                       # a merge happened in this cell
 signal item_added(index: int)                   # a new item landed in this cell
 signal served(seat: int, coins: int, xp: int)   # a customer paid
@@ -292,8 +293,7 @@ func move_item(from: int, to: int) -> void:
 		merged.emit(to)
 	else:
 		if a == b:
-			toast.emit("%s can't be merged any further." % GameData.display_name(a)
-					if GameData.is_item(a) else "Dishes don't merge. Serve it to a customer.")
+			hint.emit([a, "+", a, "no"])   # top of its chain, or a dish
 		board[to] = a
 		board[from] = b
 	_changed()
@@ -311,7 +311,7 @@ func organize() -> void:
 			if board[i] != "":
 				things.append(board[i])
 	if things.is_empty():
-		toast.emit("The board is empty.")
+		hint.emit(["grid", "t:0"])
 		return
 	things.sort_custom(func(a: String, b: String) -> bool:
 		var dish_a := GameData.is_dish(a)
@@ -345,11 +345,11 @@ func buy_cell() -> void:
 		return
 	var price := int(rule("cell_price", 100))
 	if coins < price:
-		toast.emit("You need %d coins for a board cell." % price)
+		hint.emit(["coin:%d" % price, "no"])
 		return
 	coins -= price
 	open_cells += 1
-	toast.emit("New board cell opened.")
+	hint.emit(["lock", ">", "tile"])
 	_changed()
 
 
@@ -382,14 +382,13 @@ func shop_tap(shop_id: String) -> void:
 	var price := 0 if free else GameData.shop_tap_price(shop_id)
 	var cell := nearest_empty(_drop_point())
 	if cell < 0:
-		toast.emit("The board is full. Merge, cook or serve to make room.")
+		hint.emit(["grid", "no"])
 		return
 	if energy < 1:
-		toast.emit("Out of energy. It refills by 1 every %d minutes."
-				% int(GameData.settings.get("minutes_per_energy", 2)))
+		hint.emit(["energy:0", "no", "t: ", "clock", "t:%dm" % int(GameData.settings.get("minutes_per_energy", 2)), ">", "energy:+1"])
 		return
 	if coins < price:
-		toast.emit("You need %d coins for that." % price)
+		hint.emit(["coin:%d" % price, "no"])
 		return
 	energy -= 1
 	coins -= price
@@ -405,11 +404,11 @@ func shop_tap(shop_id: String) -> void:
 func _guide_tap(shop_id: String) -> void:
 	var queue: Array = guide_drops[shop_id]
 	if queue.is_empty():
-		toast.emit("Follow the guide for now. This stall's turn comes later.")
+		hint.emit(["stall:" + shop_id, "no"])
 		return
 	var cell := nearest_empty(_drop_point())
 	if cell < 0:
-		toast.emit("The board is full. Merge, cook or serve to make room.")
+		hint.emit(["grid", "no"])
 		return
 	board[cell] = queue.pop_front()
 	item_added.emit(cell)
@@ -496,15 +495,13 @@ func station_drop(station_id: String, from: int) -> void:
 	if not is_open(from) or board[from] == "" or not station_slots.has(station_id):
 		return
 	var id: String = board[from]
-	var station_name := str(GameData.stations[station_id]["name"])
 	if GameData.is_dish(id):
-		toast.emit("That dish is finished. Serve it to a customer.")
+		hint.emit([id, ">", "guest"])
 		return
 	var slots: Dictionary = station_slots[station_id]
 	var chain: String = GameData.items[id]["chain"]
 	if slots.has(chain):
-		toast.emit("The %s already holds a %s. Tap it to take it back."
-				% [station_name.to_lower(), GameData.display_name(slots[chain]).to_lower()])
+		hint.emit([slots[chain], "+", id, "no"])   # one of each kind on the station
 		return
 	var combo: Array = slots.values()
 	combo.append(id)
@@ -525,9 +522,9 @@ func station_drop(station_id: String, from: int) -> void:
 			partial = true
 	if found.is_empty() and not partial:
 		if locked_level > 0:
-			toast.emit("That recipe unlocks at level %d." % locked_level)
+			hint.emit(combo + ["lock", "level:%d" % locked_level])
 		else:
-			toast.emit("No %s recipe uses %s." % [station_name.to_lower(), _names(combo)])
+			hint.emit(_plus(combo) + ["no"])
 		return
 	board[from] = ""
 	slots[chain] = id
@@ -539,12 +536,12 @@ func station_drop(station_id: String, from: int) -> void:
 func _cook(station_id: String, dish: Dictionary) -> void:
 	var cell := nearest_empty(_drop_point())
 	if cell < 0:
-		toast.emit("The board is full. Make room and the dish will appear.")
+		hint.emit(["grid", "no"])
 		return
 	station_slots[station_id] = {}
 	board[cell] = dish["id"]
 	item_added.emit(cell)
-	toast.emit("%s is ready!" % dish["name"])
+	hint.emit([dish["id"], "check"])
 
 
 ## Tap a filled station slot to put the ingredient back on the board.
@@ -554,7 +551,7 @@ func station_take_back(station_id: String, chain: String) -> void:
 		return
 	var cell := nearest_empty(_drop_point())
 	if cell < 0:
-		toast.emit("The board is full.")
+		hint.emit(["grid", "no"])
 		return
 	board[cell] = slots[chain]
 	slots.erase(chain)
@@ -712,7 +709,7 @@ func serve(seat: int, from: int) -> void:
 	if order == "" or not is_open(from) or board[from] == "":
 		return
 	if board[from] != order:
-		toast.emit("This customer wants %s." % GameData.display_name(order).to_lower())
+		hint.emit([board[from], "no", "t: ", order, "check"])
 		return
 	board[from] = ""
 	var paid := GameData.order_price(order)
@@ -759,14 +756,14 @@ func compost(from: int) -> void:
 		made += 1
 	composted.emit(made)
 	if made > 0:
-		toast.emit("The bin made %s of compost. Tap the bin to sell it." % ("a bag" if made == 1 else "%d bags" % made))
+		hint.emit(["bin", "t:x%d" % made, ">", "tap", "coin"])
 	_changed()
 
 
 ## Tap the bin: sells every waiting bag of compost.
 func sell_compost() -> void:
 	if compost_bags <= 0:
-		toast.emit("Drag items you don't need onto the bin. A full bin makes a bag of compost.")
+		hint.emit(["down", "bin", ">", "coin"])
 		return
 	var paid := compost_bags * compost_bag_price()
 	var sold := compost_bags
@@ -781,7 +778,7 @@ func dismiss(seat: int) -> void:
 	if order_of(seat) == "":
 		return
 	if seat == guide_seat:
-		toast.emit("This customer is part of the guide. Let's make their salad!")
+		hint.emit([order_of(seat), ">", "guest"])
 		return
 	_empty_seat(seat)
 	_changed()
@@ -802,17 +799,18 @@ func _add_xp(amount: int) -> void:
 	_fill_seats()
 
 
-## What becomes available at a level, as lines for the level-up panel.
+## What becomes available at a level, as picture lines (see picto.gd) for
+## the level-up panel.
 func unlocks_at(at_level: int) -> Array:
 	var lines: Array = []
 	for id in GameData.dishes:
 		var dish: Dictionary = GameData.dishes[id]
 		if int(dish["unlock_level"]) == at_level and owned_stations.has(dish["station"]):
-			lines.append("New recipe: %s" % dish["name"])
+			lines.append(["star"] + _plus(dish["ingredients"]) + ["=", id])
 	if GameData.seats_at_level(at_level) > GameData.seats_at_level(at_level - 1):
-		lines.append("Customer seat %d" % GameData.seats_at_level(at_level))
+		lines.append(["guest", "t:+1"])
 	if at_level == int(rule("cells_for_sale_level", 5)):
-		lines.append("Extra board cells in the store, %d coins each" % int(rule("cell_price", 100)))
+		lines.append(["tile", "t:+1", "=", "coin:%d" % int(rule("cell_price", 100))])
 	return lines
 
 
@@ -826,7 +824,7 @@ func buy_energy_pack() -> void:
 	catch_up()
 	var price := energy_pack_price()
 	if coins < price:
-		toast.emit("You need %d coins for that." % price)
+		hint.emit(["coin:%d" % price, "no"])
 		return
 	coins -= price
 	energy += int(rule("energy_pack_amount", 20))
@@ -838,3 +836,13 @@ func buy_energy_pack() -> void:
 func reset() -> void:
 	new_game()
 	changed.emit()
+
+
+## The ids with a "+" between each, for a picture hint.
+func _plus(ids: Array) -> Array:
+	var tokens: Array = []
+	for id in ids:
+		if not tokens.is_empty():
+			tokens.append("+")
+		tokens.append(id)
+	return tokens

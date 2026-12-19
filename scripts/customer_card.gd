@@ -29,7 +29,7 @@ var _icon: TextureRect
 var _pay: Label
 var _price: Control
 var _order_box: PanelContainer
-var _waiting: Label
+var _waiting: Control      # a clock while the next guest is on the way
 var _send_away: TextureButton
 var _ready_tick: Control     # glowing tick: the wanted item is on the board
 var _press_position := Vector2.ZERO
@@ -108,12 +108,13 @@ func _ready() -> void:
 	_pay.size = Vector2(TAG_SIZE.x - knob.x * 2.0 - 4, TAG_SIZE.y - 6)
 	tag.add_child(_pay)
 	_price = tag
-	_waiting = UiKit.label("Next guest soon...", 26, UiKit.PLUM_SOFT)
-	_waiting.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_waiting.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_waiting = CenterContainer.new()
 	_waiting.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_waiting.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_waiting.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_waiting.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var clock := GlyphScript.new("clock", 90.0)
+	clock.modulate = Color(1, 1, 1, 0.75)
+	_waiting.add_child(clock)
 	order.add_child(_waiting)
 
 	_ready_tick = GlyphScript.new("check", 54.0)

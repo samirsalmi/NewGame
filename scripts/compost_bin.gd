@@ -6,12 +6,14 @@ extends PanelContainer
 
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Juice := preload("res://scripts/juice.gd")
+const Picto := preload("res://scripts/picto.gd")
 const TAP_DISTANCE := 24.0
 
 var _picture: TextureRect
 var _bar: ProgressBar
 var _bar_text: Label
-var _hint: Label
+var _hint: Control       # pictures: drop here, or tap to sell
+var _hint_bags := -1
 var _badge: Control
 var _empty_tex: Texture2D
 var _full_tex: Texture2D
@@ -31,14 +33,11 @@ func _init() -> void:
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(stack)
 	_picture = TextureRect.new()
-	_picture.custom_minimum_size = Vector2(170, 160)
+	_picture.custom_minimum_size = Vector2(170, 180)
 	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(_picture)
-	var title := UiKit.label("Compost", 28)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	stack.add_child(title)
 	_bar = ProgressBar.new()
 	_bar.show_percentage = false
 	_bar.custom_minimum_size = Vector2(0, 34)
@@ -50,9 +49,9 @@ func _init() -> void:
 	_bar_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_bar_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_bar.add_child(_bar_text)
-	_hint = UiKit.label("", 20, UiKit.PLUM_SOFT)
-	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint = CenterContainer.new()
+	_hint.custom_minimum_size = Vector2(0, 52)
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(_hint)
 
 	_badge = Juice.Badge.new(54.0)
@@ -79,12 +78,13 @@ func refresh() -> void:
 	_bar_text.text = "%d / %d" % [GameState.compost_fill, cap]
 	var holding := GameState.compost_fill > 0 or GameState.compost_bags > 0
 	_picture.texture = _full_tex if holding else _empty_tex
-	if GameState.compost_bags > 0:
-		_hint.text = "Tap to sell"
-		_badge.set_text(str(GameState.compost_bags))
-	else:
-		_hint.text = "Drop items here"
-		_badge.set_text("")
+	_badge.set_text(str(GameState.compost_bags) if GameState.compost_bags > 0 else "")
+	var selling := 1 if GameState.compost_bags > 0 else 0
+	if selling != _hint_bags:
+		_hint_bags = selling
+		for child in _hint.get_children():
+			child.queue_free()
+		_hint.add_child(Picto.row(["tap", "coin"] if selling == 1 else ["down"], 84.0, Color("6a8a2a")))
 
 
 func _on_composted(_bags_made: int) -> void:

@@ -1,6 +1,7 @@
 extends Control
 ## A small icon drawn in code, so the UI needs no extra art:
-## menu, close, sparkle, ring. Coin, energy, star, check and lock use the
+## menu, close, sparkle, ring, and the symbols of the picture hints
+## (plus, equals, arrow, up, down, back, no, tap, clock, grid, play). Coin, energy, star, check and lock use the
 ## pictures from tools/make_ui_art.py.
 
 const UiKit := preload("res://scripts/ui_kit.gd")
@@ -104,3 +105,82 @@ func _draw() -> void:
 			draw_colored_polygon(_star_points(c, s * 0.5, s * 0.16, 4), tint)
 		"ring":
 			draw_arc(c, s * 0.42, 0, TAU, 48, tint, s * 0.08, true)
+		"plus":
+			var d := s * 0.32
+			for pass_k in 2:
+				var w := s * (0.24 if pass_k == 0 else 0.14)
+				var col := Color(1, 1, 1, 0.9) if pass_k == 0 else tint
+				draw_line(c + Vector2(-d, 0), c + Vector2(d, 0), col, w, true)
+				draw_line(c + Vector2(0, -d), c + Vector2(0, d), col, w, true)
+		"equals":
+			var d := s * 0.32
+			for pass_k in 2:
+				var w := s * (0.2 if pass_k == 0 else 0.11)
+				var col := Color(1, 1, 1, 0.9) if pass_k == 0 else tint
+				for y in [-s * 0.13, s * 0.13]:
+					draw_line(c + Vector2(-d, y), c + Vector2(d, y), col, w, true)
+		"arrow", "up", "down":
+			var turn := {"arrow": 0.0, "up": -PI / 2.0, "down": PI / 2.0}[kind] as float
+			var pts := PackedVector2Array([Vector2(-0.38, -0.1), Vector2(0.06, -0.1), Vector2(0.06, -0.3),
+					Vector2(0.42, 0.0), Vector2(0.06, 0.3), Vector2(0.06, 0.1), Vector2(-0.38, 0.1)])
+			var shape := PackedVector2Array()
+			for p in pts:
+				shape.append(c + (p * s).rotated(turn))
+			draw_colored_polygon(shape, tint)
+			draw_polyline(shape + PackedVector2Array([shape[0]]), Color(1, 1, 1, 0.9), s * 0.05, true)
+		"back":
+			# A curved arrow turning back: put it back where it came from
+			draw_arc(c + Vector2(s * 0.04, s * 0.06), s * 0.26, -PI * 0.9, PI * 0.55, 24, Color.WHITE, s * 0.2, true)
+			draw_arc(c + Vector2(s * 0.04, s * 0.06), s * 0.26, -PI * 0.9, PI * 0.55, 24, tint, s * 0.11, true)
+			var tip := c + Vector2(s * 0.04, s * 0.06) + Vector2.RIGHT.rotated(-PI * 0.9) * s * 0.26
+			var head := PackedVector2Array([tip + Vector2(-s * 0.2, s * 0.02), tip + Vector2(s * 0.12, -s * 0.12),
+					tip + Vector2(s * 0.1, s * 0.2)])
+			draw_colored_polygon(head, tint)
+		"no":
+			_disc(c + Vector2(0, s * 0.04), s * 0.44, Color("9a1f26"))
+			_disc(c, s * 0.44, Color("e2453f"))
+			var d := s * 0.17
+			draw_line(c + Vector2(-d, -d), c + Vector2(d, d), Color.WHITE, s * 0.12, true)
+			draw_line(c + Vector2(d, -d), c + Vector2(-d, d), Color.WHITE, s * 0.12, true)
+		"tap":
+			# A pointing hand: index finger up, the other fingers curled, the
+			# thumb out to the side, and two tap ripples above the fingertip
+			var ink := Color("4a2c1a")
+			var skin := Color("ffe2c4")
+			var tip := c + Vector2(-s * 0.02, -s * 0.36)
+			draw_arc(tip, s * 0.13, PI * 1.05, PI * 1.95, 16, Color(ink, 0.85), s * 0.05, true)
+			draw_arc(tip, s * 0.22, PI * 1.1, PI * 1.9, 20, Color(ink, 0.5), s * 0.05, true)
+			var parts := [
+				[Rect2(c.x - s * 0.1, c.y - s * 0.36, s * 0.17, s * 0.5), s * 0.085],    # index finger
+				[Rect2(c.x - s * 0.17, c.y - s * 0.04, s * 0.45, s * 0.42), s * 0.13],   # palm
+				[Rect2(c.x + s * 0.05, c.y - s * 0.08, s * 0.12, s * 0.2), s * 0.06],    # curled fingers
+				[Rect2(c.x + s * 0.15, c.y - s * 0.04, s * 0.12, s * 0.2), s * 0.06],
+				[Rect2(c.x - s * 0.3, c.y + s * 0.02, s * 0.22, s * 0.13), s * 0.065],   # thumb
+			]
+			for pass_k in 2:
+				for part in parts:
+					var box := StyleBoxFlat.new()
+					box.bg_color = ink if pass_k == 0 else skin
+					box.set_corner_radius_all(int(part[1] + (s * 0.035 if pass_k == 0 else 0.0)))
+					box.anti_aliasing = true
+					draw_style_box(box, (part[0] as Rect2).grow(s * 0.035 if pass_k == 0 else 0.0))
+		"clock":
+			_disc(c + Vector2(0, s * 0.04), s * 0.44, Color("4a2c1a"))
+			_disc(c, s * 0.44, Color("4a2c1a"))
+			_disc(c, s * 0.37, Color("fff8ec"))
+			draw_line(c, c + Vector2(0, -s * 0.25), Color("4a2c1a"), s * 0.07, true)
+			draw_line(c, c + Vector2(s * 0.18, s * 0.06), Color("4a2c1a"), s * 0.07, true)
+			_disc(c, s * 0.05, Color("e2453f"))
+		"grid":
+			# A full board: three rows of tiles, every one taken
+			var t := s * 0.26
+			var gap := s * 0.04
+			var start := c - Vector2(t * 1.5 + gap, t * 1.5 + gap)
+			for k in 9:
+				var pos := start + Vector2((k % 3) * (t + gap), (k / 3) * (t + gap))
+				draw_rect(Rect2(pos, Vector2(t, t)), Color("c98a4b"))
+				_disc(pos + Vector2(t, t) / 2.0, t * 0.3, Color("e2453f") if k % 2 == 0 else Color("8fd14f"))
+		"play":
+			var tri := PackedVector2Array([c + Vector2(-s * 0.2, -s * 0.3), c + Vector2(s * 0.32, 0),
+					c + Vector2(-s * 0.2, s * 0.3)])
+			draw_colored_polygon(tri, tint)

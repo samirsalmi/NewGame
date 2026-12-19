@@ -16,6 +16,9 @@ var shop_id := ""
 var _price: Label
 var _price_pill: PanelContainer
 var _coin: Control
+var _energy: Control
+var _energy_cost: Label
+var _free_mark: Control      # a tap finger on the green pill: this tap costs nothing
 var _free_style: StyleBox
 var _paid_style: StyleBox
 var _picture: TextureRect
@@ -37,7 +40,7 @@ func setup(id: String) -> void:
 	add_child(stack)
 	_picture = TextureRect.new()
 	_picture.texture = Juice.texture(STALL_ART[id]) if STALL_ART.has(id) else GameData.texture(id)
-	_picture.custom_minimum_size = Vector2(170, 176)
+	_picture.custom_minimum_size = Vector2(170, 210)
 	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -52,10 +55,6 @@ func setup(id: String) -> void:
 	_badge = Juice.Badge.new(50.0)
 	_picture.add_child(_badge)
 	_picture.resized.connect(func(): _badge.place(Vector2(_picture.size.x - 30, -18)))
-	var shop: Dictionary = GameData.shops[id]
-	var title := UiKit.label(str(shop["name"]), 30)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	stack.add_child(title)
 
 	_price_pill = PanelContainer.new()
 	_price_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -73,18 +72,27 @@ func setup(id: String) -> void:
 	_price.add_theme_color_override("font_outline_color", Color(0, 0.1, 0.2, 0.35))
 	_price.add_theme_constant_override("outline_size", 6)
 	row.add_child(_price)
+	_energy = GlyphScript.new("energy", 30.0)
+	row.add_child(_energy)
+	_energy_cost = UiKit.label("1", 26, Color.WHITE, true)
+	_energy_cost.add_theme_color_override("font_outline_color", Color(0, 0.1, 0.2, 0.35))
+	_energy_cost.add_theme_constant_override("outline_size", 6)
+	row.add_child(_energy_cost)
+	_free_mark = GlyphScript.new("tap", 40.0)
+	row.add_child(_free_mark)
 	refresh()
 
 
 func refresh() -> void:
 	var free := GameState.free_tap_ready()
 	_coin.visible = not free
+	_price.visible = not free
+	_energy.visible = not free
+	_energy_cost.visible = not free
+	_free_mark.visible = free
 	_price_pill.add_theme_stylebox_override("panel", _free_style if free else _paid_style)
 	_badge.set_text("!" if free else "")
-	if free:
-		_price.text = "Free tap!"
-	else:
-		_price.text = "%d coins" % GameData.shop_tap_price(shop_id)
+	_price.text = str(GameData.shop_tap_price(shop_id))
 
 
 ## A white disc with a gold rim holding the first item of the shop's chain.
