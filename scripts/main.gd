@@ -10,9 +10,9 @@ const BackdropScript := preload("res://scripts/backdrop.gd")
 const GlyphScript := preload("res://scripts/glyph.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 
-const CELL_SIZE := 132
+const CELL_SIZE := 136
 const MAX_SEATS := 6
-const INK := Color("3a1e3b")
+const INK := Color("1f3a56")
 
 var _cells: Array = []
 var _cards: Array = []
@@ -108,7 +108,10 @@ func _build_top_bar() -> Control:
 	level_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	level_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	level_box.add_theme_constant_override("separation", 2)
-	_level_label = UiKit.label("", 28, Color.WHITE, true)
+	_level_label = UiKit.label("", 30, INK)
+	_level_label.add_theme_font_override("font", UiKit.FONT_BOLD)
+	_level_label.add_theme_color_override("font_outline_color", Color.WHITE)
+	_level_label.add_theme_constant_override("outline_size", 8)
 	_level_label.clip_text = true  # never pushes the buttons off a narrow screen
 	level_box.add_child(_level_label)
 	_xp_bar = ProgressBar.new()
@@ -131,7 +134,7 @@ func _build_top_bar() -> Control:
 
 	var menu := Button.new()
 	menu.tooltip_text = "Menu"
-	UiKit.style_button(menu, "teal", 0, 0)
+	UiKit.style_button(menu, "blue", 0, 0)
 	menu.custom_minimum_size = Vector2(84, 84)
 	var lines := GlyphScript.new("menu", 42.0)
 	lines.position = Vector2(21, 14)
@@ -145,19 +148,17 @@ func _build_top_bar() -> Control:
 func _resource_pill(kind: String) -> Button:
 	var pill := Button.new()
 	for state in ["normal", "hover", "pressed", "hover_pressed"]:
-		var face := UiKit.art_box("pill", 22, 6)
-		face.content_margin_left = 70
-		face.content_margin_bottom = 11
+		var face := UiKit.art_box("pill", 24, 6)
+		face.content_margin_left = 72
 		if state.begins_with("hover") or state == "pressed":
-			face.modulate_color = Color(1.12, 1.12, 1.12)
+			face.modulate_color = Color(0.94, 0.97, 1.0)
 		pill.add_theme_stylebox_override(state, face)
 	pill.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	pill.add_theme_font_override("font", UiKit.FONT_BOLD)
 	pill.add_theme_font_size_override("font_size", 36)
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
-		pill.add_theme_color_override(state, Color.WHITE)
-	pill.add_theme_color_override("font_outline_color", UiKit.PLUM)
-	pill.add_theme_constant_override("outline_size", 6)
+		pill.add_theme_color_override(state, INK)
+	pill.add_theme_constant_override("outline_size", 0)
 	var icon := GlyphScript.new(kind, 76.0)
 	pill.add_child(icon)
 	pill.resized.connect(func(): icon.position = Vector2(-14, (pill.size.y - icon.size.y) / 2.0 - 3))
@@ -165,24 +166,29 @@ func _resource_pill(kind: String) -> Button:
 
 
 func _build_customers() -> Control:
+	# Six orders in a row; drag the row sideways to see them all.
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(0, 350)
+	scroll.follow_focus = false
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	row.custom_minimum_size = Vector2(0, 300)
+	row.add_theme_constant_override("separation", 10)
+	scroll.add_child(row)
 	for seat in MAX_SEATS:
 		var card := CustomerCardScript.new()
 		card.seat = seat
 		card.order_tapped.connect(_show_item)
 		row.add_child(card)
 		_cards.append(card)
-	return row
+	return scroll
 
 
 func _build_board() -> Control:
 	var centre := CenterContainer.new()
 	# A teal crate frame around the tiles
 	var frame := PanelContainer.new()
-	var frame_style := UiKit.art_box("board_frame", 22, 22)
-	frame_style.content_margin_bottom = 34
+	var frame_style := UiKit.art_box("board_frame", 14, 14)
 	frame.add_theme_stylebox_override("panel", frame_style)
 	centre.add_child(frame)
 	var grid := GridContainer.new()
@@ -209,6 +215,7 @@ func _build_dock() -> Control:
 		tile.info_requested.connect(_show_shop_info)
 		dock.add_child(tile)
 		_shops.append(tile)
+	dock.add_child(_build_organize())
 	for station_id in GameState.owned_stations:
 		var station := StationPanelScript.new()
 		station.setup(station_id)
@@ -216,6 +223,33 @@ func _build_dock() -> Control:
 		dock.add_child(station)
 		_stations.append(station)
 	return dock
+
+
+## The Organize panel: a button that lines matching items up side by side.
+func _build_organize() -> Control:
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(230, 300)
+	panel.add_theme_stylebox_override("panel", UiKit.art_box("panel", 14, 16))
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 10)
+	stack.alignment = BoxContainer.ALIGNMENT_CENTER
+	panel.add_child(stack)
+	var button := Button.new()
+	button.text = "Organize"
+	button.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	UiKit.style_button(button, "green", 30, 16)
+	for state in ["normal", "hover", "pressed", "hover_pressed"]:
+		button.get_theme_stylebox(state).content_margin_left = 62
+	var icon := GlyphScript.new("organize", 46.0)
+	icon.position = Vector2(12, 12)
+	button.add_child(icon)
+	button.pressed.connect(func(): GameState.organize())
+	stack.add_child(button)
+	var hint := UiKit.label("Tap to line up matching items.", 24, UiKit.PLUM_SOFT)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(hint)
+	return panel
 
 
 func _build_toast() -> void:
@@ -401,7 +435,7 @@ func _open_panel(title: String, body: Control) -> void:
 	# Title on a tangerine ribbon
 	var ribbon := PanelContainer.new()
 	ribbon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var ribbon_style := UiKit.art_box("button_tangerine", 44, 6)
+	var ribbon_style := UiKit.art_box("button_blue", 44, 6)
 	ribbon_style.content_margin_bottom = 6 + UiKit.BUTTON_LIP
 	ribbon.add_theme_stylebox_override("panel", ribbon_style)
 	var heading := UiKit.label(title, 48, Color.WHITE, true)
@@ -418,7 +452,7 @@ func _open_panel(title: String, body: Control) -> void:
 
 	var close := Button.new()
 	close.text = "Close"
-	UiKit.style_button(close, "coral")
+	UiKit.style_button(close, "red")
 	close.pressed.connect(_close_panel)
 	stack.add_child(close)
 

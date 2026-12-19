@@ -1,30 +1,32 @@
 extends RefCounted
-## The "Sunset market" look: a fruit market at dusk, with glossy, lit buttons
-## and tiles. Colours, fonts and the boxes every screen piece is made from, so
+## The "Village market" look: a sunny market square, white cards, light blue
+## panels and glossy buttons. Colours, fonts and the boxes every screen piece is made from, so
 ## the whole game stays one style. Use it with preload("res://scripts/ui_kit.gd").
 ## The art itself comes from tools/make_ui_art.py (assets/ui/).
 
 const UiArt := preload("res://scripts/ui_art.gd")
 
-# Palette
-const PLUM := Color("3a1e3b")        # ink for text and outlines
-const PLUM_SOFT := Color("7a5873")   # quieter text
-const CREAM := Color("fff4de")
-const PEACH := Color("ffe0bd")
-const TANGERINE := Color("ff8a3d")
+# Palette: a sunny village market by day
+const PLUM := Color("1f3a56")        # ink: deep navy for text and outlines
+const PLUM_SOFT := Color("5a7488")   # quieter text
+const CREAM := Color("ffffff")
+const PEACH := Color("e3ecf0")
+const TANGERINE := Color("f2a93b")
 const CORAL := Color("ff5e6c")
 const SUN := Color("ffcf3a")
-const LIME := Color("8fd14f")
-const TEAL := Color("1fa39a")
-const TEAL_DEEP := Color("12706b")
-const GOLD_TEXT := Color("a8570f")
+const LIME := Color("33b06a")
+const TEAL := Color("3d9db3")
+const TEAL_DEEP := Color("367480")
+const GOLD_TEXT := Color("1f3a56")
+## Order card borders, by seat
+const CARD_COLOURS := ["teal", "lavender", "blue"]
 
-const FONT := preload("res://assets/fonts/Nunito-ExtraBold.ttf")      # body text
-const FONT_BOLD := preload("res://assets/fonts/LilitaOne-Regular.ttf")  # titles, numbers, buttons
+const FONT := preload("res://assets/fonts/Nunito-ExtraBold.ttf")   # text
+const FONT_BOLD := preload("res://assets/fonts/Nunito-Black.ttf")  # titles, numbers, buttons
 
 ## Bright colours for confetti and sparkles.
-const FESTIVE := [Color("ff5e6c"), Color("ff8a3d"), Color("ffcf3a"), Color("8fd14f"),
-		Color("1fa39a"), Color("5bc0eb"), Color("b8457a"), Color("ffffff")]
+const FESTIVE := [Color("e8574f"), Color("f2a93b"), Color("f4d35e"), Color("7cc46b"),
+		Color("4cb3c9"), Color("5a8fd8"), Color("e86f9a"), Color("ffffff")]
 
 const BUTTON_LIP := 8
 
@@ -81,9 +83,9 @@ static func margins(b: StyleBox, horizontal: float, vertical: float) -> StyleBox
 	return b
 
 
-## Glossy button in one of the colours "tangerine", "teal", "coral", "lime".
+## Glossy button in one of the colours "green", "blue", "red".
 ## Pressing pushes the face down onto its lip.
-static func style_button(button: Button, colour := "tangerine", font_size := 0, horizontal := 26.0) -> void:
+static func style_button(button: Button, colour := "green", font_size := 0, horizontal := 26.0) -> void:
 	var normal := art_box("button_" + colour, horizontal, 8)
 	normal.content_margin_bottom = 8 + BUTTON_LIP
 	var hover: StyleBoxTexture = normal.duplicate()
@@ -101,8 +103,8 @@ static func style_button(button: Button, colour := "tangerine", font_size := 0, 
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		button.add_theme_color_override(state, Color.WHITE)
 	button.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.8))
-	button.add_theme_color_override("font_outline_color", Color(PLUM, 0.85))
-	button.add_theme_constant_override("outline_size", 8)
+	button.add_theme_color_override("font_outline_color", Color(0, 0.1, 0.2, 0.35))
+	button.add_theme_constant_override("outline_size", 6)
 	button.add_theme_font_override("font", FONT_BOLD)
 	if font_size > 0:
 		button.add_theme_font_size_override("font_size", font_size)
@@ -147,12 +149,12 @@ static func make_theme() -> Theme:
 	t.set_color("font_color", "Label", PLUM)
 
 	var probe := Button.new()
-	style_button(probe, "tangerine")
+	style_button(probe, "green")
 	for name in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 		t.set_stylebox(name, "Button", probe.get_theme_stylebox(name))
 	for name in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color", "font_disabled_color", "font_outline_color"]:
 		t.set_color(name, "Button", probe.get_theme_color(name))
-	t.set_constant("outline_size", "Button", 8)
+	t.set_constant("outline_size", "Button", 6)
 	t.set_font("font", "Button", FONT_BOLD)
 	probe.free()
 

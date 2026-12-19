@@ -13,15 +13,7 @@
   "customer_seats": [
     {
       "level": 1,
-      "seats": 3
-    },
-    {
-      "level": 4,
-      "seats": 4
-    },
-    {
-      "level": 6,
-      "seats": 5
+      "seats": 6
     }
   ],
   "next_customer_seconds": [

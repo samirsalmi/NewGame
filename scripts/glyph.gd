@@ -1,6 +1,6 @@
 extends Control
 ## A small icon drawn in code, so the UI needs no extra art:
-## lock, menu, close, sparkle, ring. Coin, energy, star and check use the
+## menu, close, sparkle, ring. Coin, energy, star, check and lock use the
 ## pictures from tools/make_ui_art.py.
 
 const UiKit := preload("res://scripts/ui_kit.gd")
@@ -38,7 +38,8 @@ func _star_points(centre: Vector2, outer: float, inner: float, points := 5) -> P
 	return result
 
 
-const TEXTURED := ["coin", "energy", "star", "check"]
+const TEXTURED := {"coin": "icon_coin", "energy": "icon_bolt", "star": "icon_star",
+		"check": "icon_check", "lock": "icon_lock"}
 
 
 func _draw() -> void:
@@ -46,7 +47,7 @@ func _draw() -> void:
 	var c := size / 2.0
 	if kind in TEXTURED:
 		if _picture == null:
-			_picture = UiKit.texture("icon_" + kind)
+			_picture = UiKit.texture(TEXTURED[kind])
 		draw_texture_rect(_picture, Rect2(c - Vector2(s, s) / 2.0, Vector2(s, s)), false)
 		return
 	match kind:
@@ -90,6 +91,15 @@ func _draw() -> void:
 			var d := s * 0.22
 			draw_line(c + Vector2(-d, -d), c + Vector2(d, d), Color.WHITE, s * 0.16, true)
 			draw_line(c + Vector2(d, -d), c + Vector2(-d, d), Color.WHITE, s * 0.16, true)
+		"organize":
+			# Four tiles, with an arrow gathering them
+			var t := s * 0.2
+			for k in 4:
+				var pos := Vector2(s * 0.1 + (k % 2) * (t + s * 0.06), s * 0.25 + (k / 2) * (t + s * 0.06))
+				draw_rect(Rect2(pos, Vector2(t, t)), Color.WHITE)
+			draw_line(Vector2(s * 0.62, s * 0.5), Vector2(s * 0.9, s * 0.5), Color.WHITE, s * 0.08, true)
+			draw_colored_polygon(PackedVector2Array([Vector2(s * 0.95, s * 0.5), Vector2(s * 0.8, s * 0.38),
+					Vector2(s * 0.8, s * 0.62)]), Color.WHITE)
 		"sparkle":
 			draw_colored_polygon(_star_points(c, s * 0.5, s * 0.16, 4), tint)
 		"ring":

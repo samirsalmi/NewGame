@@ -21,18 +21,19 @@ The first playable version covers levels 1 to 9 of the execution plan, with the 
 - **Board:** 7 × 9 cells, 49 open at the start. Drag an item onto an empty cell to move it, onto an identical item to merge them into the next tier, or onto a different item to swap. Top-tier items and dishes don't merge. Tap an item to see its chain, value and what it merges into.
 - **Greengrocer:** tap it for a random fruit or vegetable (3 coins and 1 energy; one free tap every 4 hours). The item lands in the empty cell nearest the shop. Long press for its chains and drop chances.
 - **Cutting board:** drag ingredients onto it, one per chain. When they match an unlocked recipe the dish appears on the board at once. Combinations that aren't a recipe are refused with a message; tap a filled slot to take the ingredient back. The Recipes button shows every recipe, locked or not, and what you have.
-- **Customers:** 3 seats (4 at level 4, 5 at level 6). Each asks for one item from tier 2 up, or a dish, more often dishes as you level. Drag what they want onto them to get paid (150% of an item's value, or the dish's price) and earn XP. Tap X to send one away; someone new arrives 3 to 5 seconds later. At least one order can always be filled from the board or with one more merge. A green dot marks items a customer wants.
-- **Levels:** XP from orders. Each level gives 20 energy and some coins; new recipes at 3, 5 and 8, seats at 4 and 6, extra board cells for sale from level 5.
+- **Customers:** 6 orders at a time, in a row you drag sideways to see them all. Each asks for one item from tier 2 up, or a dish, more often dishes as you level. Drag what they want onto them to get paid (150% of an item's value, or the dish's price) and earn XP. Tap X to send one away; someone new arrives 3 to 5 seconds later. At least one order can always be filled from the board or with one more merge. A green tick marks items a customer wants.
+- **Organize:** the button under the board lines items up in reading order, matching items side by side (each chain together, highest tier first, dishes last). Nothing is merged or lost.
+- **Levels:** XP from orders. Each level gives 20 energy and some coins; new recipes at 3, 5 and 8, extra board cells for sale from level 5.
 - **Energy:** up to 100, +1 every 2 minutes, also while the game is closed. Packs of 20 in the store cost 50 coins, doubling with each pack bought the same day.
 - **Saving:** progress saves after every change and when the app goes to the background. Menu > Start a new game wipes it.
 
 ### Not in v1 yet
 
-Sound and vibration, the guided first 5 minutes, the juicer and stove, the herb stall, shop upgrades, the farm, and customer characters (orders show on plates for now).
+Sound and vibration, the guided first 5 minutes, the juicer and stove, the herb stall, shop upgrades, the farm, and animated customer characters.
 
 ### The look
 
-The screen is styled as a fruit market at dusk: an out-of-focus market with string lights behind the top bar, glossy lit buttons and pills, a teal crate around a checkered board, orders served on plates, and a wooden counter under the shop. The art is drawn by `tools/make_ui_art.py` into `assets/ui/` (run it again after changing colours or shapes; it also writes `scripts/ui_art.gd`). The palette, fonts and button styles live in `scripts/ui_kit.gd`, the background in `scripts/backdrop.gd`, and small icons in `scripts/glyph.gd`. The fonts are Lilita One for titles and numbers and Nunito for text (SIL Open Font License, see `assets/fonts/OFL.txt`).
+A sunny harbour market street behind the game (`assets/ui/backdrop_village.jpg`), customers with round portraits on white order cards, a light blue board with plain tiles and gold padlocks on locked cells, and glossy green, blue and red buttons. The buttons, panels, tiles and icons are drawn by `tools/make_ui_art.py` into `assets/ui/` (run it again after changing colours or shapes; it also writes `scripts/ui_art.gd`). Customer portraits are cut from a sheet by `tools/cut_portraits.py` into `assets/customers/guest_<n>.png`; add more by cutting a new sheet. The palette, fonts and button styles live in `scripts/ui_kit.gd`, the background in `scripts/backdrop.gd`, and small icons in `scripts/glyph.gd`. The font is Nunito (SIL Open Font License, see `assets/fonts/OFL.txt`).
 
 To save a picture of the screen (needs a display, or `xvfb-run` on Linux):
 
@@ -74,13 +75,14 @@ It prints `... checks, 0 failed` and exits with code 0 when everything passes. T
 | `assets/items/<chain>/` | Food items, one PNG per item, named `t<tier>_<name>.png` |
 | `assets/dishes/` | Finished dishes |
 | `assets/shops/`, `assets/stations/` | Shop and station buildings |
-| `assets/ui/` | UI kit art: buttons, panels, tiles, icons, background (made by `tools/make_ui_art.py`) |
-| `assets/fonts/` | Lilita One and Nunito, the game's fonts, with their licence |
+| `assets/ui/` | UI kit art: buttons, panels, tiles, icons (made by `tools/make_ui_art.py`) and the background picture |
+| `assets/fonts/` | Nunito, the game's font, with its licence |
+| `assets/customers/` | Round customer portraits, cut from `assets/source_sheets/customers.png` |
 | `assets/farm/` | Farm art for later (crop growth stages) |
 | `assets/unused/` | Cut sprites from early sheets that don't fit the current design, kept in case |
 | `data/` | Game data: items, chains, shops, stations, dishes, settings, v1 rules, levels |
 | `scripts/`, `scenes/` | The game code and its one scene |
-| `tools/` | Scripts that cut sheets and report missing art |
+| `tools/` | Scripts that cut sheets, cut portraits, draw the UI kit and report missing art |
 | `docs/` | How to add art, and the generated asset status |
 
 ## Working with art

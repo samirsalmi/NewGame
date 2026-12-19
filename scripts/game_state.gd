@@ -250,6 +250,39 @@ func move_item(from: int, to: int) -> void:
 	_changed()
 
 
+## Organize button: gathers the board's items into reading order, matching
+## items side by side (each chain together, highest tier first, dishes last),
+## so pairs to merge are easy to spot. Nothing is merged or lost.
+func organize() -> void:
+	var things: Array = []
+	var spots: Array = []
+	for i in cell_count():
+		if is_open(i):
+			spots.append(i)
+			if board[i] != "":
+				things.append(board[i])
+	if things.is_empty():
+		toast.emit("The board is empty.")
+		return
+	things.sort_custom(func(a: String, b: String) -> bool:
+		var dish_a := GameData.is_dish(a)
+		var dish_b := GameData.is_dish(b)
+		if dish_a != dish_b:
+			return dish_b  # items before dishes
+		if dish_a:
+			return a < b
+		var chain_a: String = GameData.items[a]["chain"]
+		var chain_b: String = GameData.items[b]["chain"]
+		if chain_a != chain_b:
+			return chain_a < chain_b
+		if GameData.tier(a) != GameData.tier(b):
+			return GameData.tier(a) > GameData.tier(b)
+		return a < b)
+	for k in spots.size():
+		board[spots[k]] = things[k] if k < things.size() else ""
+	_changed()
+
+
 func locked_cells_left() -> int:
 	return cell_count() - open_cells
 

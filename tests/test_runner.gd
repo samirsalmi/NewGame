@@ -214,14 +214,29 @@ func _test_customers() -> void:
 	check(GS.level == 2 and GS.xp == 24, "salad's 39 XP gives level 2 and 24 XP, got level %d xp %d" % [GS.level, GS.xp])
 	check(GS.energy == energy_before + 20, "level gift of 20 energy")
 
-	# Seats grow at levels 4 and 6.
-	check(GD.seats_at_level(1) == 3 and GD.seats_at_level(4) == 4 and GD.seats_at_level(6) == 5, "seats 3, 4, 5")
+	# Organize groups matching items without merging or losing any.
+	fresh()
+	GS.board[40] = "onion"
+	GS.board[3] = "carrot_and_apple_salad"
+	GS.board[17] = "lemon"
+	GS.board[25] = "onion"
+	GS.board[9] = "carrot"
+	var before: Dictionary = GS.holdings()
+	GS.organize()
+	check(GS.holdings() == before, "organize keeps every item")
+	check(GS.board[0] != "" and GS.board[4] == "carrot_and_apple_salad" and GS.board[5] == "", "organize packs items into the first cells, dishes last")
+	var onion_at: int = GS.board.find("onion")
+	check(GS.board[onion_at + 1] == "onion", "organize puts matching onions side by side")
+
+	# Six orders at a time from the start, in a row that scrolls.
+	check(GD.seats_at_level(1) == 6 and GD.seats_at_level(9) == 6, "6 seats at every level")
 	fresh(3)
+	check(GS.seats.size() == 6, "a new game has 6 seats, got %d" % GS.seats.size())
 	GS.xp = 34
 	GS.seats[0] = {"order": "onion", "look": 0}
 	GS.board[0] = "onion"
 	GS.serve(0, 0)
-	check(GS.level == 4 and GS.seats.size() == 4, "level 4 adds a fourth seat")
+	check(GS.level == 4 and GS.seats.size() == 6, "level 4 keeps 6 seats")
 
 	fresh()
 	GS.seats[2] = {"order": "lemon", "look": 0}

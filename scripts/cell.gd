@@ -21,7 +21,7 @@ var _style_locked: StyleBox
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	# Two lit cream tiles in a checker pattern, and sunken teal ones when locked.
+	# Two light tiles in a checker pattern, and teal ones with a padlock when locked.
 	_style_light = UiKit.art_box("tile_light", 0, 0)
 	_style_dark = UiKit.art_box("tile_dark", 0, 0)
 	_style_locked = UiKit.art_box("tile_locked", 0, 0)
@@ -30,10 +30,10 @@ func _init() -> void:
 	_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_icon.offset_left = 8
-	_icon.offset_top = 6
-	_icon.offset_right = -8
-	_icon.offset_bottom = -10
+	_icon.offset_left = 3
+	_icon.offset_top = 2
+	_icon.offset_right = -3
+	_icon.offset_bottom = -6
 	_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_icon)
 
@@ -52,7 +52,7 @@ func _init() -> void:
 	_tick.position = Vector2(2, 2)
 	add_child(_tick)
 
-	_lock = GlyphScript.new("lock", 50.0, Color(0.6, 0.85, 0.8, 0.45))
+	_lock = GlyphScript.new("lock", 84.0)
 	add_child(_lock)
 
 
@@ -69,12 +69,12 @@ static func _box(color: Color) -> StyleBoxFlat:
 func _draw() -> void:
 	# A soft shadow under the item, so it sits on the tile.
 	if _item_id != "" and _icon.visible:
-		var centre := Vector2(size.x / 2.0, size.y * 0.82)
+		var centre := Vector2(size.x / 2.0, size.y * 0.86)
 		var points := PackedVector2Array()
 		for k in 24:
 			var a := TAU * k / 24.0
 			points.append(centre + Vector2(cos(a) * size.x * 0.3, sin(a) * size.y * 0.07))
-		draw_colored_polygon(points, Color(UiKit.PLUM, 0.16))
+		draw_colored_polygon(points, Color(UiKit.PLUM, 0.12))
 
 
 func refresh(wanted: Dictionary) -> void:

@@ -15,7 +15,7 @@ func setup(id: String) -> void:
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	custom_minimum_size = Vector2(0, 300)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var style := UiKit.art_box("card", 14, 12)
+	var style := UiKit.art_box("panel", 14, 12)
 	add_theme_stylebox_override("panel", style)
 
 	var row := HBoxContainer.new()
@@ -28,7 +28,7 @@ func setup(id: String) -> void:
 	row.add_child(left)
 	var picture := TextureRect.new()
 	picture.texture = GameData.texture(id)
-	picture.custom_minimum_size = Vector2(170, 150)
+	picture.custom_minimum_size = Vector2(160, 150)
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -41,7 +41,7 @@ func setup(id: String) -> void:
 	left.add_child(title)
 	var recipes := Button.new()
 	recipes.text = "Recipes"
-	UiKit.style_button(recipes, "teal", 26, 18)
+	UiKit.style_button(recipes, "blue", 26, 18)
 	recipes.pressed.connect(func(): recipes_requested.emit(station_id))
 	left.add_child(recipes)
 
@@ -49,7 +49,7 @@ func setup(id: String) -> void:
 		if not _sold_in_owned_shop(chain):
 			continue
 		var slot := Panel.new()
-		slot.custom_minimum_size = Vector2(150, 0)
+		slot.custom_minimum_size = Vector2(118, 0)
 		slot.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		slot.mouse_filter = Control.MOUSE_FILTER_PASS
 		var box := UiKit.art_box("slot", 0, 0)
@@ -68,7 +68,7 @@ func setup(id: String) -> void:
 		label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 		label.offset_top = -40
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.add_theme_font_size_override("font_size", 22)
+		label.add_theme_font_size_override("font_size", 19)
 		label.add_theme_color_override("font_color", UiKit.PLUM_SOFT)
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		slot.add_child(label)

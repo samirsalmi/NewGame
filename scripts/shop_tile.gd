@@ -20,9 +20,9 @@ var _time := 0.0
 
 func setup(id: String) -> void:
 	shop_id = id
-	custom_minimum_size = Vector2(300, 300)
+	custom_minimum_size = Vector2(236, 300)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var style := UiKit.art_box("card", 12, 10)
+	var style := UiKit.art_box("panel", 12, 10)
 	add_theme_stylebox_override("panel", style)
 
 	var stack := VBoxContainer.new()
@@ -31,7 +31,7 @@ func setup(id: String) -> void:
 	add_child(stack)
 	_picture = TextureRect.new()
 	_picture.texture = GameData.texture(id)
-	_picture.custom_minimum_size = Vector2(190, 180)
+	_picture.custom_minimum_size = Vector2(170, 176)
 	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -43,8 +43,8 @@ func setup(id: String) -> void:
 	_price_pill = PanelContainer.new()
 	_price_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_price_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_free_style = _pill_style("lime")
-	_paid_style = _pill_style("tangerine")
+	_free_style = _pill_style("green")
+	_paid_style = _pill_style("blue")
 	stack.add_child(_price_pill)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
@@ -53,6 +53,8 @@ func setup(id: String) -> void:
 	_coin = GlyphScript.new("coin", 30.0)
 	row.add_child(_coin)
 	_price = UiKit.label("", 26, Color.WHITE, true)
+	_price.add_theme_color_override("font_outline_color", Color(0, 0.1, 0.2, 0.35))
+	_price.add_theme_constant_override("outline_size", 6)
 	row.add_child(_price)
 	refresh()
 
@@ -64,7 +66,7 @@ func refresh() -> void:
 	if free:
 		_price.text = "Free tap!"
 	else:
-		_price.text = "%d  +1 energy" % GameData.shop_tap_price(shop_id)
+		_price.text = "%d coins" % GameData.shop_tap_price(shop_id)
 
 
 func _pill_style(colour: String) -> StyleBox:
