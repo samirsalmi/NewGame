@@ -26,6 +26,7 @@ const PILL_KNOB := Vector2(51, 50)   # centre of the round knob at the pill art'
 const PILL_ICON := 80.0
 const PANEL_WIDTH := 940.0
 const CLOSE_SIDE := 104.0
+const CLIP_SIZE := Vector2(66, 205)   # the frame's red side clip, at its own size
 const SOFT := Color("8a6a4f")        # quieter brown text in panels
 const GOLD := Color("a5650f")        # prices and gifts in panels
 
@@ -555,11 +556,18 @@ func _open_panel(title: String, body: Control) -> void:
 	centre.add_child(holder)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(PANEL_WIDTH, 0)
-	var frame := Juice.box("order_frame", 64, 50)
-	frame.content_margin_top = 92        # room under the title ribbon
-	frame.content_margin_bottom = 58
+	var frame := Juice.box("panel_frame", 100, 50)
+	frame.content_margin_top = 112       # room under the title ribbon
+	frame.content_margin_bottom = 96
 	panel.add_theme_stylebox_override("panel", frame)
 	holder.add_child(panel)
+	# Red clips on the middle of each side, when the panel is tall enough
+	var clips: Array = []
+	for flip in [false, true]:
+		var clip := Juice.picture("panel_clip", CLIP_SIZE)
+		clip.flip_h = flip
+		holder.add_child(clip)
+		clips.append(clip)
 
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -593,12 +601,12 @@ func _open_panel(title: String, body: Control) -> void:
 	holder.add_child(close)
 
 	holder.modulate.a = 0.0
-	get_tree().process_frame.connect(_fit_panel.bind(holder, panel, scroll, body, ribbon, close), CONNECT_ONE_SHOT)
+	get_tree().process_frame.connect(_fit_panel.bind(holder, panel, scroll, body, ribbon, close, clips), CONNECT_ONE_SHOT)
 
 
 ## Sizes the scroll area to its content once the layout has run, places the
 ## ribbon and the X on the frame, then pops the panel in.
-func _fit_panel(holder: Variant, panel: Variant, scroll: Variant, body: Variant, ribbon: Variant, close: Variant) -> void:
+func _fit_panel(holder: Variant, panel: Variant, scroll: Variant, body: Variant, ribbon: Variant, close: Variant, clips: Array) -> void:
 	if not is_instance_valid(holder) or not holder.is_inside_tree():
 		return
 	var room := int(size.y) - 520    # keeps the frame clear of the screen's edges
@@ -612,6 +620,10 @@ func _fit_panel(holder: Variant, panel: Variant, scroll: Variant, body: Variant,
 	ribbon.size = ribbon_size
 	ribbon.position = Vector2((panel_size.x - ribbon_size.x) / 2.0, -ribbon_size.y / 2.0 + 18)
 	close.position = Vector2(panel_size.x - CLOSE_SIDE + 22, -30)
+	for k in clips.size():
+		var clip: Control = clips[k]
+		clip.visible = panel_size.y >= CLIP_SIZE.y + 260.0   # clear of the corner caps
+		clip.position = Vector2(0.0 if k == 0 else panel_size.x - CLIP_SIZE.x, (panel_size.y - CLIP_SIZE.y) / 2.0)
 	holder.pivot_offset = panel_size / 2.0
 	holder.scale = Vector2(0.85, 0.85)
 	var tween: Tween = holder.create_tween().set_parallel()

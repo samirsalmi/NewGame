@@ -15,6 +15,7 @@ const MARGINS := {
 	"tile_wood": [0, 0, 0, 0],
 	"reward_banner": [50, 14, 50, 14],
 	"info_ribbon": [84, 0, 84, 0],
+	"panel_frame": [135, 132, 135, 102],
 }
 
 

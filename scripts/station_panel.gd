@@ -10,6 +10,10 @@ const UiKit := preload("res://scripts/ui_kit.gd")
 const Juice := preload("res://scripts/juice.gd")
 const TAP_DISTANCE := 24.0
 const BROWN := Color("4a2c1a")
+## Generated dock art for a station, when there is some, and where on that
+## picture (as a fraction of it) the middle of its empty surface is.
+const BOARD_ART := {"cutting_board": "station_board"}
+const SURFACE := {"cutting_board": Vector2(0.4, 0.34)}
 
 var station_id := ""
 var _picture: TextureRect
@@ -31,12 +35,13 @@ func setup(id: String) -> void:
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(stack)
 	_picture = TextureRect.new()
-	_picture.texture = GameData.texture(id)
+	_picture.texture = Juice.texture(BOARD_ART[id]) if BOARD_ART.has(id) else GameData.texture(id)
 	_picture.custom_minimum_size = Vector2(200, 190)
 	_picture.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_picture.resized.connect(_show_on_board)
 	stack.add_child(_picture)
 	_on_board = Control.new()
 	_on_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -85,20 +90,23 @@ func _show_on_board() -> void:
 	for child in _on_board.get_children():
 		child.queue_free()
 	var items: Array = held()
-	var side := 76.0
-	var gap := 4.0
+	if items.is_empty() or _picture.texture == null:
+		return
+	# Where the picture is drawn inside its box, and its surface's middle
+	var tex_size := _picture.texture.get_size()
+	var fit := minf(_picture.size.x / tex_size.x, _picture.size.y / tex_size.y)
+	var drawn := tex_size * fit
+	var origin := (_picture.size - drawn) / 2.0
+	var spot: Vector2 = SURFACE.get(station_id, Vector2(0.5, 0.5))
+	var middle := origin + drawn * spot
+	var side := clampf(drawn.y * 0.42, 48.0, 76.0)
+	var gap := 2.0
 	var width := items.size() * side + maxf(0, items.size() - 1) * gap
 	for k in items.size():
 		var icon := UiKit.picture(GameData.texture(items[k]), side)
 		icon.material = Juice.shine_material()
-		icon.anchor_left = 0.5
-		icon.anchor_right = 0.5
-		icon.anchor_top = 0.5
-		icon.anchor_bottom = 0.5
-		icon.offset_left = -width / 2.0 + k * (side + gap)
-		icon.offset_right = icon.offset_left + side
-		icon.offset_top = -side / 2.0 + 8
-		icon.offset_bottom = side / 2.0 + 8
+		icon.size = Vector2(side, side)
+		icon.position = middle + Vector2(-width / 2.0 + k * (side + gap), -side / 2.0)
 		_on_board.add_child(icon)
 
 
