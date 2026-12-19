@@ -118,6 +118,8 @@ func _build_top_bar() -> Control:
 	var level_box := VBoxContainer.new()
 	level_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_level_label = Label.new()
+	_level_label.add_theme_font_size_override("font_size", 28)
+	_level_label.clip_text = true  # never pushes the buttons off a narrow screen
 	level_box.add_child(_level_label)
 	_xp_bar = ProgressBar.new()
 	_xp_bar.show_percentage = false
@@ -234,7 +236,7 @@ func _refresh_top_bar() -> void:
 	var text := "Energy %d" % GameState.energy
 	if GameState.energy < GameState.energy_cap():
 		var wait := GameState.seconds_to_next_energy()
-		text += " (+1 in %d:%02d)" % [wait / 60, wait % 60]
+		text += " (+1 %d:%02d)" % [wait / 60, wait % 60]
 	_energy_button.text = text
 
 

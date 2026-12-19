@@ -50,6 +50,8 @@ func setup(id: String) -> void:
 	left.add_child(recipes)
 
 	for chain in GameData.station_chains(id):
+		if not _sold_in_owned_shop(chain):
+			continue
 		var slot := Panel.new()
 		slot.custom_minimum_size = Vector2(150, 0)
 		slot.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -86,6 +88,15 @@ func setup(id: String) -> void:
 		row.add_child(slot)
 		_slots[chain] = {"icon": icon, "label": label}
 	refresh()
+
+
+## Only chains the player can buy get a slot, so recipes from later shops
+## (herbs, olive oil) don't crowd the station before they matter.
+func _sold_in_owned_shop(chain: String) -> bool:
+	for shop in GameState.owned_shops:
+		if GameData.shops[shop]["chains"].has(chain):
+			return true
+	return false
 
 
 func refresh() -> void:

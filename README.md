@@ -42,13 +42,24 @@ Everything comes from `data/`. Two files are new in v1 and hold starting values 
 | `scripts/game_state.gd` | Autoload `GameState`: the player's progress and every rule that changes it, plus saving |
 | `scripts/main.gd` | The game screen and its panels, built in code from the data |
 | `scripts/cell.gd`, `customer_card.gd`, `shop_tile.gd`, `station_panel.gd` | The board cell, customer, shop and station pieces |
+| `tests/test_runner.gd` | Headless checks of merging, the four salads, customers, the shop, saving and real mouse drags on the screen |
+
+### Tests
+
+From this folder, with Godot on your path:
+
+```
+godot --headless --path . res://tests/test_runner.tscn -- --test-save
+```
+
+It prints `... checks, 0 failed` and exits with code 0 when everything passes. The `--test-save` flag makes it use its own save file, so your game's save is left alone.
 
 ## Folders
 
 | Folder | What is in it |
 |---|---|
 | `project.godot` | Godot 4 project (portrait, 1080×2400 base) |
-| `assets/source_sheets/` | The original AI sheets, untouched, each with a `.json` manifest saying where every cell goes |
+| `assets/source_sheets/` | The original AI sheets, untouched, each with a `.json` manifest saying where every cell goes. Godot skips this folder (`.gdignore`), so the sheets stay out of the game |
 | `assets/items/<chain>/` | Food items, one PNG per item, named `t<tier>_<name>.png` |
 | `assets/dishes/` | Finished dishes |
 | `assets/shops/`, `assets/stations/` | Shop and station buildings |

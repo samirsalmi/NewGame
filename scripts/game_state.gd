@@ -29,11 +29,16 @@ var packs_bought := 0            # energy packs bought today
 var packs_day := ""
 
 var rng := RandomNumberGenerator.new()
+var save_path := SAVE_PATH
 var _save_pending := false
 
 
 func _ready() -> void:
 	rng.randomize()
+	# The test scene runs with "-- --test-save" so it never touches a real save.
+	if OS.get_cmdline_user_args().has("--test-save"):
+		save_path = "user://test_save.json"
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	if not load_game():
 		new_game()
 	catch_up()
@@ -94,7 +99,7 @@ func save_game() -> void:
 		"seats": seats, "free_tap_at": free_tap_at,
 		"packs_bought": packs_bought, "packs_day": packs_day,
 	}
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var file := FileAccess.open(save_path, FileAccess.WRITE)
 	if file == null:
 		push_error("Could not save: %s" % FileAccess.get_open_error())
 		return
@@ -104,9 +109,9 @@ func save_game() -> void:
 ## Reads the save. A save from a newer version, or a broken one, starts a new
 ## game rather than crash. Later versions migrate older saves here.
 func load_game() -> bool:
-	if not FileAccess.file_exists(SAVE_PATH):
+	if not FileAccess.file_exists(save_path):
 		return false
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_path))
 	if not parsed is Dictionary or int(parsed.get("version", 0)) != SAVE_VERSION:
 		return false
 	var data: Dictionary = parsed
