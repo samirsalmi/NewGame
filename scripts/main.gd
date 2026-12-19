@@ -14,6 +14,7 @@ const CompostBinScript := preload("res://scripts/compost_bin.gd")
 const DockCarouselScript := preload("res://scripts/dock_carousel.gd")
 const InfoStripScript := preload("res://scripts/info_strip.gd")
 const MenuButtonScript := preload("res://scripts/menu_button.gd")
+const GuideScript := preload("res://scripts/guide.gd")
 
 const CELL_SIZE := 136
 const MAX_SEATS := 6
@@ -52,6 +53,7 @@ var _fx: Control                # flying coins, floating text, confetti
 var _panel_queue: Array = []   # Callables that build the next panel to show
 var _clock := 0.0
 var _organize_glow: Control
+var _guide: Control             # the first-sale guide, while it runs
 
 
 func _ready() -> void:
@@ -103,6 +105,10 @@ func _ready() -> void:
 	GameState.seat_left.connect(_shift_cards)
 	GameState.leveled_up.connect(_on_leveled_up)
 	_refresh()
+	if not GameState.guide_done:
+		# A new player: walk them through a first sale once the screen is laid out.
+		get_tree().process_frame.connect(func():
+			get_tree().process_frame.connect(start_guide, CONNECT_ONE_SHOT), CONNECT_ONE_SHOT)
 
 
 func _process(delta: float) -> void:
@@ -964,12 +970,71 @@ func _on_leveled_up(level: int, unlocks: Array, gift_coins: int, gift_energy: in
 		build.call()
 
 
+# --- The first-sale guide ------------------------------------------------------
+
+## Starts the guided first sale (on a new game, or from the menu). Says so
+## instead when the board has no room for the guide's items.
+func start_guide() -> bool:
+	if is_instance_valid(_guide) or not is_inside_tree():
+		return false
+	if not GameState.guide_start():
+		var missing := GameState.guide_room_missing()
+		show_toast("Free %d more %s on the board first (merge, serve or use the compost bin), then try again."
+				% [missing, "space" if missing == 1 else "spaces"])
+		return false
+	_select(-1)
+	_customers_scroll().scroll_horizontal = 0
+	_guide = GuideScript.new()
+	_guide.main = self
+	_guide.finished.connect(_on_guide_finished)
+	add_child(_guide)
+	return true
+
+
+func _customers_scroll() -> ScrollContainer:
+	return _cards[0].get_parent().get_parent()
+
+
+func _on_guide_finished(completed: bool) -> void:
+	_guide = null
+	if not completed:
+		show_toast("You can play the guide again from the menu.")
+		return
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 22)
+	var dish := _picture("carrot_and_apple_salad", 200)
+	dish.material = Juice.shine_material()
+	dish.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	body.add_child(dish)
+	var paid := GameData.order_price("carrot_and_apple_salad")
+	var text := _label("You made %d coins and earned XP. That's the whole game: buy, merge, cook and serve. You can play this guide again from the menu." % paid, 32)
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(_card(text, 26))
+	var play := Button.new()
+	play.text = "Let's play!"
+	UiKit.style_button(play, "green", 38, 50)
+	play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	play.pressed.connect(_close_panel)
+	body.add_child(play)
+	_confetti()
+	_open_panel("First sale!", body)
+
+
 func _show_menu() -> void:
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 22)
 	var note := _label("Your progress saves by itself after every move.", 28, SOFT)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_child(note)
+	var guide := Button.new()
+	guide.text = "Play the guide"
+	UiKit.style_button(guide, "blue", 34, 40)
+	guide.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	guide.pressed.connect(func():
+		_panel_queue.clear()
+		_close_panel()
+		start_guide())
+	body.add_child(guide)
 	var reset := Button.new()
 	reset.text = "Start a new game"
 	UiKit.style_button(reset, "red", 34, 40)
@@ -997,4 +1062,9 @@ func _confirm_new_game() -> void:
 func _new_game() -> void:
 	_panel_queue.clear()
 	_close_panel()
+	if is_instance_valid(_guide):
+		_guide.finished.disconnect(_on_guide_finished)
+		_guide.skip()
+		_guide = null
 	GameState.reset()
+	start_guide.call_deferred()   # a new game starts with the guide again

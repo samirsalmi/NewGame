@@ -29,11 +29,12 @@ The first playable version covers levels 1 to 9 of the execution plan, with the 
 - **Energy:** up to 100, +1 every 2 minutes, also while the game is closed. Packs of 20 in the store cost 50 coins, doubling with each pack bought the same day.
 - **Top bar:** the level shield sits on the left end of the XP bar, then the coins and energy pills (each icon centred in the pill's round end, a green plus opens the store) and the honey-wood menu button (`scripts/menu_button.gd`).
 - **Panels:** every panel that opens (item cards, the cutting board, recipes, store, menu, level up) uses the honey-wood frame with gold corners round a cream card (red clips on its sides when the panel is tall enough), the title on a red ribbon across its top edge and the round red X on its top-right corner. Rows sit on soft cream cards. Tap the X or outside the panel to close it. There are no tooltips, since on a phone they stay on screen after a drop.
-- **Saving:** progress saves after every change and when the app goes to the background. Menu > Start a new game wipes it.
+- **First-sale guide:** a new game starts with a short guided first sale (`scripts/guide.gd`). The screen dims except the one place to use next, a speech card on a red ribbon says what to do, and a bouncing arrow or a sliding ghost of the item shows where: meet the first customer (who wants a carrot and apple salad), tap the Fruit stall twice for two lemons, merge them into an apple, swipe to the Vegetable stall and tap it for a carrot, see what the cutting board does, drop both on it and serve the salad. The guide's stall taps are free, the stalls drop only the guide's items while it runs, its customer can't be sent away, and only the lit places take taps and drops, so nobody gets stuck. Skip guide ends it at any step; Menu > Play the guide plays it again (it needs 2 free board cells, and puts anything on the cutting board back on the board first). Saves from before the guide that already have progress don't get it by themselves.
+- **Saving:** progress saves after every change and when the app goes to the background. Menu > Start a new game wipes it and plays the guide again.
 
 ### Not in v1 yet
 
-Sound and vibration, the guided first 5 minutes, the juicer and stove, the herb stall, shop upgrades, the farm, and animated customer characters.
+Sound and vibration, a guide past the first sale (merging up long chains, the compost bin, the store), the juicer and stove, the herb stall, shop upgrades, the farm, and animated customer characters.
 
 Items on the board are never sold. Items the player doesn't need go into the compost bin in the dock below the board; a full bin gives a bag of compost, which sells for coins until the farm is built and is used on the farm after that. Selling items happens only on the farm, from the warehouse. The design and execution plans linked above describe this.
 
@@ -49,6 +50,8 @@ To save a picture of the screen (needs a display, or `xvfb-run` on Linux):
 godot --path . --rendering-driver opengl3 res://tests/screenshot.tscn -- --test-save --out=/tmp/shot.png
 ```
 
+Add `--guide=N` (0 to 9) for a new game with the first-sale guide at step N.
+
 ### Where the numbers live
 
 Everything comes from `data/`. Two files are new in v1 and hold starting values to tune in playtests: `data/rules.json` (starting coins and energy, seats, board size, cell and energy pack prices, how often customers ask for dishes) and `data/levels.json` (XP per level, aimed at level 10 in about an hour).
@@ -61,6 +64,7 @@ Everything comes from `data/`. Two files are new in v1 and hold starting values 
 | `scripts/game_state.gd` | Autoload `GameState`: the player's progress and every rule that changes it, plus saving |
 | `scripts/main.gd` | The game screen and its panels, built in code from the data |
 | `scripts/cell.gd`, `customer_card.gd`, `shop_tile.gd`, `station_panel.gd` | The board cell, customer, shop and station pieces |
+| `scripts/guide.gd` | The first-sale guide: dims the screen except the next place to use, and walks through one sale |
 | `scripts/ui_kit.gd`, `ui_art.gd`, `backdrop.gd`, `glyph.gd` | The look: palette and buttons, art margins, the market background, icons |
 | `tests/test_runner.gd` | Headless checks of merging, the four salads, customers, the shop, saving and real mouse drags on the screen |
 

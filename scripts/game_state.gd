@@ -32,6 +32,13 @@ var packs_bought := 0            # energy packs bought today
 var packs_day := ""
 var compost_fill := 0            # the compost bin's bar, 0 .. compost_capacity()
 var compost_bags := 0            # full bags waiting to be sold (used on the farm later)
+var guide_done := false          # the first-sale guide was finished or skipped
+
+# While the first-sale guide runs (not saved): what each stall drops next, for
+# free (an empty list means that stall is kept for later in the guide), and the
+# seat whose customer belongs to the guide and can't be sent away.
+var guide_drops: Dictionary = {}
+var guide_seat := -1
 
 var rng := RandomNumberGenerator.new()
 var save_path := SAVE_PATH
@@ -89,6 +96,9 @@ func new_game() -> void:
 	packs_day = _today()
 	compost_fill = 0
 	compost_bags = 0
+	guide_done = false
+	guide_drops = {}
+	guide_seat = -1
 	_fill_seats()
 	save_game()
 
@@ -130,6 +140,7 @@ func save_game() -> void:
 		"seats": seats, "free_tap_at": free_tap_at,
 		"packs_bought": packs_bought, "packs_day": packs_day,
 		"compost_fill": compost_fill, "compost_bags": compost_bags,
+		"guide_done": guide_done,
 	}
 	var file := FileAccess.open(save_path, FileAccess.WRITE)
 	if file == null:
@@ -173,6 +184,9 @@ func load_game() -> bool:
 	packs_day = str(data["packs_day"])
 	compost_fill = int(data.get("compost_fill", 0))  # saves from before the bin have none
 	compost_bags = int(data.get("compost_bags", 0))
+	# Saves from before the guide: a player who has already started playing
+	# doesn't need it (it can be replayed from the menu).
+	guide_done = bool(data.get("guide_done", level > 1 or xp > 0 or board.any(func(id): return id != "")))
 	return true
 
 
@@ -361,6 +375,9 @@ func free_tap_ready() -> bool:
 func shop_tap(shop_id: String) -> void:
 	if not owned_shops.has(shop_id):
 		return
+	if guide_drops.has(shop_id):
+		_guide_tap(shop_id)
+		return
 	var free := free_tap_ready()
 	var price := 0 if free else GameData.shop_tap_price(shop_id)
 	var cell := nearest_empty(_drop_point())
@@ -380,6 +397,74 @@ func shop_tap(shop_id: String) -> void:
 		free_tap_at = now() + float(rule("free_tap_hours", 4)) * 3600.0
 	board[cell] = GameData.roll_drop(shop_id, int(shop_levels.get(shop_id, 1)), rng)
 	item_added.emit(cell)
+	_changed()
+
+
+## A stall tap during the guide: drops the guide's next item for free, or
+## says to follow the guide when this stall's turn hasn't come.
+func _guide_tap(shop_id: String) -> void:
+	var queue: Array = guide_drops[shop_id]
+	if queue.is_empty():
+		toast.emit("Follow the guide for now. This stall's turn comes later.")
+		return
+	var cell := nearest_empty(_drop_point())
+	if cell < 0:
+		toast.emit("The board is full. Merge, cook or serve to make room.")
+		return
+	board[cell] = queue.pop_front()
+	item_added.emit(cell)
+	_changed()
+
+
+# --- The first-sale guide ----------------------------------------------------
+
+## Free cells the guide needs: two lemons at once, then an apple and a carrot.
+const GUIDE_ROOM := 2
+
+
+## How many more empty cells the board needs before the guide can start
+## (things on a station come back to the board first). 0 means it can start.
+func guide_room_missing() -> int:
+	var need := GUIDE_ROOM
+	for station in station_slots:
+		need += station_slots[station].size()
+	var empty := 0
+	for i in open_cells:
+		if board[i] == "":
+			empty += 1
+	return maxi(0, need - empty)
+
+
+## Gets the board ready for the guide: anything on a station goes back to the
+## board, the first customer asks for the guide's salad and stalls drop only
+## what the guide hands out. False if the board has no room.
+func guide_start(dish := "carrot_and_apple_salad") -> bool:
+	if guide_room_missing() > 0:
+		return false
+	for station in station_slots:
+		for chain in station_slots[station].keys():
+			station_take_back(station, chain)
+	_fill_seats()
+	var look: int = seats[0].get("look", rng.randi_range(0, 999))
+	seats[0] = {"order": dish, "look": look}
+	guide_seat = 0
+	guide_drops = {}
+	for shop in owned_shops:
+		guide_drops[shop] = []
+	_changed()
+	return true
+
+
+## The guide hands the next free items to a stall.
+func guide_give(shop_id: String, items: Array) -> void:
+	guide_drops[shop_id] = items.duplicate()
+
+
+## The guide finished or was skipped: back to normal play.
+func guide_end() -> void:
+	guide_drops = {}
+	guide_seat = -1
+	guide_done = true
 	_changed()
 
 
@@ -694,6 +779,9 @@ func sell_compost() -> void:
 ## Tap the X on a customer to send them away; someone new comes in shortly.
 func dismiss(seat: int) -> void:
 	if order_of(seat) == "":
+		return
+	if seat == guide_seat:
+		toast.emit("This customer is part of the guide. Let's make their salad!")
 		return
 	_empty_seat(seat)
 	_changed()

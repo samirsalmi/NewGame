@@ -27,7 +27,9 @@ func _ready() -> void:
 	_test_orders()
 	_test_compost()
 	_test_save_load()
+	_test_guide_rules()
 	await _test_screen()
+	await _test_guide()
 	print("\n%d checks, %d failed" % [_checks, _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -421,6 +423,7 @@ func _test_save_load() -> void:
 func _test_screen() -> void:
 	section("screen")
 	fresh(1)
+	GS.guide_done = true   # the guide has its own checks below
 	_main = load("res://scenes/main.tscn").instantiate()
 	add_child(_main)
 	await get_tree().process_frame
@@ -530,6 +533,201 @@ func _test_screen() -> void:
 	GS.station_take_back("cutting_board", "fruit")
 	check(GS.station_slots["cutting_board"].is_empty(), "the apple comes back off the board")
 	check(_no_tooltips(_main), "nothing on the screen shows a tooltip after a drop or a press")
+
+
+# --- The first-sale guide ------------------------------------------------------
+
+func _test_guide_rules() -> void:
+	section("guide rules")
+	fresh(1)
+	check(not GS.guide_done, "a new game hasn't had the guide yet")
+	GS.coins = 0
+	GS.energy = 0
+	check(GS.guide_start(), "the guide starts on an empty board")
+	check(GS.order_of(0) == "carrot_and_apple_salad", "the first customer asks for the guide's salad")
+	GS.shop_tap("fruit_stall")
+	check(GS.board.count("") == GS.cell_count(), "a stall drops nothing before its turn in the guide")
+	GS.guide_give("fruit_stall", ["lemon", "lemon"])
+	GS.shop_tap("fruit_stall")
+	GS.shop_tap("fruit_stall")
+	check(count_on_board("lemon") == 2 and GS.coins == 0 and GS.energy == 0,
+			"the guide's stall taps are free, even with no coins or energy")
+	GS.shop_tap("fruit_stall")
+	check(count_on_board("lemon") == 2, "the stall stops once the guide's items are out")
+	GS.dismiss(0)
+	check(GS.order_of(0) == "carrot_and_apple_salad", "the guide's customer can't be sent away")
+	GS.guide_end()
+	check(GS.guide_done and GS.guide_drops.is_empty() and GS.guide_seat == -1, "ending the guide goes back to normal play")
+	GS.energy = 10
+	GS.coins = 10
+	GS.free_tap_at = GS.now() + 999.0
+	GS.shop_tap("fruit_stall")
+	check(GS.coins == 7 and GS.energy == 9, "after the guide a tap costs 3 coins and 1 energy again")
+	GS.save_game()
+	GS.guide_done = false
+	GS.load_game()
+	check(GS.guide_done, "finishing the guide is saved")
+
+	# Saves from before the guide: skip it if they already played
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(GS.save_path))
+	data.erase("guide_done")
+	var file := FileAccess.open(GS.save_path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+	file.close()
+	GS.load_game()
+	check(GS.guide_done, "an older save with progress doesn't get the guide by itself")
+
+	# Room: things on the cutting board come back first, and a full board waits
+	fresh(1)
+	GS.station_slots["cutting_board"] = {"fruit": "apple"}
+	check(GS.guide_start() and GS.station_slots["cutting_board"].is_empty() and count_on_board("apple") == 1,
+			"starting the guide puts what was on the cutting board back on the board")
+	GS.guide_end()
+	fresh(1)
+	for i in GS.open_cells:
+		GS.board[i] = "watermelon" if i % 2 == 0 else "onion"
+	GS.board[0] = ""
+	check(GS.guide_room_missing() == 1 and not GS.guide_start(), "the guide waits for 2 free cells")
+	check(GS.guide_seat == -1 and GS.guide_drops.is_empty(), "a guide that couldn't start leaves the game alone")
+	GS.new_game()
+	check(not GS.guide_done, "a new game gets the guide again")
+
+
+func _guide_step() -> int:
+	return _main._guide.step if is_instance_valid(_main._guide) else -1
+
+
+func _test_guide() -> void:
+	section("guide on the screen")
+	_main.queue_free()
+	_close_all_panels()
+	await get_tree().process_frame
+	fresh(1)
+	GS.guide_done = false
+	GS.coins = 0
+	GS.energy = 0
+	for i in GS.seats.size():
+		GS.seats[i] = {"order": "lemon", "look": i}
+	_main = load("res://scenes/main.tscn").instantiate()
+	add_child(_main)
+	for k in 4:
+		await get_tree().process_frame
+	var guide: Control = _main._guide
+	check(is_instance_valid(guide) and guide.step == 0, "a new player gets the guide by itself")
+	var cells: Array = _main._cells
+	var fruit: Control = _main._shops[0]
+	var veg: Control = _main._shops[1]
+	var station: Control = _main._stations[0]
+	var guest: Control = _main._cards[0]
+
+	await _tap(fruit)
+	check(GS.board.count("") == GS.cell_count(), "the stall can't be tapped behind the welcome card")
+	await _tap(guide._next)
+	check(_guide_step() == 1, "Let's go moves on to the customer")
+	check(GS.order_of(0) == "carrot_and_apple_salad", "the customer wants the guide's salad")
+	await _tap(guide._next)
+	check(_guide_step() == 2 and fruit.visible, "next, the Fruit stall is showing")
+	await _swipe(_main._shop_carousel, -90.0)
+	check(_main._shop_carousel.current == 0, "the stalls can't be swiped before that step")
+	await _tap(fruit)
+	await _tap(fruit)
+	check(count_on_board("lemon") == 2 and GS.coins == 0 and GS.energy == 0,
+			"two free taps on the Fruit stall give two lemons, with no coins or energy")
+	await get_tree().process_frame
+	check(_guide_step() == 3, "then the merge step")
+	var lemons: Array = []
+	for i in GS.cell_count():
+		if GS.board[i] == "lemon":
+			lemons.append(i)
+	await _drag(cells[lemons[0]], _main._bin)
+	check(count_on_board("lemon") == 2, "a lemon can't go in the compost bin during the guide")
+	var empty: int = GS.board.find("")
+	await _drag(cells[lemons[0]], cells[empty])
+	check(GS.board[empty] == "", "a lemon can't be moved outside the lit cells")
+	await _drag(cells[lemons[0]], cells[lemons[1]])
+	check(count_on_board("apple") == 1 and count_on_board("lemon") == 0, "dragging lemon onto lemon makes an apple")
+	await get_tree().process_frame
+	check(_guide_step() == 4, "then the swipe step")
+	await _tap(fruit)
+	check(count_on_board("watermelon") + count_on_board("lemon") == 0, "the Fruit stall gives nothing more")
+	await _swipe(_main._shop_carousel, -90.0)
+	await get_tree().process_frame
+	check(_main._shop_carousel.current == 1 and _guide_step() == 5, "swiping up shows the Vegetable stall")
+	await _tap(veg)
+	check(count_on_board("carrot") == 1 and GS.energy == 0, "a free tap on the Vegetable stall gives a carrot")
+	await get_tree().process_frame
+	check(_guide_step() == 6, "then the cutting board explained")
+	await _tap(station)
+	check(_main._overlay == null, "the cutting board doesn't open while it is being explained")
+	await _tap(guide._next)
+	check(_guide_step() == 7, "then the cooking step")
+	await _drag(cells[GS.board.find("apple")], station)
+	check(GS.station_slots["cutting_board"].get("fruit", "") == "apple", "the apple goes on the cutting board")
+	await _drag(cells[GS.board.find("carrot")], station)
+	check(count_on_board("carrot_and_apple_salad") == 1, "the carrot finishes the salad")
+	await get_tree().process_frame
+	check(_guide_step() == 8, "then the serving step")
+	var coins_before: int = GS.coins
+	await _drag(cells[GS.board.find("carrot_and_apple_salad")], _main._cards[1])
+	check(count_on_board("carrot_and_apple_salad") == 1, "the salad can't go to another customer")
+	await _drag(cells[GS.board.find("carrot_and_apple_salad")], guest)
+	await get_tree().process_frame
+	check(GS.coins > coins_before and count_on_board("carrot_and_apple_salad") == 0, "serving the salad makes the first sale")
+	check(not is_instance_valid(_main._guide) and GS.guide_done, "the guide ends after the sale")
+	check(_main._overlay != null and _main._panel_queue.size() == 1,
+			"the First sale panel shows, with the level-up panel waiting behind it")
+	check(not _main._shop_carousel.locked, "the stalls can be swiped again")
+	_close_all_panels()
+	await get_tree().process_frame
+
+	# Replay from the menu, then skip it
+	_main._show_menu()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var replay := _find_button(_main._overlay, "Play the guide")
+	check(replay != null, "the menu has Play the guide")
+	if replay:
+		await _tap(replay)
+		await get_tree().process_frame
+	check(is_instance_valid(_main._guide) and _main._overlay == null, "Play the guide starts it again")
+	if is_instance_valid(_main._guide):
+		await get_tree().process_frame
+		await _tap(_main._guide._skip)
+		await get_tree().process_frame
+	check(not is_instance_valid(_main._guide) and GS.guide_done and GS.guide_drops.is_empty(), "Skip guide ends it")
+	GS.energy = 50
+	GS.coins = 50
+	GS.free_tap_at = GS.now() + 999.0
+	_main._shop_carousel.show_page(0, 1, false)
+	await get_tree().process_frame
+	var empty_before: int = GS.board.count("")
+	await _tap(fruit)
+	check(GS.board.count("") == empty_before - 1 and GS.coins == 47, "after skipping, the stall sells as usual")
+
+	# A full board: the guide says to make room instead of starting
+	for i in GS.open_cells:
+		GS.board[i] = "watermelon" if i % 2 == 0 else "onion"
+	GS.changed.emit()
+	check(not _main.start_guide() and not is_instance_valid(_main._guide), "a full board doesn't start the guide")
+	check(_no_tooltips(_main), "nothing shows a tooltip")
+
+
+func _close_all_panels() -> void:
+	if _main and is_instance_valid(_main) and _main.is_inside_tree():
+		_main._panel_queue.clear()
+		_main._close_panel(false)
+
+
+func _find_button(node: Node, text: String) -> Button:
+	if node == null:
+		return null
+	for child in node.get_children():
+		if child is Button and child.text == text:
+			return child
+		var found := _find_button(child, text)
+		if found:
+			return found
+	return null
 
 
 func _find_close(node: Node) -> Control:

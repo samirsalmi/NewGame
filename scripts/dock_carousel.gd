@@ -13,6 +13,7 @@ const SLIDE_TIME := 0.22
 var pages: Array = []
 var current := 0
 var expand := false            # stations fill the spare width; shops keep their own width
+var locked := false            # no swiping (the first-sale guide keeps one page showing)
 
 var _rail: Control
 var _press_at := Vector2.ZERO
@@ -132,7 +133,8 @@ func show_page(index: int, dir := 1, animate := true) -> void:
 ## down it becomes a swipe: the page changes and the rest of that press is kept
 ## from the page, so it is not also taken as a tap.
 func _input(event: InputEvent) -> void:
-	if pages.size() < 2 or not is_visible_in_tree():
+	if pages.size() < 2 or locked or not is_visible_in_tree():
+		_pressing = false
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:

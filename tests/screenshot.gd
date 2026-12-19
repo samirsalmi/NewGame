@@ -24,6 +24,12 @@ func _ready() -> void:
 	GS.board[2] = "onion"
 	GS.compost_fill = 35
 	GS.station_slots["cutting_board"] = {"fruit": "apple"}
+	GS.guide_done = true
+	var guide_step := -1   # --guide=N: a new game, with the first-sale guide at step N
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--guide="):
+			guide_step = int(arg.trim_prefix("--guide="))
+			GS.new_game()
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	GS.changed.emit()
@@ -37,6 +43,8 @@ func _ready() -> void:
 		GS.move_item(1, 2)
 		for k in 6:
 			await get_tree().process_frame
+	if guide_step >= 0:
+		await _guide_to(main, GS, guide_step)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--panel="):
 			match arg.trim_prefix("--panel="):
@@ -53,3 +61,26 @@ func _ready() -> void:
 	get_viewport().get_texture().get_image().save_png(out)
 	print("saved ", out)
 	get_tree().quit()
+
+
+## Plays the guide up to a step the way a player would, through the game's own
+## rules (taps, merges, drops), then lets the screen settle.
+func _guide_to(main: Control, GS: Node, target: int) -> void:
+	var guide: Control = main._guide
+	while is_instance_valid(guide) and guide.step < target and guide.step >= 0:
+		match guide.step:
+			0, 1, 6: guide.next()
+			2: GS.shop_tap("fruit_stall")
+			3:
+				var a: int = GS.board.find("lemon")
+				GS.move_item(a, GS.board.find("lemon", a + 1))
+			4: main._shop_carousel.show_page(1, 1, false)
+			5: GS.shop_tap("vegetable_stall")
+			7:
+				GS.station_drop("cutting_board", GS.board.find("apple"))
+				GS.station_drop("cutting_board", GS.board.find("carrot"))
+			8: GS.serve(0, GS.board.find("carrot_and_apple_salad"))
+		for k in 3:
+			await get_tree().process_frame
+	for k in 40:
+		await get_tree().process_frame
