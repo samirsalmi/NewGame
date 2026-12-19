@@ -14,17 +14,17 @@ var _label: Label
 var _tick: Control
 var _lock: Control
 var _press_position := Vector2.ZERO
-var _style_light: StyleBoxFlat
-var _style_dark: StyleBoxFlat
-var _style_locked: StyleBoxFlat
+var _style_light: StyleBox
+var _style_dark: StyleBox
+var _style_locked: StyleBox
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	# Two cream tones in a checker pattern, like tiles on a market counter.
-	_style_light = _box(UiKit.CREAM)
-	_style_dark = _box(UiKit.PEACH)
-	_style_locked = _box(Color(UiKit.TEAL_DEEP, 0.55))
+	# Two lit cream tiles in a checker pattern, and sunken teal ones when locked.
+	_style_light = UiKit.art_box("tile_light", 0, 0)
+	_style_dark = UiKit.art_box("tile_dark", 0, 0)
+	_style_locked = UiKit.art_box("tile_locked", 0, 0)
 
 	_icon = TextureRect.new()
 	_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -48,11 +48,11 @@ func _init() -> void:
 	add_child(_label)
 
 	# Green tick: a customer wants this item.
-	_tick = GlyphScript.new("check", 38.0)
+	_tick = GlyphScript.new("check", 44.0)
 	_tick.position = Vector2(2, 2)
 	add_child(_tick)
 
-	_lock = GlyphScript.new("lock", 56.0, Color(1, 1, 1, 0.55))
+	_lock = GlyphScript.new("lock", 50.0, Color(0.6, 0.85, 0.8, 0.45))
 	add_child(_lock)
 
 
@@ -63,10 +63,7 @@ func _ready() -> void:
 
 
 static func _box(color: Color) -> StyleBoxFlat:
-	var box := UiKit.box(color, 22)
-	box.border_width_bottom = 5
-	box.border_color = color.darkened(0.12)
-	return box
+	return UiKit.box(color, 24)
 
 
 func _draw() -> void:
@@ -77,7 +74,7 @@ func _draw() -> void:
 		for k in 24:
 			var a := TAU * k / 24.0
 			points.append(centre + Vector2(cos(a) * size.x * 0.3, sin(a) * size.y * 0.07))
-		draw_colored_polygon(points, Color(UiKit.PLUM, 0.13))
+		draw_colored_polygon(points, Color(UiKit.PLUM, 0.16))
 
 
 func refresh(wanted: Dictionary) -> void:

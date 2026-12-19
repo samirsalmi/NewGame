@@ -1,11 +1,13 @@
 extends Control
 ## A small icon drawn in code, so the UI needs no extra art:
-## coin, energy, star, lock, check, menu, close, sparkle, ring.
+## lock, menu, close, sparkle, ring. Coin, energy, star and check use the
+## pictures from tools/make_ui_art.py.
 
 const UiKit := preload("res://scripts/ui_kit.gd")
 
 var kind := "coin"
 var tint := Color.WHITE   # used by "sparkle" and "ring"
+var _picture: Texture2D   # kept here, so it lives until the frame is drawn
 
 
 func _init(glyph_kind := "coin", side := 48.0, colour := Color.WHITE) -> void:
@@ -36,9 +38,17 @@ func _star_points(centre: Vector2, outer: float, inner: float, points := 5) -> P
 	return result
 
 
+const TEXTURED := ["coin", "energy", "star", "check"]
+
+
 func _draw() -> void:
 	var s := minf(size.x, size.y)
 	var c := size / 2.0
+	if kind in TEXTURED:
+		if _picture == null:
+			_picture = UiKit.texture("icon_" + kind)
+		draw_texture_rect(_picture, Rect2(c - Vector2(s, s) / 2.0, Vector2(s, s)), false)
+		return
 	match kind:
 		"coin":
 			_disc(c + Vector2(0, s * 0.05), s * 0.46, Color("d98a0b"))

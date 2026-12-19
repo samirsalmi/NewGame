@@ -15,7 +15,7 @@ func setup(id: String) -> void:
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	custom_minimum_size = Vector2(0, 300)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var style := UiKit.margins(UiKit.box(UiKit.CREAM, 30, 12, 0, 5, UiKit.TEAL), 14, 12)
+	var style := UiKit.art_box("card", 14, 12)
 	add_theme_stylebox_override("panel", style)
 
 	var row := HBoxContainer.new()
@@ -37,12 +37,11 @@ func setup(id: String) -> void:
 	title.text = str(GameData.stations[id]["name"])
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 26)
-	title.add_theme_font_override("font", UiKit.FONT_BOLD)
 	title.add_theme_color_override("font_color", UiKit.PLUM)
 	left.add_child(title)
 	var recipes := Button.new()
 	recipes.text = "Recipes"
-	UiKit.style_button(recipes, UiKit.TEAL, 24)
+	UiKit.style_button(recipes, "teal", 26, 18)
 	recipes.pressed.connect(func(): recipes_requested.emit(station_id))
 	left.add_child(recipes)
 
@@ -53,7 +52,7 @@ func setup(id: String) -> void:
 		slot.custom_minimum_size = Vector2(150, 0)
 		slot.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		slot.mouse_filter = Control.MOUSE_FILTER_PASS
-		var box := UiKit.box(UiKit.PEACH, 22, 0, 0, 4, Color(UiKit.TANGERINE, 0.55))
+		var box := UiKit.art_box("slot", 0, 0)
 		slot.add_theme_stylebox_override("panel", box)
 		var icon := TextureRect.new()
 		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

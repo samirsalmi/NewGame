@@ -45,7 +45,7 @@ func _ready() -> void:
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right"]:
 		margin.add_theme_constant_override("margin_" + side, 30)
-	margin.add_theme_constant_override("margin_top", 128)  # below the awning
+	margin.add_theme_constant_override("margin_top", 90)  # clear of the phone's status bar
 	margin.add_theme_constant_override("margin_bottom", 50)
 	add_child(margin)
 
@@ -113,7 +113,7 @@ func _build_top_bar() -> Control:
 	level_box.add_child(_level_label)
 	_xp_bar = ProgressBar.new()
 	_xp_bar.show_percentage = false
-	_xp_bar.custom_minimum_size = Vector2(0, 32)
+	_xp_bar.custom_minimum_size = Vector2(0, 40)
 	_xp_text = UiKit.label("", 22, Color.WHITE, true)
 	_xp_text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_xp_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -131,10 +131,10 @@ func _build_top_bar() -> Control:
 
 	var menu := Button.new()
 	menu.tooltip_text = "Menu"
-	UiKit.style_button(menu, UiKit.TEAL, 0, 28)
+	UiKit.style_button(menu, "teal", 0, 0)
 	menu.custom_minimum_size = Vector2(84, 84)
-	var lines := GlyphScript.new("menu", 44.0)
-	lines.position = Vector2(20, 16)
+	var lines := GlyphScript.new("menu", 42.0)
+	lines.position = Vector2(21, 14)
 	menu.add_child(lines)
 	menu.pressed.connect(_show_menu)
 	bar.add_child(menu)
@@ -144,33 +144,30 @@ func _build_top_bar() -> Control:
 ## A dark pill for coins or energy, with its drawn icon hanging off the left.
 func _resource_pill(kind: String) -> Button:
 	var pill := Button.new()
-	var faces := {
-		"normal": Color(INK, 0.8), "hover": Color(INK, 0.86),
-		"pressed": Color(INK, 0.95), "hover_pressed": Color(INK, 0.95),
-	}
-	for state in faces:
-		var face := UiKit.box(faces[state], 30, 0, 0, 4, UiKit.CREAM)
-		face.content_margin_left = 66
-		face.content_margin_right = 22
-		face.content_margin_top = 8
-		face.content_margin_bottom = 8
+	for state in ["normal", "hover", "pressed", "hover_pressed"]:
+		var face := UiKit.art_box("pill", 22, 6)
+		face.content_margin_left = 70
+		face.content_margin_bottom = 11
+		if state.begins_with("hover") or state == "pressed":
+			face.modulate_color = Color(1.12, 1.12, 1.12)
 		pill.add_theme_stylebox_override(state, face)
 	pill.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	pill.add_theme_font_override("font", UiKit.FONT_BOLD)
-	pill.add_theme_font_size_override("font_size", 32)
+	pill.add_theme_font_size_override("font_size", 36)
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		pill.add_theme_color_override(state, Color.WHITE)
-	pill.add_theme_constant_override("outline_size", 0)
-	var icon := GlyphScript.new(kind, 64.0)
+	pill.add_theme_color_override("font_outline_color", UiKit.PLUM)
+	pill.add_theme_constant_override("outline_size", 6)
+	var icon := GlyphScript.new(kind, 76.0)
 	pill.add_child(icon)
-	pill.resized.connect(func(): icon.position = Vector2(-6, (pill.size.y - icon.size.y) / 2.0))
+	pill.resized.connect(func(): icon.position = Vector2(-14, (pill.size.y - icon.size.y) / 2.0 - 3))
 	return pill
 
 
 func _build_customers() -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
-	row.custom_minimum_size = Vector2(0, 330)
+	row.custom_minimum_size = Vector2(0, 300)
 	for seat in MAX_SEATS:
 		var card := CustomerCardScript.new()
 		card.seat = seat
@@ -184,11 +181,8 @@ func _build_board() -> Control:
 	var centre := CenterContainer.new()
 	# A teal crate frame around the tiles
 	var frame := PanelContainer.new()
-	var frame_style := UiKit.box(UiKit.TEAL, 40, 18, 10, 6, UiKit.TEAL_DEEP)
-	frame_style.content_margin_left = 18
-	frame_style.content_margin_right = 18
-	frame_style.content_margin_top = 18
-	frame_style.content_margin_bottom = 26
+	var frame_style := UiKit.art_box("board_frame", 22, 22)
+	frame_style.content_margin_bottom = 34
 	frame.add_theme_stylebox_override("panel", frame_style)
 	centre.add_child(frame)
 	var grid := GridContainer.new()
@@ -226,7 +220,7 @@ func _build_dock() -> Control:
 
 func _build_toast() -> void:
 	_toast = PanelContainer.new()
-	var style := UiKit.box(Color(INK, 0.92), 30, 10, 0, 4, UiKit.SUN)
+	var style := UiKit.box(Color(INK, 0.92), 30, 10, 4, UiKit.SUN)
 	for side in [SIDE_LEFT, SIDE_RIGHT]:
 		style.set_content_margin(side, 28)
 	for side in [SIDE_TOP, SIDE_BOTTOM]:
@@ -407,7 +401,9 @@ func _open_panel(title: String, body: Control) -> void:
 	# Title on a tangerine ribbon
 	var ribbon := PanelContainer.new()
 	ribbon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	ribbon.add_theme_stylebox_override("panel", UiKit.margins(UiKit.box(UiKit.TANGERINE, 28, 6, 8), 40, 6))
+	var ribbon_style := UiKit.art_box("button_tangerine", 44, 6)
+	ribbon_style.content_margin_bottom = 6 + UiKit.BUTTON_LIP
+	ribbon.add_theme_stylebox_override("panel", ribbon_style)
 	var heading := UiKit.label(title, 48, Color.WHITE, true)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ribbon.add_child(heading)
@@ -422,7 +418,7 @@ func _open_panel(title: String, body: Control) -> void:
 
 	var close := Button.new()
 	close.text = "Close"
-	UiKit.style_button(close, UiKit.CORAL)
+	UiKit.style_button(close, "coral")
 	close.pressed.connect(_close_panel)
 	stack.add_child(close)
 

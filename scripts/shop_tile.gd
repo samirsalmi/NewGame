@@ -10,8 +10,9 @@ const LONG_PRESS := 0.5
 var shop_id := ""
 var _price: Label
 var _price_pill: PanelContainer
-var _pill_style: StyleBoxFlat
 var _coin: Control
+var _free_style: StyleBox
+var _paid_style: StyleBox
 var _picture: TextureRect
 var _pressed_at := -1.0
 var _time := 0.0
@@ -21,7 +22,7 @@ func setup(id: String) -> void:
 	shop_id = id
 	custom_minimum_size = Vector2(300, 300)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var style := UiKit.margins(UiKit.box(UiKit.CREAM, 30, 12, 0, 5, UiKit.TANGERINE), 12, 10)
+	var style := UiKit.art_box("card", 12, 10)
 	add_theme_stylebox_override("panel", style)
 
 	var stack := VBoxContainer.new()
@@ -36,15 +37,14 @@ func setup(id: String) -> void:
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(_picture)
 	var title := UiKit.label(str(GameData.shops[id]["name"]), 30)
-	title.add_theme_font_override("font", UiKit.FONT_BOLD)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(title)
 
 	_price_pill = PanelContainer.new()
 	_price_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_price_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pill_style = UiKit.margins(UiKit.box(UiKit.LIME, 20, 0, 5), 14, 2)
-	_price_pill.add_theme_stylebox_override("panel", _pill_style)
+	_free_style = _pill_style("lime")
+	_paid_style = _pill_style("tangerine")
 	stack.add_child(_price_pill)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
@@ -60,14 +60,17 @@ func setup(id: String) -> void:
 func refresh() -> void:
 	var free := GameState.free_tap_ready()
 	_coin.visible = not free
+	_price_pill.add_theme_stylebox_override("panel", _free_style if free else _paid_style)
 	if free:
 		_price.text = "Free tap!"
-		_pill_style.bg_color = UiKit.LIME
-		_pill_style.border_color = UiKit.LIME.darkened(0.25)
 	else:
 		_price.text = "%d  +1 energy" % GameData.shop_tap_price(shop_id)
-		_pill_style.bg_color = UiKit.TANGERINE
-		_pill_style.border_color = UiKit.TANGERINE.darkened(0.25)
+
+
+func _pill_style(colour: String) -> StyleBox:
+	var b := UiKit.art_box("button_" + colour, 14, 2)
+	b.content_margin_bottom = 2 + UiKit.BUTTON_LIP
+	return b
 
 
 func _process(delta: float) -> void:
