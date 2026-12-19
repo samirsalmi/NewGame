@@ -9,6 +9,10 @@ var _picture: Texture2D
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_picture = load("res://assets/ui/backdrop_village.jpg")
+	# warmer, more colourful, with golden light from the upper left
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/sunny.gdshader")
+	material = m
 	resized.connect(queue_redraw)
 
 
