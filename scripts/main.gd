@@ -12,9 +12,8 @@ const UiKit := preload("res://scripts/ui_kit.gd")
 const Juice := preload("res://scripts/juice.gd")
 const CompostBinScript := preload("res://scripts/compost_bin.gd")
 const InfoStripScript := preload("res://scripts/info_strip.gd")
-const EventWidgetScript := preload("res://scripts/event_widget.gd")
 
-const CELL_SIZE := 126
+const CELL_SIZE := 136
 const MAX_SEATS := 6
 const INK := Color("1f3a56")
 
@@ -61,7 +60,6 @@ func _ready() -> void:
 	column.add_theme_constant_override("separation", 12)
 	margin.add_child(column)
 	column.add_child(_build_top_bar())
-	column.add_child(_build_events())
 	# Taller phones get more sky and bunting between the top bar and the guests.
 	var sky := Control.new()
 	sky.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -198,36 +196,6 @@ func _resource_pill(kind: String) -> Button:
 		icon.position = Vector2(-18, (pill.size.y - icon.size.y) / 2.0 - 4)
 		plus.position = Vector2(pill.size.x - 46, (pill.size.y - 40) / 2.0 - 2))
 	return pill
-
-
-## Event widgets above the customers. Decoration for now: they bob, count down
-## and say "coming soon" when tapped.
-func _build_events() -> Control:
-	var row := HBoxContainer.new()
-	row.custom_minimum_size = Vector2(0, 104)
-	row.add_theme_constant_override("separation", 6)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var now := Time.get_unix_time_from_system()
-	var t := Time.get_datetime_dict_from_system()
-	var midnight := now + (86400 - (int(t["hour"]) * 3600 + int(t["minute"]) * 60 + int(t["second"])))
-	var days_to_monday := (8 - int(t["weekday"])) % 7
-	if days_to_monday == 0:
-		days_to_monday = 7
-	var week_end := midnight + (days_to_monday - 1) * 86400
-	var gift := EventWidgetScript.new()
-	gift.setup("event_gift", "The Daily Deal", midnight, "!")
-	row.add_child(gift)
-	var festival := EventWidgetScript.new()
-	festival.setup("event_festival", "The Harvest Festival", week_end)
-	row.add_child(festival)
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(gap)
-	var spinner := EventWidgetScript.new()
-	spinner.setup("event_spinner", "The Lucky Spin", 0.0, "1")
-	row.add_child(spinner)
-	return row
 
 
 func _build_customers() -> Control:
