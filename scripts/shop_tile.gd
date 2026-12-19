@@ -1,5 +1,7 @@
 extends PanelContainer
 ## A shop under the board. Tap to buy a random item; long press for its info.
+## A round badge with the first item of the shop's chain tells stalls that
+## share a picture apart (an apple-style badge for fruit, an onion for vegetables).
 
 signal info_requested(shop_id: String)
 
@@ -7,7 +9,7 @@ const UiKit := preload("res://scripts/ui_kit.gd")
 const GlyphScript := preload("res://scripts/glyph.gd")
 const Juice := preload("res://scripts/juice.gd")
 ## Generated art that replaces a shop's sheet picture, when there is some.
-const STALL_ART := {"greengrocer": "shop_stall"}
+const STALL_ART := {"fruit_stall": "shop_stall", "vegetable_stall": "shop_stall"}
 const LONG_PRESS := 0.5
 
 var shop_id := ""
@@ -24,7 +26,7 @@ var _badge: Control
 
 func setup(id: String) -> void:
 	shop_id = id
-	custom_minimum_size = Vector2(236, 300)
+	custom_minimum_size = Vector2(178, 300)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var style := UiKit.art_box("panel", 12, 10)
 	add_theme_stylebox_override("panel", style)
@@ -35,19 +37,23 @@ func setup(id: String) -> void:
 	add_child(stack)
 	_picture = TextureRect.new()
 	_picture.texture = Juice.texture(STALL_ART[id]) if STALL_ART.has(id) else GameData.texture(id)
-	_picture.custom_minimum_size = Vector2(170, 176)
+	_picture.custom_minimum_size = Vector2(152, 168)
 	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(_picture)
 	# A small blue lightning badge: this tile makes items
-	var bolt := Juice.picture("badge_generator", Vector2(48, 48))
-	bolt.position = Vector2(4, 0)
+	var bolt := Juice.picture("badge_generator", Vector2(44, 44))
+	bolt.position = Vector2(0, 0)
 	_picture.add_child(bolt)
+	var chain_badge := _chain_badge(id)
+	_picture.add_child(chain_badge)
+	_picture.resized.connect(func(): chain_badge.position = _picture.size - chain_badge.size + Vector2(6, 4))
 	_badge = Juice.Badge.new(50.0)
 	_picture.add_child(_badge)
 	_picture.resized.connect(func(): _badge.place(Vector2(_picture.size.x - 30, -18)))
-	var title := UiKit.label(str(GameData.shops[id]["name"]), 30)
+	var shop: Dictionary = GameData.shops[id]
+	var title := UiKit.label(str(shop.get("short_name", shop["name"])), 28)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(title)
 
@@ -79,6 +85,33 @@ func refresh() -> void:
 		_price.text = "Free tap!"
 	else:
 		_price.text = "%d coins" % GameData.shop_tap_price(shop_id)
+
+
+## A white disc with a gold rim holding the first item of the shop's chain.
+func _chain_badge(id: String) -> Control:
+	var chains: Array = GameData.shops[id]["chains"]
+	var disc := Panel.new()
+	disc.size = Vector2(70, 70)
+	disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("fff8ec")
+	style.border_color = Color("e7a93a")
+	style.set_border_width_all(4)
+	style.set_corner_radius_all(35)
+	style.shadow_color = Color(0.2, 0.1, 0.0, 0.3)
+	style.shadow_size = 4
+	style.shadow_offset = Vector2(0, 2)
+	disc.add_theme_stylebox_override("panel", style)
+	if not chains.is_empty() and GameData.chain_items.has(chains[0]):
+		var icon := TextureRect.new()
+		icon.texture = GameData.texture(GameData.chain_items[chains[0]][0])
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon.position = Vector2(9, 9)
+		icon.size = Vector2(52, 52)
+		disc.add_child(icon)
+	return disc
 
 
 func _pill_style(colour: String) -> StyleBox:

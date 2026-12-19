@@ -54,6 +54,10 @@ func _place() -> void:
 	_picture.size = Vector2(band.size.y + 14, band.size.y + 14)
 	var left := band.position.x + 62 + (_picture.size.x + 4 if _id != "" else 0.0)
 	_text.position = Vector2(left, band.position.y)
+	# Width first, then height: a wrapped label sized while it was narrow keeps
+	# that tall height otherwise, and its text sinks far below the ribbon.
+	_text.size = Vector2(band.end.x - left - 6, 0)
+	_text.update_minimum_size()
 	_text.size = Vector2(band.end.x - left - 6, band.size.y)
 	queue_redraw()
 

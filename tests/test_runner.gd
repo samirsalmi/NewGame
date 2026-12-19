@@ -78,9 +78,14 @@ func _test_data() -> void:
 		check(GD.chain_items[chain].size() == 8, chain + " has 8 tiers")
 		for id in GD.chain_items[chain]:
 			check(GD.has_art(id), "art for " + id)
-	check(GD.has_art("greengrocer"), "art for the Greengrocer")
+	for shop in ["fruit_stall", "vegetable_stall"]:
+		check(GD.has_art(shop), "art for the " + shop)
+	check(GD.shops["fruit_stall"]["chains"] == ["fruit"], "the fruit stall sells only fruit")
+	check(GD.shops["vegetable_stall"]["chains"] == ["vegetables"], "the vegetable stall sells only vegetables")
+	check(not GD.shops.has("greengrocer"), "the Greengrocer is split into two stalls")
 	check(GD.has_art("cutting_board"), "art for the cutting board")
-	check(GD.shop_tap_price("greengrocer") == 3, "Greengrocer tap costs 3, got %d" % GD.shop_tap_price("greengrocer"))
+	for shop in ["fruit_stall", "vegetable_stall"]:
+		check(GD.shop_tap_price(shop) == 3, "%s tap costs 3, got %d" % [shop, GD.shop_tap_price(shop)])
 	for level in range(1, 10):
 		var odds: Array = GD.drop_odds("fruit", level)
 		var total := 0.0
@@ -256,25 +261,29 @@ func _test_shop() -> void:
 	section("shop")
 	fresh()
 	GS.free_tap_at = 0.0
-	GS.shop_tap("greengrocer")
+	check(GS.owned_shops == ["fruit_stall", "vegetable_stall"], "a new game owns both stalls, got %s" % [GS.owned_shops])
+	GS.shop_tap("fruit_stall")
 	check(GS.energy == 99 and GS.coins == 1000, "free tap costs 1 energy and no coins")
 	check(GS.board.count("") == GS.cell_count() - 1, "tap drops one item")
-	GS.shop_tap("greengrocer")
-	check(GS.energy == 98 and GS.coins == 997, "paid tap costs 3 coins and 1 energy")
-	var tiers := {}
-	for k in 400:
-		var id: String = GD.roll_drop("greengrocer", 1, GS.rng)
-		check(GD.tier(id) >= 1 and GD.tier(id) <= 3, "level-1 drop %s is tier 1 to 3" % id)
-		tiers[GD.tier(id)] = tiers.get(GD.tier(id), 0) + 1
-	check(tiers.get(1, 0) > 250, "mostly tier 1 drops: %s" % [tiers])
+	GS.shop_tap("vegetable_stall")
+	check(GS.energy == 98 and GS.coins == 997, "paid tap costs 3 coins and 1 energy (the free tap is shared)")
+	for shop in ["fruit_stall", "vegetable_stall"]:
+		var chain: String = GD.shops[shop]["chains"][0]
+		var tiers := {}
+		for k in 400:
+			var id: String = GD.roll_drop(shop, 1, GS.rng)
+			check(GD.items[id]["chain"] == chain, "%s drops only %s, got %s" % [shop, chain, id])
+			check(GD.tier(id) >= 1 and GD.tier(id) <= 3, "level-1 drop %s is tier 1 to 3" % id)
+			tiers[GD.tier(id)] = tiers.get(GD.tier(id), 0) + 1
+		check(tiers.get(1, 0) > 250, "mostly tier 1 drops at the %s: %s" % [shop, tiers])
 	GS.energy = 0
-	GS.shop_tap("greengrocer")
+	GS.shop_tap("fruit_stall")
 	check(GS.board.count("") == GS.cell_count() - 2, "no tap without energy")
 	GS.energy = 10
 	for i in GS.open_cells:
 		if GS.board[i] == "":
 			GS.board[i] = "onion"
-	GS.shop_tap("greengrocer")
+	GS.shop_tap("fruit_stall")
 	check(GS.energy == 10, "no tap on a full board")
 
 
@@ -375,6 +384,17 @@ func _test_save_load() -> void:
 	GS.board[1] = "lemon"
 	GS.move_item(0, 1)
 	check(GS.board[1] == "apple", "merging still works after a load")
+	# A save from before the split still has the Greengrocer: it becomes both stalls.
+	var old: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(GS.save_path))
+	old["owned_shops"] = ["greengrocer"]
+	old["shop_levels"] = {"greengrocer": 2}
+	var file := FileAccess.open(GS.save_path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(old))
+	file.close()
+	check(GS.load_game(), "a save with the old Greengrocer loads")
+	check(GS.owned_shops == ["fruit_stall", "vegetable_stall"], "the Greengrocer becomes both stalls, got %s" % [GS.owned_shops])
+	check(GS.shop_levels.get("fruit_stall", 0) == 2 and GS.shop_levels.get("vegetable_stall", 0) == 2
+			and not GS.shop_levels.has("greengrocer"), "the stalls keep the Greengrocer's level: %s" % [GS.shop_levels])
 
 
 # --- The real screen, with mouse drags -------------------------------------
@@ -420,9 +440,21 @@ func _test_screen() -> void:
 	await get_tree().process_frame
 	check(_main._overlay == null, "tapping outside the panel closes it")
 
-	var empty_before: int = GS.board.count("")
-	await _tap(_main._shops[0])
-	check(GS.board.count("") == empty_before - 1, "tapping the Greengrocer drops an item")
+	check(_main._shops.size() == 2, "two stalls in the dock")
+	for k in 2:
+		var tile: Control = _main._shops[k]
+		var chain: String = GD.shops[tile.shop_id]["chains"][0]
+		var before: Array = GS.board.duplicate()
+		await _tap(tile)
+		check(GS.board.count("") == before.count("") - 1, "tapping the %s drops an item" % tile.shop_id)
+		var dropped := ""
+		for i in before.size():
+			if before[i] == "" and GS.board[i] != "":
+				dropped = GS.board[i]
+		check(GD.is_item(dropped) and GD.items[dropped]["chain"] == chain, "the %s dropped %s" % [tile.shop_id, dropped])
+		var r: Rect2 = tile.get_global_rect()
+		check(r.end.x <= float(ProjectSettings.get_setting("display/window/size/viewport_width")) + 0.5,
+				"the %s is on screen, right edge %d" % [tile.shop_id, r.end.x])
 
 	GS.board[10] = "lemon"
 	GS.changed.emit()

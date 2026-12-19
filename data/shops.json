@@ -1,10 +1,20 @@
 [
   {
-    "id": "greengrocer",
-    "name": "Greengrocer",
+    "id": "fruit_stall",
+    "name": "Fruit stall",
+    "short_name": "Fruit",
     "unlock_level": 1,
     "chains": [
-      "fruit",
+      "fruit"
+    ],
+    "sprite": "shops/greengrocer.png"
+  },
+  {
+    "id": "vegetable_stall",
+    "name": "Vegetable stall",
+    "short_name": "Vegetables",
+    "unlock_level": 1,
+    "chains": [
       "vegetables"
     ],
     "sprite": "shops/greengrocer.png"

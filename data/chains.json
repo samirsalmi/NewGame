@@ -2,14 +2,14 @@
   {
     "id": "fruit",
     "name": "Fruit",
-    "shop": "greengrocer",
+    "shop": "fruit_stall",
     "tier1_value": 2,
     "tiers": 8
   },
   {
     "id": "vegetables",
     "name": "Vegetables",
-    "shop": "greengrocer",
+    "shop": "vegetable_stall",
     "tier1_value": 2,
     "tiers": 8
   },

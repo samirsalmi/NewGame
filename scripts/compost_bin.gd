@@ -20,7 +20,7 @@ var _hovering := false
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(206, 300)
+	custom_minimum_size = Vector2(186, 300)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	tooltip_text = "Compost bin"
 	add_theme_stylebox_override("panel", UiKit.art_box("panel", 12, 10))
@@ -32,7 +32,7 @@ func _init() -> void:
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(stack)
 	_picture = TextureRect.new()
-	_picture.custom_minimum_size = Vector2(170, 160)
+	_picture.custom_minimum_size = Vector2(160, 160)
 	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE

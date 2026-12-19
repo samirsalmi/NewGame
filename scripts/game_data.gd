@@ -159,7 +159,7 @@ func drop_odds(chain: String, shop_level: int) -> Array:
 
 
 ## Coins per shop tap: the average value of what the shop drops at level 1,
-## rounded up (3 coins at the Greengrocer).
+## rounded up (3 coins at the fruit and vegetable stalls).
 func shop_tap_price(shop_id: String) -> int:
 	var shop: Dictionary = shops[shop_id]
 	var total := 0.0

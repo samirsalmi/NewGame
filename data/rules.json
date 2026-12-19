@@ -42,7 +42,8 @@
   "compost_dish_points": 40,
   "compost_bag_price": 20,
   "v1_shops": [
-    "greengrocer"
+    "fruit_stall",
+    "vegetable_stall"
   ],
   "v1_stations": [
     "cutting_board"

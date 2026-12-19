@@ -74,7 +74,7 @@ func new_game() -> void:
 	board.resize(cell_count())
 	board.fill("")
 	open_cells = int(rule("start_open_cells", 49))
-	owned_shops = rule("v1_shops", ["greengrocer"]).duplicate()
+	owned_shops = rule("v1_shops", ["fruit_stall", "vegetable_stall"]).duplicate()
 	owned_stations = rule("v1_stations", ["cutting_board"]).duplicate()
 	shop_levels = {}
 	for shop in owned_shops:
@@ -90,6 +90,30 @@ func new_game() -> void:
 	compost_bags = 0
 	_fill_seats()
 	save_game()
+
+
+## Saves from before the stalls split had one Greengrocer selling fruit and
+## vegetables. It becomes the two stalls, at the Greengrocer's level; shops the
+## data no longer knows are dropped, and v1 shops are always owned.
+func _migrate_shops() -> void:
+	var shops: Array = []
+	for shop in owned_shops:
+		var ids: Array = ["fruit_stall", "vegetable_stall"] if shop == "greengrocer" else [shop]
+		for id in ids:
+			if GameData.shops.has(id) and not shops.has(id):
+				shops.append(id)
+				if not shop_levels.has(id):
+					shop_levels[id] = int(shop_levels.get(shop, 1))
+	for id in rule("v1_shops", []):
+		if GameData.shops.has(id) and not shops.has(id):
+			shops.append(id)
+	for id in shop_levels.keys():
+		if not shops.has(id):
+			shop_levels.erase(id)
+	for id in shops:
+		if not shop_levels.has(id):
+			shop_levels[id] = 1
+	owned_shops = shops
 
 
 func save_game() -> void:
@@ -136,6 +160,7 @@ func load_game() -> bool:
 	for shop in data["shop_levels"]:
 		shop_levels[shop] = int(data["shop_levels"][shop])
 	owned_shops = data["owned_shops"]
+	_migrate_shops()
 	owned_stations = data["owned_stations"]
 	station_slots = data["station_slots"]
 	for station in owned_stations:

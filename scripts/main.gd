@@ -241,7 +241,7 @@ func _build_board() -> Control:
 
 func _build_dock() -> Control:
 	var dock := HBoxContainer.new()
-	dock.add_theme_constant_override("separation", 16)
+	dock.add_theme_constant_override("separation", 10)
 	for shop_id in GameState.owned_shops:
 		var tile := ShopTileScript.new()
 		tile.setup(shop_id)
@@ -675,7 +675,7 @@ func _show_shop_info(shop_id: String) -> void:
 	var shop_level := int(GameState.shop_levels.get(shop_id, 1))
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 14)
-	body.add_child(_label("Shop level %d. Each tap costs %d coins and 1 energy, and drops a random item from one of its chains. One tap every %d hours is free." % [shop_level, GameData.shop_tap_price(shop_id), int(GameState.rule("free_tap_hours", 4))]))
+	body.add_child(_label("Shop level %d. Each tap costs %d coins and 1 energy, and drops a random item from its chain. One tap every %d hours is free." % [shop_level, GameData.shop_tap_price(shop_id), int(GameState.rule("free_tap_hours", 4))]))
 	for chain in shop["chains"]:
 		body.add_child(_label(str(GameData.chains[chain]["name"]), 36))
 		var row := HFlowContainer.new()
