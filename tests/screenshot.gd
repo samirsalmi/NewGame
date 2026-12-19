@@ -1,0 +1,37 @@
+extends Node
+## Saves a picture of the game screen with a sample board, for checking the look.
+## Needs a real renderer, not --headless. From the project folder:
+##   godot --path . --rendering-driver opengl3 res://tests/screenshot.tscn -- --test-save --out=/tmp/shot.png
+
+
+func _ready() -> void:
+	var out := "user://screenshot.png"
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--out="):
+			out = arg.trim_prefix("--out=")
+	var GS := get_node("/root/GameState")
+	GS.rng.seed = 4
+	GS.new_game()
+	GS.level = 3
+	GS.xp = 40
+	GS.coins = 240
+	GS.energy = 86
+	GS.board.fill("")
+	var sample := ["onion", "carrot", "apple", "lemon", "onion", "tomato", "carrot_and_apple_salad"]
+	for k in sample.size():
+		GS.board[k * 3 + 8] = sample[k]
+	GS.board[1] = "onion"
+	GS.board[2] = "onion"
+	var main: Control = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	GS.changed.emit()
+	for k in 40:
+		await get_tree().process_frame
+	if "--merge" in OS.get_cmdline_user_args():
+		GS.move_item(1, 2)
+		for k in 6:
+			await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(out)
+	print("saved ", out)
+	get_tree().quit()

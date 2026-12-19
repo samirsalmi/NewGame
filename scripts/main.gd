@@ -6,53 +6,66 @@ const CellScript := preload("res://scripts/cell.gd")
 const CustomerCardScript := preload("res://scripts/customer_card.gd")
 const ShopTileScript := preload("res://scripts/shop_tile.gd")
 const StationPanelScript := preload("res://scripts/station_panel.gd")
+const BackdropScript := preload("res://scripts/backdrop.gd")
+const GlyphScript := preload("res://scripts/glyph.gd")
+const UiKit := preload("res://scripts/ui_kit.gd")
 
-const CELL_SIZE := 138
+const CELL_SIZE := 132
 const MAX_SEATS := 6
-const INK := Color(0.2, 0.15, 0.1)
+const INK := Color("3a1e3b")
 
 var _cells: Array = []
 var _cards: Array = []
 var _shops: Array = []
 var _stations: Array = []
 var _level_label: Label
+var _level_number: Label
 var _xp_bar: ProgressBar
+var _xp_text: Label
 var _coins_button: Button
 var _energy_button: Button
 var _toast: PanelContainer
 var _toast_label: Label
 var _toast_tween: Tween
 var _overlay: Control
+var _fx: Control                # flying coins, floating text, confetti
 var _panel_queue: Array = []   # Callables that build the next panel to show
 var _clock := 0.0
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	theme = _make_theme()
+	theme = UiKit.make_theme()
 
-	var background := ColorRect.new()
-	background.color = Color(0.98, 0.93, 0.84)
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(background)
+	var backdrop := BackdropScript.new()
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(backdrop)
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right"]:
 		margin.add_theme_constant_override("margin_" + side, 30)
-	margin.add_theme_constant_override("margin_top", 50)
-	margin.add_theme_constant_override("margin_bottom", 40)
+	margin.add_theme_constant_override("margin_top", 128)  # below the awning
+	margin.add_theme_constant_override("margin_bottom", 50)
 	add_child(margin)
 
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 18)
 	margin.add_child(column)
 	column.add_child(_build_top_bar())
+	# Taller phones get more sky and bunting between the top bar and the guests.
+	var sky := Control.new()
+	sky.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(sky)
 	column.add_child(_build_customers())
 	column.add_child(_build_board())
 	column.add_child(_build_dock())
 
+	_fx = Control.new()
+	_fx.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_fx)
 	_build_toast()
 
 	GameState.changed.connect(_refresh)
@@ -76,74 +89,88 @@ func _process(delta: float) -> void:
 
 # --- Building the screen ---------------------------------------------------
 
-func _make_theme() -> Theme:
-	var t := Theme.new()
-	t.default_font_size = 32
-	t.set_color("font_color", "Label", INK)
-	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
-		var box := StyleBoxFlat.new()
-		box.set_corner_radius_all(20)
-		box.content_margin_left = 22
-		box.content_margin_right = 22
-		box.content_margin_top = 12
-		box.content_margin_bottom = 12
-		match state:
-			"normal":
-				box.bg_color = Color(1, 0.84, 0.45)
-			"hover":
-				box.bg_color = Color(1, 0.88, 0.55)
-			"pressed":
-				box.bg_color = Color(0.92, 0.74, 0.35)
-			"disabled":
-				box.bg_color = Color(0.85, 0.82, 0.76)
-			"focus":
-				box.draw_center = false
-		t.set_stylebox(state, "Button", box)
-	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		t.set_color(state, "Button", INK)
-	t.set_color("font_disabled_color", "Button", Color(0.5, 0.47, 0.42))
-	var panel := StyleBoxFlat.new()
-	panel.bg_color = Color(1, 0.98, 0.93)
-	panel.set_corner_radius_all(32)
-	for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
-		panel.set_content_margin(side, 34)
-	t.set_stylebox("panel", "PanelContainer", panel)
-	return t
-
-
 func _build_top_bar() -> Control:
 	var bar := HBoxContainer.new()
-	bar.add_theme_constant_override("separation", 14)
+	bar.add_theme_constant_override("separation", 12)
+	bar.alignment = BoxContainer.ALIGNMENT_CENTER
+
+	# Level: a star badge with the number, then the XP bar
+	var badge := GlyphScript.new("star", 100.0)
+	_level_number = UiKit.label("1", 38, Color.WHITE, true)
+	_level_number.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_level_number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_level_number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_level_number.offset_top = 8
+	badge.add_child(_level_number)
+	bar.add_child(badge)
 
 	var level_box := VBoxContainer.new()
 	level_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_level_label = Label.new()
-	_level_label.add_theme_font_size_override("font_size", 28)
+	level_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	level_box.add_theme_constant_override("separation", 2)
+	_level_label = UiKit.label("", 28, Color.WHITE, true)
 	_level_label.clip_text = true  # never pushes the buttons off a narrow screen
 	level_box.add_child(_level_label)
 	_xp_bar = ProgressBar.new()
 	_xp_bar.show_percentage = false
-	_xp_bar.custom_minimum_size = Vector2(0, 22)
+	_xp_bar.custom_minimum_size = Vector2(0, 32)
+	_xp_text = UiKit.label("", 22, Color.WHITE, true)
+	_xp_text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_xp_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_xp_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_xp_bar.add_child(_xp_text)
 	level_box.add_child(_xp_bar)
 	bar.add_child(level_box)
 
-	_coins_button = Button.new()
+	_coins_button = _resource_pill("coin")
 	_coins_button.pressed.connect(_show_store)
 	bar.add_child(_coins_button)
-	_energy_button = Button.new()
+	_energy_button = _resource_pill("energy")
 	_energy_button.pressed.connect(_show_store)
 	bar.add_child(_energy_button)
+
 	var menu := Button.new()
-	menu.text = "Menu"
+	menu.tooltip_text = "Menu"
+	UiKit.style_button(menu, UiKit.TEAL, 0, 28)
+	menu.custom_minimum_size = Vector2(84, 84)
+	var lines := GlyphScript.new("menu", 44.0)
+	lines.position = Vector2(20, 16)
+	menu.add_child(lines)
 	menu.pressed.connect(_show_menu)
 	bar.add_child(menu)
 	return bar
 
 
+## A dark pill for coins or energy, with its drawn icon hanging off the left.
+func _resource_pill(kind: String) -> Button:
+	var pill := Button.new()
+	var faces := {
+		"normal": Color(INK, 0.8), "hover": Color(INK, 0.86),
+		"pressed": Color(INK, 0.95), "hover_pressed": Color(INK, 0.95),
+	}
+	for state in faces:
+		var face := UiKit.box(faces[state], 30, 0, 0, 4, UiKit.CREAM)
+		face.content_margin_left = 66
+		face.content_margin_right = 22
+		face.content_margin_top = 8
+		face.content_margin_bottom = 8
+		pill.add_theme_stylebox_override(state, face)
+	pill.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	pill.add_theme_font_override("font", UiKit.FONT_BOLD)
+	pill.add_theme_font_size_override("font_size", 32)
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		pill.add_theme_color_override(state, Color.WHITE)
+	pill.add_theme_constant_override("outline_size", 0)
+	var icon := GlyphScript.new(kind, 64.0)
+	pill.add_child(icon)
+	pill.resized.connect(func(): icon.position = Vector2(-6, (pill.size.y - icon.size.y) / 2.0))
+	return pill
+
+
 func _build_customers() -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
-	row.custom_minimum_size = Vector2(0, 290)
+	row.custom_minimum_size = Vector2(0, 330)
 	for seat in MAX_SEATS:
 		var card := CustomerCardScript.new()
 		card.seat = seat
@@ -155,11 +182,20 @@ func _build_customers() -> Control:
 
 func _build_board() -> Control:
 	var centre := CenterContainer.new()
+	# A teal crate frame around the tiles
+	var frame := PanelContainer.new()
+	var frame_style := UiKit.box(UiKit.TEAL, 40, 18, 10, 6, UiKit.TEAL_DEEP)
+	frame_style.content_margin_left = 18
+	frame_style.content_margin_right = 18
+	frame_style.content_margin_top = 18
+	frame_style.content_margin_bottom = 26
+	frame.add_theme_stylebox_override("panel", frame_style)
+	centre.add_child(frame)
 	var grid := GridContainer.new()
 	grid.columns = GameState.columns()
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
-	centre.add_child(grid)
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	frame.add_child(grid)
 	for i in GameState.cell_count():
 		var cell := CellScript.new()
 		cell.index = i
@@ -190,9 +226,7 @@ func _build_dock() -> Control:
 
 func _build_toast() -> void:
 	_toast = PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.2, 0.15, 0.1, 0.88)
-	style.set_corner_radius_all(24)
+	var style := UiKit.box(Color(INK, 0.92), 30, 10, 0, 4, UiKit.SUN)
 	for side in [SIDE_LEFT, SIDE_RIGHT]:
 		style.set_content_margin(side, 28)
 	for side in [SIDE_TOP, SIDE_BOTTOM]:
@@ -201,8 +235,7 @@ func _build_toast() -> void:
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_toast.position.y = 380
-	_toast_label = Label.new()
-	_toast_label.add_theme_color_override("font_color", Color.WHITE)
+	_toast_label = UiKit.label("", 32, Color.WHITE)
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_toast_label.custom_minimum_size = Vector2(760, 0)
@@ -229,14 +262,16 @@ func _refresh() -> void:
 
 
 func _refresh_top_bar() -> void:
-	_level_label.text = "Level %d   %d / %d XP" % [GameState.level, GameState.xp, GameData.xp_to_next(GameState.level)]
+	_level_number.text = str(GameState.level)
+	_level_label.text = "Level %d" % GameState.level
+	_xp_text.text = "%d / %d XP" % [GameState.xp, GameData.xp_to_next(GameState.level)]
 	_xp_bar.max_value = GameData.xp_to_next(GameState.level)
 	_xp_bar.value = GameState.xp
-	_coins_button.text = "Coins %d" % GameState.coins
-	var text := "Energy %d" % GameState.energy
+	_coins_button.text = str(GameState.coins)
+	var text := str(GameState.energy)
 	if GameState.energy < GameState.energy_cap():
 		var wait := GameState.seconds_to_next_energy()
-		text += " (+1 %d:%02d)" % [wait / 60, wait % 60]
+		text += "  %d:%02d" % [wait / 60, wait % 60]
 	_energy_button.text = text
 
 
@@ -247,15 +282,88 @@ func show_toast(text: String) -> void:
 	if _toast_tween:
 		_toast_tween.kill()
 	_toast.modulate.a = 1.0
+	_toast.pivot_offset = _toast.size / 2.0
+	_toast.scale = Vector2(0.8, 0.8)
 	_toast_tween = create_tween()
-	_toast_tween.tween_interval(2.2)
+	_toast_tween.tween_property(_toast, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_toast_tween.tween_interval(2.0)
 	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.4)
 
 
 func _on_served(seat: int, coins: int, xp: int) -> void:
-	if seat < _cards.size():
-		_cards[seat].celebrate()
-	show_toast("+%d coins   +%d XP" % [coins, xp])
+	if seat >= _cards.size():
+		return
+	var card: Control = _cards[seat]
+	card.celebrate()
+	var at := card.get_global_rect().get_center()
+	_fly_coins(at, clampi(2 + coins / 8, 3, 8))
+	_float_text("+%d" % coins, at + Vector2(0, -40), UiKit.SUN)
+	_float_text("+%d XP" % xp, at + Vector2(0, 30), UiKit.LIME, 0.15)
+
+
+# --- Effects ---------------------------------------------------------------
+
+## Coins arc from a point to the coin counter, which bounces as they land.
+func _fly_coins(from: Vector2, count: int) -> void:
+	var target := _coins_button.get_global_rect().position + Vector2(26, _coins_button.size.y / 2.0)
+	for k in count:
+		var coin := GlyphScript.new("coin", 58.0)
+		var start := from - coin.size / 2.0 + Vector2(randf_range(-50, 50), randf_range(-40, 40))
+		var end := target - coin.size / 2.0
+		var bend := (start + end) / 2.0 + Vector2(randf_range(-180, 180), -160)
+		coin.position = start
+		coin.scale = Vector2.ZERO
+		_fx.add_child(coin)
+		var tween := coin.create_tween()
+		tween.tween_interval(k * 0.06)
+		tween.tween_property(coin, "scale", Vector2.ONE, 0.12)
+		tween.tween_method(func(t: float):
+			coin.position = start.lerp(bend, t).lerp(bend.lerp(end, t), t), 0.0, 1.0, 0.55) \
+				.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		tween.tween_callback(func():
+			coin.queue_free()
+			_bump(_coins_button))
+
+
+func _bump(control: Control) -> void:
+	control.pivot_offset = control.size / 2.0
+	control.scale = Vector2(1.14, 1.14)
+	control.create_tween().tween_property(control, "scale", Vector2.ONE, 0.18)
+
+
+func _float_text(text: String, at: Vector2, colour: Color, delay := 0.0) -> void:
+	var label := UiKit.label(text, 52, colour, true)
+	label.add_theme_color_override("font_color", colour)
+	_fx.add_child(label)
+	label.reset_size()
+	label.position = at - label.size / 2.0
+	label.modulate.a = 0.0
+	var tween := label.create_tween()
+	tween.tween_interval(delay)
+	tween.tween_property(label, "modulate:a", 1.0, 0.08)
+	tween.parallel().tween_property(label, "position:y", label.position.y - 130, 0.9) \
+			.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tween.tween_property(label, "modulate:a", 0.0, 0.25)
+	tween.tween_callback(label.queue_free)
+
+
+## Confetti falls over the whole screen.
+func _confetti() -> void:
+	for k in 80:
+		var bit := ColorRect.new()
+		bit.color = UiKit.FESTIVE[k % UiKit.FESTIVE.size()]
+		bit.size = Vector2(randf_range(14, 24), randf_range(22, 36))
+		bit.pivot_offset = bit.size / 2.0
+		bit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bit.position = Vector2(randf() * size.x, randf_range(-300, -20))
+		bit.rotation = randf() * TAU
+		_fx.add_child(bit)
+		var fall := randf_range(1.4, 2.4)
+		var tween := bit.create_tween().set_parallel()
+		tween.tween_property(bit, "position", bit.position + Vector2(randf_range(-160, 160), size.y + 400), fall) \
+				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tween.tween_property(bit, "rotation", bit.rotation + randf_range(-9.0, 9.0), fall)
+		tween.chain().tween_callback(bit.queue_free)
 
 
 func _on_cell_tapped(index: int) -> void:
@@ -278,7 +386,7 @@ func _open_panel(title: String, body: Control) -> void:
 	add_child(_overlay)
 
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.45)
+	dim.color = Color(0.12, 0.04, 0.12, 0.55)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.gui_input.connect(func(event: InputEvent):
 		if event is InputEventMouseButton and not event.pressed:
@@ -296,11 +404,14 @@ func _open_panel(title: String, body: Control) -> void:
 	stack.add_theme_constant_override("separation", 20)
 	panel.add_child(stack)
 
-	var heading := Label.new()
-	heading.text = title
-	heading.add_theme_font_size_override("font_size", 46)
+	# Title on a tangerine ribbon
+	var ribbon := PanelContainer.new()
+	ribbon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ribbon.add_theme_stylebox_override("panel", UiKit.margins(UiKit.box(UiKit.TANGERINE, 28, 6, 8), 40, 6))
+	var heading := UiKit.label(title, 48, Color.WHITE, true)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	stack.add_child(heading)
+	ribbon.add_child(heading)
+	stack.add_child(ribbon)
 
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -311,6 +422,7 @@ func _open_panel(title: String, body: Control) -> void:
 
 	var close := Button.new()
 	close.text = "Close"
+	UiKit.style_button(close, UiKit.CORAL)
 	close.pressed.connect(_close_panel)
 	stack.add_child(close)
 
@@ -324,7 +436,11 @@ func _fit_panel(panel: Variant, scroll: Variant, body: Variant) -> void:
 	if not is_instance_valid(panel) or not panel.is_inside_tree():
 		return
 	scroll.custom_minimum_size.y = mini(1500, int(body.get_combined_minimum_size().y) + 10)
-	panel.create_tween().tween_property(panel, "modulate:a", 1.0, 0.18)
+	panel.pivot_offset = panel.get_combined_minimum_size() / 2.0
+	panel.scale = Vector2(0.85, 0.85)
+	var tween: Tween = panel.create_tween().set_parallel()
+	tween.tween_property(panel, "modulate:a", 1.0, 0.15)
+	tween.tween_property(panel, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _close_panel(show_next := true) -> void:
@@ -491,6 +607,7 @@ func _show_buy_cell() -> void:
 
 
 func _on_leveled_up(level: int, unlocks: Array, gift_coins: int, gift_energy: int) -> void:
+	_confetti()
 	var build := func():
 		var body := VBoxContainer.new()
 		body.add_theme_constant_override("separation", 14)

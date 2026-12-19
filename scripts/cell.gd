@@ -3,32 +3,37 @@ extends Panel
 
 signal tapped(index: int)
 
+const UiKit := preload("res://scripts/ui_kit.gd")
+const GlyphScript := preload("res://scripts/glyph.gd")
 const TAP_DISTANCE := 24.0
 
 var index := 0
 var _item_id := ""
 var _icon: TextureRect
 var _label: Label
-var _tick: Panel
-var _lock: Label
+var _tick: Control
+var _lock: Control
 var _press_position := Vector2.ZERO
-var _style_open: StyleBoxFlat
+var _style_light: StyleBoxFlat
+var _style_dark: StyleBoxFlat
 var _style_locked: StyleBoxFlat
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	_style_open = _box(Color(1, 1, 1, 0.55))
-	_style_locked = _box(Color(0.35, 0.3, 0.28, 0.35))
+	# Two cream tones in a checker pattern, like tiles on a market counter.
+	_style_light = _box(UiKit.CREAM)
+	_style_dark = _box(UiKit.PEACH)
+	_style_locked = _box(Color(UiKit.TEAL_DEEP, 0.55))
 
 	_icon = TextureRect.new()
 	_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_icon.offset_left = 8
-	_icon.offset_top = 8
+	_icon.offset_top = 6
 	_icon.offset_right = -8
-	_icon.offset_bottom = -8
+	_icon.offset_bottom = -10
 	_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_icon)
 
@@ -38,47 +43,50 @@ func _init() -> void:
 	_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_label.add_theme_font_size_override("font_size", 22)
-	_label.add_theme_color_override("font_color", Color(0.2, 0.15, 0.1))
+	_label.add_theme_color_override("font_color", UiKit.PLUM)
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_label)
 
-	# Green dot: a customer wants this item.
-	_tick = Panel.new()
-	var dot := _box(Color(0.25, 0.7, 0.3))
-	dot.set_corner_radius_all(14)
-	_tick.add_theme_stylebox_override("panel", dot)
-	_tick.size = Vector2(28, 28)
-	_tick.position = Vector2(6, 6)
-	_tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Green tick: a customer wants this item.
+	_tick = GlyphScript.new("check", 38.0)
+	_tick.position = Vector2(2, 2)
 	add_child(_tick)
 
-	_lock = Label.new()
-	_lock.text = "LOCKED"
-	_lock.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_lock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_lock.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_lock.add_theme_font_size_override("font_size", 20)
-	_lock.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
-	_lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lock = GlyphScript.new("lock", 56.0, Color(1, 1, 1, 0.55))
 	add_child(_lock)
 
 
 func _ready() -> void:
-	resized.connect(func(): _icon.pivot_offset = _icon.size / 2.0)
+	resized.connect(func():
+		_icon.pivot_offset = _icon.size / 2.0
+		_lock.position = (size - _lock.size) / 2.0)
 
 
 static func _box(color: Color) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = color
-	box.set_corner_radius_all(18)
+	var box := UiKit.box(color, 22)
+	box.border_width_bottom = 5
+	box.border_color = color.darkened(0.12)
 	return box
+
+
+func _draw() -> void:
+	# A soft shadow under the item, so it sits on the tile.
+	if _item_id != "" and _icon.visible:
+		var centre := Vector2(size.x / 2.0, size.y * 0.82)
+		var points := PackedVector2Array()
+		for k in 24:
+			var a := TAU * k / 24.0
+			points.append(centre + Vector2(cos(a) * size.x * 0.3, sin(a) * size.y * 0.07))
+		draw_colored_polygon(points, Color(UiKit.PLUM, 0.13))
 
 
 func refresh(wanted: Dictionary) -> void:
 	var open := GameState.is_open(index)
 	_item_id = GameState.board[index] if open else ""
-	add_theme_stylebox_override("panel", _style_open if open else _style_locked)
+	var dark := (index % GameState.columns() + index / GameState.columns()) % 2 == 1
+	add_theme_stylebox_override("panel", (_style_dark if dark else _style_light) if open else _style_locked)
 	_lock.visible = not open
+	_lock.position = (size - _lock.size) / 2.0
 	_icon.visible = _item_id != ""
 	_icon.modulate = Color.WHITE
 	_label.visible = false
@@ -88,6 +96,7 @@ func refresh(wanted: Dictionary) -> void:
 		if not GameData.has_art(_item_id):
 			_label.text = GameData.display_name(_item_id)
 			_label.visible = true
+	queue_redraw()
 
 
 func pop() -> void:
@@ -107,17 +116,39 @@ func squash() -> void:
 
 
 func _sparkle() -> void:
-	for k in 6:
-		var star := ColorRect.new()
-		star.color = Color(1, 0.92, 0.45)
-		star.size = Vector2(12, 12)
+	# A flash, an expanding ring and a burst of coloured stars.
+	var flash := Panel.new()
+	flash.add_theme_stylebox_override("panel", _box(Color(1, 1, 1, 0.9)))
+	flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(flash)
+	move_child(flash, 0)
+	var fade := create_tween()
+	fade.tween_property(flash, "modulate:a", 0.0, 0.3)
+	fade.tween_callback(flash.queue_free)
+
+	var ring := GlyphScript.new("ring", size.x, UiKit.SUN)
+	ring.position = Vector2.ZERO
+	ring.scale = Vector2(0.4, 0.4)
+	ring.z_index = 5
+	add_child(ring)
+	var grow := create_tween().set_parallel()
+	grow.tween_property(ring, "scale", Vector2(1.5, 1.5), 0.4).set_ease(Tween.EASE_OUT)
+	grow.tween_property(ring, "modulate:a", 0.0, 0.4)
+	grow.chain().tween_callback(ring.queue_free)
+
+	for k in 8:
+		var colour: Color = UiKit.FESTIVE[k % UiKit.FESTIVE.size()]
+		var star := GlyphScript.new("sparkle", randf_range(22.0, 34.0), colour)
 		star.position = size / 2.0 - star.size / 2.0
-		star.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		star.z_index = 5
 		add_child(star)
-		var direction := Vector2.RIGHT.rotated(TAU * k / 6.0)
+		var direction := Vector2.RIGHT.rotated(TAU * k / 8.0 + randf() * 0.4)
 		var tween := create_tween().set_parallel()
-		tween.tween_property(star, "position", star.position + direction * size.x * 0.55, 0.35)
-		tween.tween_property(star, "modulate:a", 0.0, 0.35)
+		tween.tween_property(star, "position", star.position + direction * size.x * randf_range(0.55, 0.8), 0.45) \
+				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.tween_property(star, "rotation", randf_range(-3.0, 3.0), 0.45)
+		tween.tween_property(star, "modulate:a", 0.0, 0.45).set_delay(0.15)
 		tween.chain().tween_callback(star.queue_free)
 
 

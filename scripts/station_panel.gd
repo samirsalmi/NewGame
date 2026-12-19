@@ -4,6 +4,8 @@ extends PanelContainer
 
 signal recipes_requested(station_id: String)
 
+const UiKit := preload("res://scripts/ui_kit.gd")
+
 var station_id := ""
 var _slots: Dictionary = {}   # chain id -> {"panel": Panel, "icon": TextureRect, "label": Label}
 
@@ -13,13 +15,7 @@ func setup(id: String) -> void:
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	custom_minimum_size = Vector2(0, 300)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(1, 0.98, 0.9, 0.85)
-	style.set_corner_radius_all(28)
-	style.content_margin_left = 14
-	style.content_margin_right = 14
-	style.content_margin_top = 12
-	style.content_margin_bottom = 12
+	var style := UiKit.margins(UiKit.box(UiKit.CREAM, 30, 12, 0, 5, UiKit.TEAL), 14, 12)
 	add_theme_stylebox_override("panel", style)
 
 	var row := HBoxContainer.new()
@@ -41,11 +37,12 @@ func setup(id: String) -> void:
 	title.text = str(GameData.stations[id]["name"])
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 26)
-	title.add_theme_color_override("font_color", Color(0.2, 0.15, 0.1))
+	title.add_theme_font_override("font", UiKit.FONT_BOLD)
+	title.add_theme_color_override("font_color", UiKit.PLUM)
 	left.add_child(title)
 	var recipes := Button.new()
 	recipes.text = "Recipes"
-	recipes.add_theme_font_size_override("font_size", 24)
+	UiKit.style_button(recipes, UiKit.TEAL, 24)
 	recipes.pressed.connect(func(): recipes_requested.emit(station_id))
 	left.add_child(recipes)
 
@@ -56,11 +53,7 @@ func setup(id: String) -> void:
 		slot.custom_minimum_size = Vector2(150, 0)
 		slot.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		slot.mouse_filter = Control.MOUSE_FILTER_PASS
-		var box := StyleBoxFlat.new()
-		box.bg_color = Color(0.9, 0.85, 0.75, 0.7)
-		box.set_corner_radius_all(20)
-		box.set_border_width_all(3)
-		box.border_color = Color(0.75, 0.68, 0.55)
+		var box := UiKit.box(UiKit.PEACH, 22, 0, 0, 4, Color(UiKit.TANGERINE, 0.55))
 		slot.add_theme_stylebox_override("panel", box)
 		var icon := TextureRect.new()
 		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -77,7 +70,7 @@ func setup(id: String) -> void:
 		label.offset_top = -40
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.add_theme_font_size_override("font_size", 22)
-		label.add_theme_color_override("font_color", Color(0.4, 0.33, 0.25))
+		label.add_theme_color_override("font_color", UiKit.PLUM_SOFT)
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		slot.add_child(label)
 		var chain_id: String = chain
