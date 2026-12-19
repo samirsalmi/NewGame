@@ -170,10 +170,10 @@ func _build_customers() -> Control:
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.custom_minimum_size = Vector2(0, 350)
+	scroll.custom_minimum_size = Vector2(0, 356)
 	scroll.follow_focus = false
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
+	row.add_theme_constant_override("separation", 14)
 	scroll.add_child(row)
 	for seat in MAX_SEATS:
 		var card := CustomerCardScript.new()

@@ -8,7 +8,9 @@ for a tall hat or hair bun that would push the face low.
 The sheet is a grid (columns x rows) of head-and-shoulders portraits on a
 transparent or white background. Each one is cropped to a square around the
 person, masked to a circle and saved as assets/customers/guest_<n>.png
-(512 x 512), numbered left to right, top to bottom.
+(512 x 512), numbered left to right, top to bottom. The whole figure, trimmed
+and on a transparent background, is also saved as guest_<n>_full.png (512 tall)
+for the big portrait on the order cards.
 """
 import os
 import sys
@@ -28,6 +30,19 @@ def person_box(cell):
     diff = ImageChops.difference(rgba.convert("RGB"), white).convert("L").point(lambda v: 255 if v > 24 else 0)
     mask = ImageChops.multiply(alpha, diff)
     return mask.getbbox()
+
+
+def drop_stray_lines(figure):
+    """Remove thin grid lines from the sheet that sit above the person's head."""
+    alpha = figure.getchannel("A")
+    w, h = figure.size
+    counts = [sum(1 for x in range(w) if alpha.getpixel((x, y)) > 40) for y in range(min(h, 80))]
+    start = 0
+    for y in range(len(counts) - 8):
+        if all(c > 3 for c in counts[y:y + 8]):
+            start = y
+            break
+    return figure.crop((0, start, w, h)) if start else figure
 
 
 def main():
@@ -60,6 +75,17 @@ def main():
             mask = mask.resize((SIDE, SIDE), Image.LANCZOS)
             back.putalpha(mask)
             back.save(os.path.join(OUT, "guest_%d.png" % n))
+            # Whole figure, trimmed, transparent around it
+            figure = cell.crop((bb[0], bb[1], bb[2], cell.height))
+            alpha = figure.getchannel("A")
+            # Treat near-white as background too, for sheets with a white backdrop
+            rgb = figure.convert("RGB")
+            not_white = ImageChops.difference(rgb, Image.new("RGB", rgb.size, (255, 255, 255))).convert("L").point(lambda v: 255 if v > 12 else 0)
+            figure.putalpha(ImageChops.multiply(alpha, not_white) if alpha.getextrema()[0] == 255 else alpha)
+            figure = drop_stray_lines(figure)
+            scale = 512 / figure.height
+            figure = figure.resize((max(1, int(figure.width * scale)), 512), Image.LANCZOS)
+            figure.save(os.path.join(OUT, "guest_%d_full.png" % n))
     print("wrote", n, "portraits to", os.path.normpath(OUT))
 
 

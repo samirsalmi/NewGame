@@ -1,28 +1,29 @@
 extends Control
-## One customer at the counter: their portrait above a white order card with
-## the item they want and what they pay. Takes the item it asked for.
-## Portraits come from assets/customers/guest_<n>.png when that art exists;
-## until then a plain stand-in shows.
+## One customer at the counter: the person, big, standing at the left of a
+## white order card, with the item they want and what they pay beside them.
+## Takes the item it asked for. Pictures come from assets/customers/
+## (guest_<n>_full.png, cut by tools/cut_portraits.py); until that art exists a
+## plain stand-in shows.
 
 signal order_tapped(id: String)
 
 const UiKit := preload("res://scripts/ui_kit.gd")
 const GlyphScript := preload("res://scripts/glyph.gd")
-const PORTRAIT := 136.0
+const CARD_TOP := 78.0       # the person's head rises above the card
+const FIGURE_WIDTH := 236.0
 const TAP_DISTANCE := 24.0
-const RINGS := {"teal": Color("3d9db3"), "lavender": Color("8a83d4"), "blue": Color("3f8bd0")}
 
-static var _portraits: Array = []   # textures found in assets/customers/
+static var _figures: Array = []   # whole-figure pictures found in assets/customers/
 
 var seat := 0
 var _order := ""
 var _card: PanelContainer
-var _face: Control
-var _face_texture: Texture2D
-var _ring := Color("3d9db3")
+var _figure: Control
+var _figure_texture: Texture2D
 var _icon: TextureRect
 var _pay: Label
 var _price: HBoxContainer
+var _order_box: PanelContainer
 var _waiting: Label
 var _send_away: Button
 var _press_position := Vector2.ZERO
@@ -30,61 +31,73 @@ var _time := 0.0
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(300, 344)
+	custom_minimum_size = Vector2(470, 350)
 	mouse_filter = Control.MOUSE_FILTER_PASS   # lets the row scroll when dragged
 
 
 func _ready() -> void:
-	if _portraits.is_empty():
+	if _figures.is_empty():
 		for k in range(1, 41):
-			var path := "res://assets/customers/guest_%d.png" % k
+			var path := "res://assets/customers/guest_%d_full.png" % k
 			if ResourceLoader.exists(path):
-				_portraits.append(load(path))
+				_figures.append(load(path))
 	var colour: String = UiKit.CARD_COLOURS[seat % UiKit.CARD_COLOURS.size()]
-	_ring = RINGS[colour]
 
 	_card = PanelContainer.new()
 	_card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_card.offset_top = PORTRAIT * 0.42
-	_card.offset_left = 4
-	_card.offset_right = -4
+	_card.offset_top = CARD_TOP
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_card.add_theme_stylebox_override("panel", UiKit.art_box("card_" + colour, 14, 10))
+	_card.add_theme_stylebox_override("panel", UiKit.art_box("card_" + colour, 14, 14))
 	add_child(_card)
 
-	var stack := VBoxContainer.new()
-	stack.add_theme_constant_override("separation", 2)
-	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_card.add_child(stack)
-	var room := Control.new()   # space under the portrait
-	room.custom_minimum_size = Vector2(0, PORTRAIT * 0.58)
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 0)
+	_card.add_child(row)
+	var room := Control.new()   # where the person stands
+	room.custom_minimum_size = Vector2(FIGURE_WIDTH - 14, 0)
 	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stack.add_child(room)
-	_icon = UiKit.picture(null, 110)
-	_icon.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	stack.add_child(_icon)
+	row.add_child(room)
+
+	# The order: the wanted item on a light tile, the price under it
+	var order := VBoxContainer.new()
+	order.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	order.add_theme_constant_override("separation", 6)
+	order.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(order)
+	var top_gap := Control.new()   # room for the send-away button
+	top_gap.custom_minimum_size = Vector2(0, 22)
+	top_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	order.add_child(top_gap)
+	_order_box = PanelContainer.new()
+	_order_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_order_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_order_box.add_theme_stylebox_override("panel", UiKit.art_box("slot", 8, 8))
+	order.add_child(_order_box)
+	_icon = UiKit.picture(null, 132)
+	_order_box.add_child(_icon)
 	_price = HBoxContainer.new()
 	_price.alignment = BoxContainer.ALIGNMENT_CENTER
 	_price.add_theme_constant_override("separation", 8)
 	_price.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stack.add_child(_price)
-	_price.add_child(GlyphScript.new("coin", 40.0))
-	_pay = UiKit.label("", 32, UiKit.PLUM)
+	order.add_child(_price)
+	_price.add_child(GlyphScript.new("coin", 46.0))
+	_pay = UiKit.label("", 36, UiKit.PLUM)
 	_pay.add_theme_font_override("font", UiKit.FONT_BOLD)
 	_price.add_child(_pay)
-	_waiting = UiKit.label("Next guest\nsoon...", 26, UiKit.PLUM_SOFT)
+	_waiting = UiKit.label("Next guest soon...", 26, UiKit.PLUM_SOFT)
 	_waiting.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_waiting.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_waiting.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	stack.add_child(_waiting)
+	_waiting.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_waiting.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	order.add_child(_waiting)
 
-	# Round portrait over the top edge of the card
-	_face = Control.new()
-	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_face.custom_minimum_size = Vector2(PORTRAIT, PORTRAIT)
-	_face.size = Vector2(PORTRAIT, PORTRAIT)
-	_face.draw.connect(_draw_face)
-	add_child(_face)
+	# The person, standing over the left of the card
+	_figure = Control.new()
+	_figure.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_figure.draw.connect(_draw_figure)
+	add_child(_figure)
 
 	_send_away = Button.new()
 	_send_away.tooltip_text = "Send this customer away"
@@ -102,29 +115,29 @@ func _ready() -> void:
 
 
 func _place() -> void:
-	_face.position = Vector2((size.x - PORTRAIT) / 2.0, 0)
-	_send_away.position = Vector2(size.x - 70, PORTRAIT * 0.42 - 14)
+	_figure.position = Vector2(8, 0)
+	_figure.size = Vector2(FIGURE_WIDTH, size.y - 10)
+	_send_away.position = Vector2(size.x - 64, CARD_TOP - 18)
+	_figure.queue_redraw()
 
 
-func _draw_face() -> void:
-	var c := Vector2(PORTRAIT, PORTRAIT) / 2.0
-	var r := PORTRAIT / 2.0
-	_face.draw_circle(c + Vector2(0, 4), r, Color(0.08, 0.2, 0.32, 0.25))
-	_face.draw_circle(c, r, _ring)
-	_face.draw_circle(c, r - 4, Color.WHITE)
-	var inner := r - 9
-	if _face_texture:
-		_face.draw_texture_rect(_face_texture, Rect2(c - Vector2(inner, inner), Vector2(inner, inner) * 2.0), false)
+func _draw_figure() -> void:
+	var area := _figure.size
+	if _figure_texture:
+		var tex_size := _figure_texture.get_size()
+		var scale_by := minf(area.y / tex_size.y, area.x / tex_size.x * 1.15)
+		var drawn := tex_size * scale_by
+		# Bottom-aligned, so the person stands on the card's bottom edge
+		_figure.draw_texture_rect(_figure_texture, Rect2(Vector2((area.x - drawn.x) / 2.0, area.y - drawn.y), drawn), false)
 	else:
-		# Stand-in until portraits are drawn: a soft silhouette
-		_face.draw_circle(c, inner, Color("dcebf3"))
-		_face.draw_circle(c + Vector2(0, -inner * 0.18), inner * 0.36, Color("aac6d6"))
-		var shoulders := PackedVector2Array()
+		var c := Vector2(area.x / 2.0, area.y * 0.32)
+		var tint := Color("aac6d6")
+		_figure.draw_circle(c, area.x * 0.2, tint)
+		var body := PackedVector2Array()
 		for k in 17:
 			var a := PI + PI * k / 16.0
-			shoulders.append(c + Vector2(cos(a) * inner * 0.62, inner * 0.78 + sin(a) * inner * 0.48))
-		_face.draw_colored_polygon(shoulders, Color("aac6d6"))
-	_face.draw_arc(c, inner, 0, TAU, 64, _ring.lightened(0.4), 3.0, true)
+			body.append(Vector2(area.x / 2.0 + cos(a) * area.x * 0.38, area.y + sin(a) * area.y * 0.42))
+		_figure.draw_colored_polygon(body, tint)
 
 
 func refresh() -> void:
@@ -132,16 +145,16 @@ func refresh() -> void:
 		return
 	_order = GameState.order_of(seat)
 	var has_order := _order != ""
-	_icon.visible = has_order
+	_order_box.visible = has_order
 	_price.visible = has_order
 	_send_away.visible = has_order
-	_face.visible = has_order
+	_figure.visible = has_order
 	_waiting.visible = not has_order
 	_card.modulate.a = 1.0 if has_order else 0.6
 	if has_order:
 		var look := int(GameState.seats[seat].get("look", 0))
-		_face_texture = _portraits[look % _portraits.size()] if not _portraits.is_empty() else null
-		_face.queue_redraw()
+		_figure_texture = _figures[look % _figures.size()] if not _figures.is_empty() else null
+		_figure.queue_redraw()
 		_icon.texture = GameData.texture(_order)
 		_icon.tooltip_text = GameData.display_name(_order)
 		_pay.text = str(GameData.order_price(_order))
