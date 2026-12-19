@@ -36,16 +36,16 @@
     "sprite": "dishes/watermelon_and_tomato_salad.png"
   },
   {
-    "id": "strawberry_and_pepper_salsa",
-    "name": "Strawberry and pepper salsa",
+    "id": "fresh_tomato_salsa",
+    "name": "Fresh tomato salsa",
     "station": "cutting_board",
     "ingredients": [
-      "strawberry",
-      "bell_pepper"
+      "tomato",
+      "lemon"
     ],
-    "price": 490,
+    "price": 129,
     "unlock_level": 8,
-    "sprite": "dishes/strawberry_and_pepper_salsa.png"
+    "sprite": "dishes/fresh_tomato_salsa.png"
   },
   {
     "id": "apple_and_carrot_juice",
@@ -111,17 +111,17 @@
     "sprite": "dishes/tomato_and_basil_salad.png"
   },
   {
-    "id": "mango_and_coriander_juice",
-    "name": "Mango and coriander juice",
+    "id": "mango_carrot_and_ginger_juice",
+    "name": "Mango, carrot and ginger juice",
     "station": "juicer",
     "ingredients": [
       "mango",
-      "coriander",
+      "carrot",
       "ginger"
     ],
-    "price": 586,
+    "price": 559,
     "unlock_level": 27,
-    "sprite": "dishes/mango_and_coriander_juice.png"
+    "sprite": "dishes/mango_carrot_and_ginger_juice.png"
   },
   {
     "id": "pumpkin_soup",

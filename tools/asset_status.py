@@ -15,7 +15,7 @@ DATA = ROOT / "data"
 # what the very first playable version needs (levels 1-9)
 FIRST_VERSION_CHAINS = {"fruit", "vegetables"}
 FIRST_VERSION_DISHES = {"carrot_and_apple_salad", "cabbage_and_lemon_slaw",
-                        "watermelon_and_tomato_salad", "strawberry_and_pepper_salsa"}
+                        "watermelon_and_tomato_salad", "fresh_tomato_salsa"}
 FIRST_VERSION_OTHER = {"shops/greengrocer.png", "stations/cutting_board.png"}
 
 
