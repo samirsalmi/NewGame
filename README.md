@@ -1,6 +1,6 @@
 # NewGame web build
 
-A browser build of the first playable version (branch `v1-first-playable`, commit da8acd1, the village market look), exported with Godot 4.3 as a single-threaded web build, so it runs on plain static hosting such as GitHub Pages with no special server headers.
+A browser build of the first playable version (branch `v1-first-playable`, commit 3160b9c, the village market look), exported with Godot 4.3 as a single-threaded web build, so it runs on plain static hosting such as GitHub Pages with no special server headers.
 
 Open `index.html` through a web server (not as a local file). On a phone, use Chrome or Safari in portrait.
 
