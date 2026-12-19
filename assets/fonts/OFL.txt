@@ -1,5 +1,6 @@
-Fredoka font files: Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One).
-Downloaded from Google Fonts. Licensed under the SIL Open Font License, Version 1.1, below.
+Lilita One: Copyright (c) 2011 Juan Montoreano (juan@remolacha.biz), with Reserved Font Name "Lilita One".
+Nunito: Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito).
+Both downloaded from Google Fonts and licensed under the SIL Open Font License, Version 1.1, below.
 
 SIL OPEN FONT LICENSE
 

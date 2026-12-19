@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://ddhc1lol4w1qs"
-path="res://.godot/imported/Fredoka-SemiBold.ttf-2ae945ebc2bef2ceaaf2f46e6646c281.fontdata"
+uid="uid://ccqnhqesa0jjo"
+path="res://.godot/imported/LilitaOne-Regular.ttf-3fc5417b202255ea31131e19ae8ead4f.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/Fredoka-SemiBold.ttf"
-dest_files=["res://.godot/imported/Fredoka-SemiBold.ttf-2ae945ebc2bef2ceaaf2f46e6646c281.fontdata"]
+source_file="res://assets/fonts/LilitaOne-Regular.ttf"
+dest_files=["res://.godot/imported/LilitaOne-Regular.ttf-3fc5417b202255ea31131e19ae8ead4f.fontdata"]
 
 [params]
 
