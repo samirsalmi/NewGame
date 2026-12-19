@@ -30,7 +30,7 @@ func setup(id: String) -> void:
 	row.add_child(left)
 	var picture := TextureRect.new()
 	picture.texture = GameData.texture(id)
-	picture.custom_minimum_size = Vector2(150, 150)
+	picture.custom_minimum_size = Vector2(160, 150)
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -38,7 +38,7 @@ func setup(id: String) -> void:
 	var title := Label.new()
 	title.text = str(GameData.stations[id]["name"])
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 23)
+	title.add_theme_font_size_override("font_size", 26)
 	title.add_theme_color_override("font_color", UiKit.PLUM)
 	left.add_child(title)
 	var recipes := Button.new()
@@ -60,7 +60,7 @@ func setup(id: String) -> void:
 		if not _sold_in_owned_shop(chain):
 			continue
 		var slot := Panel.new()
-		slot.custom_minimum_size = Vector2(108, 0)
+		slot.custom_minimum_size = Vector2(118, 0)
 		slot.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		slot.mouse_filter = Control.MOUSE_FILTER_PASS
 		var box := UiKit.art_box("slot", 0, 0)

@@ -11,6 +11,7 @@ const GlyphScript := preload("res://scripts/glyph.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Juice := preload("res://scripts/juice.gd")
 const CompostBinScript := preload("res://scripts/compost_bin.gd")
+const DockCarouselScript := preload("res://scripts/dock_carousel.gd")
 const InfoStripScript := preload("res://scripts/info_strip.gd")
 
 const CELL_SIZE := 136
@@ -22,6 +23,8 @@ var _cards: Array = []
 var _shops: Array = []
 var _stations: Array = []
 var _bin: Control
+var _shop_carousel: Control      # one stall at a time; swipe up or down for the next
+var _station_carousel: Control   # one station at a time, the same way
 var _info: Control
 var _selected := -1             # the board cell whose item is selected, or -1
 var _level_label: Label
@@ -240,22 +243,29 @@ func _build_board() -> Control:
 
 
 func _build_dock() -> Control:
+	# One stall, then one station, then the compost bin. Swipe a stall or
+	# station up or down to bring in the next one.
 	var dock := HBoxContainer.new()
-	dock.add_theme_constant_override("separation", 10)
+	dock.add_theme_constant_override("separation", 16)
+	_shop_carousel = DockCarouselScript.new()
+	dock.add_child(_shop_carousel)
 	for shop_id in GameState.owned_shops:
 		var tile := ShopTileScript.new()
 		tile.setup(shop_id)
 		tile.info_requested.connect(_show_shop_info)
-		dock.add_child(tile)
+		_shop_carousel.add_page(tile)
 		_shops.append(tile)
-	_bin = CompostBinScript.new()
-	dock.add_child(_bin)
+	_station_carousel = DockCarouselScript.new()
+	_station_carousel.expand = true
+	dock.add_child(_station_carousel)
 	for station_id in GameState.owned_stations:
 		var station := StationPanelScript.new()
 		station.setup(station_id)
 		station.recipes_requested.connect(_show_recipes)
-		dock.add_child(station)
+		_station_carousel.add_page(station)
 		_stations.append(station)
+	_bin = CompostBinScript.new()
+	dock.add_child(_bin)
 	return dock
 
 

@@ -441,8 +441,18 @@ func _test_screen() -> void:
 	check(_main._overlay == null, "tapping outside the panel closes it")
 
 	check(_main._shops.size() == 2, "two stalls in the dock")
+	var carousel: Control = _main._shop_carousel
+	check(_main._shops[0].visible and not _main._shops[1].visible, "one stall shows at a time")
+	var screen_w := float(ProjectSettings.get_setting("display/window/size/viewport_width"))
+	var station_box: Control = _main._station_carousel
+	check(carousel.get_global_rect().end.x <= station_box.get_global_rect().position.x
+			and station_box.get_global_rect().end.x <= _main._bin.get_global_rect().position.x,
+			"the dock runs stall, cutting board, compost bin")
+	check(station_box.get_parent().get_combined_minimum_size().x <= screen_w - 60.0,
+			"the dock fits the screen, needs %d" % station_box.get_parent().get_combined_minimum_size().x)
 	for k in 2:
 		var tile: Control = _main._shops[k]
+		check(carousel.current == k and tile.visible, "the %s is showing" % tile.shop_id)
 		var chain: String = GD.shops[tile.shop_id]["chains"][0]
 		var before: Array = GS.board.duplicate()
 		await _tap(tile)
@@ -452,9 +462,17 @@ func _test_screen() -> void:
 			if before[i] == "" and GS.board[i] != "":
 				dropped = GS.board[i]
 		check(GD.is_item(dropped) and GD.items[dropped]["chain"] == chain, "the %s dropped %s" % [tile.shop_id, dropped])
-		var r: Rect2 = tile.get_global_rect()
-		check(r.end.x <= float(ProjectSettings.get_setting("display/window/size/viewport_width")) + 0.5,
-				"the %s is on screen, right edge %d" % [tile.shop_id, r.end.x])
+		# Swipe up to bring in the next stall; the swipe itself buys nothing.
+		var empty_before: int = GS.board.count("")
+		await _swipe(carousel, -90.0)
+		check(GS.board.count("") == empty_before, "swiping the stalls doesn't tap one")
+		check(carousel.current == (k + 1) % 2, "swiping up shows the next stall, showing %d" % carousel.current)
+	await _swipe(carousel, 90.0)
+	check(carousel.current == 1, "swiping down goes back a stall")
+	await _swipe(carousel, -90.0)
+	check(carousel.current == 0 and _main._shops[0].visible and not _main._shops[1].visible,
+			"after the slide only the shown stall is visible")
+	check(_main._station_carousel.pages.size() == 1, "one station for now, with no dots")
 
 	GS.board[10] = "lemon"
 	GS.changed.emit()
@@ -505,6 +523,16 @@ func _drag(from: Control, to: Control) -> void:
 		await _mouse(a.lerp(b, k / 8.0))
 	await _mouse(b, false)
 	await get_tree().process_frame
+
+
+## Press on a control, move up (negative dy) or down, and let go.
+func _swipe(control: Control, dy: float) -> void:
+	var a := _point(control)
+	await _mouse(a, true)
+	for k in range(1, 7):
+		await _mouse(a + Vector2(0, dy * k / 6.0))
+	await _mouse(a + Vector2(0, dy), false)
+	await get_tree().create_timer(0.35).timeout
 
 
 func _tap(control: Control) -> void:

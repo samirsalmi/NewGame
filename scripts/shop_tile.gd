@@ -26,7 +26,7 @@ var _badge: Control
 
 func setup(id: String) -> void:
 	shop_id = id
-	custom_minimum_size = Vector2(178, 300)
+	custom_minimum_size = Vector2(236, 300)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var style := UiKit.art_box("panel", 12, 10)
 	add_theme_stylebox_override("panel", style)
@@ -37,14 +37,14 @@ func setup(id: String) -> void:
 	add_child(stack)
 	_picture = TextureRect.new()
 	_picture.texture = Juice.texture(STALL_ART[id]) if STALL_ART.has(id) else GameData.texture(id)
-	_picture.custom_minimum_size = Vector2(152, 168)
+	_picture.custom_minimum_size = Vector2(170, 176)
 	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(_picture)
 	# A small blue lightning badge: this tile makes items
-	var bolt := Juice.picture("badge_generator", Vector2(44, 44))
-	bolt.position = Vector2(0, 0)
+	var bolt := Juice.picture("badge_generator", Vector2(48, 48))
+	bolt.position = Vector2(4, 0)
 	_picture.add_child(bolt)
 	var chain_badge := _chain_badge(id)
 	_picture.add_child(chain_badge)
@@ -53,7 +53,7 @@ func setup(id: String) -> void:
 	_picture.add_child(_badge)
 	_picture.resized.connect(func(): _badge.place(Vector2(_picture.size.x - 30, -18)))
 	var shop: Dictionary = GameData.shops[id]
-	var title := UiKit.label(str(shop.get("short_name", shop["name"])), 28)
+	var title := UiKit.label(str(shop["name"]), 30)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(title)
 
@@ -112,6 +112,12 @@ func _chain_badge(id: String) -> Control:
 		icon.size = Vector2(52, 52)
 		disc.add_child(icon)
 	return disc
+
+
+## A swipe to another stall began on this one: don't take its release as a tap.
+func cancel_press() -> void:
+	_pressed_at = -1.0
+	scale = Vector2.ONE
 
 
 func _pill_style(colour: String) -> StyleBox:
