@@ -20,7 +20,9 @@ static var _figures: Array = []   # whole-figure pictures found in assets/custom
 
 var seat := 0
 var _order := ""
+var _body: Control
 var _card: PanelContainer
+var _slide: Tween
 var _figure: Control
 var _figure_texture: Texture2D
 var _icon: TextureRect
@@ -45,13 +47,18 @@ func _ready() -> void:
 			var path := "res://assets/customers/guest_%d_full.png" % k
 			if ResourceLoader.exists(path):
 				_figures.append(load(path))
+	# Everything sits on one body, so the whole card can slide sideways
+	_body = Control.new()
+	_body.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_body)
 	# A honey-wood frame with brass corners around a parchment card
 	_card = PanelContainer.new()
 	_card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_card.offset_top = CARD_TOP
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.add_theme_stylebox_override("panel", Juice.box("order_frame", 22, 20))
-	add_child(_card)
+	_body.add_child(_card)
 
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -112,13 +119,13 @@ func _ready() -> void:
 	_ready_tick = GlyphScript.new("check", 54.0)
 	_ready_tick.visible = false
 	_ready_tick.z_index = 3
-	add_child(_ready_tick)
+	_body.add_child(_ready_tick)
 
 	# The person, standing over the left of the card
 	_figure = Control.new()
 	_figure.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_figure.draw.connect(_draw_figure)
-	add_child(_figure)
+	_body.add_child(_figure)
 
 	_send_away = TextureButton.new()
 	_send_away.texture_normal = Juice.texture("button_close")
@@ -126,7 +133,7 @@ func _ready() -> void:
 	_send_away.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
 	_send_away.size = Vector2(64, 64)
 	_send_away.pressed.connect(func(): GameState.dismiss(seat))
-	add_child(_send_away)
+	_body.add_child(_send_away)
 
 	resized.connect(_place)
 	_place()
@@ -194,6 +201,19 @@ func _process(delta: float) -> void:
 		var box := _order_box.get_global_rect()
 		_ready_tick.global_position = Vector2(box.end.x - 34, box.position.y - 18)
 		_ready_tick.modulate = Color(1, 1, 1).lerp(Color(1.25, 1.3, 1.15), 0.5 + 0.5 * sin(_time * 4.0))
+
+
+## Starts the card `dx` pixels to the right and slides it into place, so the
+## customers look as if they move along after one leaves.
+func slide_in(dx: float, delay := 0.0) -> void:
+	if _body == null:
+		return
+	if _slide:
+		_slide.kill()
+	_body.position.x = dx
+	_slide = create_tween()
+	_slide.tween_interval(delay)
+	_slide.tween_property(_body, "position:x", 0.0, 0.32).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
 func celebrate() -> void:

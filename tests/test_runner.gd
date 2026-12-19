@@ -220,6 +220,25 @@ func _test_customers() -> void:
 	check(GS.level == 2 and GS.xp == 24, "salad's 39 XP gives level 2 and 24 XP, got level %d xp %d" % [GS.level, GS.xp])
 	check(GS.energy == energy_before + 20, "level gift of 20 energy")
 
+	# Serving moves the customers after the served one a seat left.
+	fresh()
+	GS.seats[0] = {"order": "onion", "look": 1}
+	GS.seats[1] = {"order": "carrot", "look": 2}
+	GS.seats[2] = {"order": "lemon", "look": 3}
+	GS.board[5] = "onion"
+	var left_from := [-1]
+	var on_left := func(seat: int): left_from[0] = seat
+	GS.seat_left.connect(on_left)
+	GS.serve(0, 5)
+	GS.seat_left.disconnect(on_left)
+	check(GS.order_of(0) == "carrot" and GS.order_of(1) == "lemon" and GS.order_of(2) == "",
+			"after serving seat 1 the others move left: %s" % [GS.seats.map(func(x): return x.get("order", "-"))])
+	check(left_from[0] == 0, "the screen hears which seat emptied")
+	check(GS.seats.size() == 6 and float(GS.seats[2].get("arrive_at", 0)) > GS.now() and float(GS.seats[2]["arrive_at"]) < GS.now() + 9000.0,
+			"the next guest is coming to the first empty seat")
+	GS.dismiss(0)
+	check(GS.order_of(0) == "lemon" and GS.order_of(1) == "", "sending a customer away moves the rest left too")
+
 	# Organize groups matching items without merging or losing any.
 	fresh()
 	GS.board[40] = "onion"

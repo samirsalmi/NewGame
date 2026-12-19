@@ -100,6 +100,7 @@ func _ready() -> void:
 	GameState.compost_sold.connect(_on_compost_sold)
 	GameState.item_added.connect(func(i: int): _cells[i].pop())
 	GameState.served.connect(_on_served)
+	GameState.seat_left.connect(_shift_cards)
 	GameState.leveled_up.connect(_on_leveled_up)
 	_refresh()
 
@@ -432,6 +433,15 @@ func _on_served(seat: int, coins: int, xp: int) -> void:
 	_fly_coins(at, clampi(2 + coins / 8, 3, 8))
 	_float_text("+%d" % coins, at + Vector2(0, -40), UiKit.SUN)
 	_float_text("+%d XP" % xp, at + Vector2(0, 30), UiKit.LIME, 0.15)
+
+
+## A customer left `seat`: the cards from there on slide in from the right, so
+## the row looks as if everyone moved one place left.
+func _shift_cards(seat: int) -> void:
+	var step: float = _cards[0].size.x + float(_cards[0].get_parent().get_theme_constant("separation"))
+	for card in _cards:
+		if card.seat >= seat:
+			card.slide_in(step, 0.04 * (card.seat - seat))
 
 
 # --- Effects ---------------------------------------------------------------

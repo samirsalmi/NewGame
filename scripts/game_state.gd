@@ -10,6 +10,7 @@ signal served(seat: int, coins: int, xp: int)   # a customer paid
 signal leveled_up(level: int, unlocks: Array, gift_coins: int, gift_energy: int)
 signal composted(bags_made: int)                # an item went into the compost bin
 signal compost_sold(bags: int, coins: int)      # bags of compost sold
+signal seat_left(seat: int)                      # a customer left; the ones after moved one seat left
 
 const SAVE_PATH := "user://save.json"
 const SAVE_VERSION := 1
@@ -519,9 +520,16 @@ func _fill_seats() -> bool:
 	return dirty
 
 
+## The customer in `seat` leaves. The customers after them move one seat left,
+## and the empty seat goes to the back of the row with the others still waiting
+## for someone (soonest arrival first).
 func _empty_seat(seat: int) -> void:
 	var wait: Array = rule("next_customer_seconds", [3, 5])
 	seats[seat] = {"arrive_at": now() + rng.randf_range(float(wait[0]), float(wait[1]))}
+	var waiting: Array = seats.filter(func(s): return not s.has("order"))
+	waiting.sort_custom(func(a, b): return float(a["arrive_at"]) < float(b["arrive_at"]))
+	seats = seats.filter(func(s): return s.has("order")) + waiting
+	seat_left.emit(seat)
 
 
 func order_of(seat: int) -> String:
