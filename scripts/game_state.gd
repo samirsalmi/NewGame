@@ -8,6 +8,8 @@ signal merged(index: int)                       # a merge happened in this cell
 signal item_added(index: int)                   # a new item landed in this cell
 signal served(seat: int, coins: int, xp: int)   # a customer paid
 signal leveled_up(level: int, unlocks: Array, gift_coins: int, gift_energy: int)
+signal composted(bags_made: int)                # an item went into the compost bin
+signal compost_sold(bags: int, coins: int)      # bags of compost sold
 
 const SAVE_PATH := "user://save.json"
 const SAVE_VERSION := 1
@@ -27,6 +29,8 @@ var seats: Array = []            # per seat: {"order": id, "look": int} or {"arr
 var free_tap_at := 0.0           # unix time the next free shop tap is ready
 var packs_bought := 0            # energy packs bought today
 var packs_day := ""
+var compost_fill := 0            # the compost bin's bar, 0 .. compost_capacity()
+var compost_bags := 0            # full bags waiting to be sold (used on the farm later)
 
 var rng := RandomNumberGenerator.new()
 var save_path := SAVE_PATH
@@ -82,6 +86,8 @@ func new_game() -> void:
 	free_tap_at = 0.0
 	packs_bought = 0
 	packs_day = _today()
+	compost_fill = 0
+	compost_bags = 0
 	_fill_seats()
 	save_game()
 
@@ -98,6 +104,7 @@ func save_game() -> void:
 		"owned_stations": owned_stations, "station_slots": station_slots,
 		"seats": seats, "free_tap_at": free_tap_at,
 		"packs_bought": packs_bought, "packs_day": packs_day,
+		"compost_fill": compost_fill, "compost_bags": compost_bags,
 	}
 	var file := FileAccess.open(save_path, FileAccess.WRITE)
 	if file == null:
@@ -138,6 +145,8 @@ func load_game() -> bool:
 	free_tap_at = float(data["free_tap_at"])
 	packs_bought = int(data["packs_bought"])
 	packs_day = str(data["packs_day"])
+	compost_fill = int(data.get("compost_fill", 0))  # saves from before the bin have none
+	compost_bags = int(data.get("compost_bags", 0))
 	return true
 
 
@@ -594,6 +603,58 @@ func serve(seat: int, from: int) -> void:
 	_empty_seat(seat)
 	served.emit(seat, paid, gained)
 	_add_xp(gained)
+	_changed()
+
+
+# --- Compost bin --------------------------------------------------------------
+# Items on the board are never sold. Ones the player doesn't need go into the
+# compost bin; each fills its bar, higher tiers more. A full bar makes a bag of
+# compost, which sells for coins until the farm is built (used there later).
+
+func compost_capacity() -> int:
+	return int(rule("compost_capacity", 100))
+
+
+## How much of the bar one item or dish fills.
+func compost_points(id: String) -> int:
+	if GameData.is_dish(id):
+		return int(rule("compost_dish_points", 40))
+	var by_tier: Array = rule("compost_points_by_tier", [5, 10, 20, 35, 55, 80, 100])
+	var t := clampi(GameData.tier(id), 1, by_tier.size())
+	return int(by_tier[t - 1])
+
+
+func compost_bag_price() -> int:
+	return int(rule("compost_bag_price", 20))
+
+
+## Drag a board item onto the compost bin.
+func compost(from: int) -> void:
+	if not is_open(from) or board[from] == "":
+		return
+	compost_fill += compost_points(board[from])
+	board[from] = ""
+	var made := 0
+	while compost_fill >= compost_capacity():
+		compost_fill -= compost_capacity()
+		compost_bags += 1
+		made += 1
+	composted.emit(made)
+	if made > 0:
+		toast.emit("The bin made %s of compost. Tap the bin to sell it." % ("a bag" if made == 1 else "%d bags" % made))
+	_changed()
+
+
+## Tap the bin: sells every waiting bag of compost.
+func sell_compost() -> void:
+	if compost_bags <= 0:
+		toast.emit("Drag items you don't need onto the bin. A full bin makes a bag of compost.")
+		return
+	var paid := compost_bags * compost_bag_price()
+	var sold := compost_bags
+	coins += paid
+	compost_bags = 0
+	compost_sold.emit(sold, paid)
 	_changed()
 
 

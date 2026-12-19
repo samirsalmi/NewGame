@@ -9,6 +9,7 @@ signal order_tapped(id: String)
 
 const UiKit := preload("res://scripts/ui_kit.gd")
 const GlyphScript := preload("res://scripts/glyph.gd")
+const Juice := preload("res://scripts/juice.gd")
 const CARD_TOP := 78.0       # the person's head rises above the card
 const FIGURE_WIDTH := 236.0
 const TAP_DISTANCE := 24.0
@@ -22,10 +23,12 @@ var _figure: Control
 var _figure_texture: Texture2D
 var _icon: TextureRect
 var _pay: Label
-var _price: HBoxContainer
+var _price: Control
 var _order_box: PanelContainer
 var _waiting: Label
-var _send_away: Button
+var _send_away: TextureButton
+var _ready_tick: Control     # glowing tick: the wanted item is on the board
+var _bow: TextureRect
 var _press_position := Vector2.ZERO
 var _time := 0.0
 
@@ -41,13 +44,12 @@ func _ready() -> void:
 			var path := "res://assets/customers/guest_%d_full.png" % k
 			if ResourceLoader.exists(path):
 				_figures.append(load(path))
-	var colour: String = UiKit.CARD_COLOURS[seat % UiKit.CARD_COLOURS.size()]
-
+	# A honey-wood frame with brass corners around a parchment card
 	_card = PanelContainer.new()
 	_card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_card.offset_top = CARD_TOP
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_card.add_theme_stylebox_override("panel", UiKit.art_box("card_" + colour, 14, 14))
+	_card.add_theme_stylebox_override("panel", Juice.box("order_frame", 22, 20))
 	add_child(_card)
 
 	var row := HBoxContainer.new()
@@ -74,17 +76,25 @@ func _ready() -> void:
 	_order_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_order_box.add_theme_stylebox_override("panel", UiKit.art_box("slot", 8, 8))
 	order.add_child(_order_box)
-	_icon = UiKit.picture(null, 132)
+	_icon = UiKit.picture(null, 124)
+	_icon.material = Juice.shine_material()
 	_order_box.add_child(_icon)
-	_price = HBoxContainer.new()
-	_price.alignment = BoxContainer.ALIGNMENT_CENTER
-	_price.add_theme_constant_override("separation", 8)
-	_price.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	order.add_child(_price)
-	_price.add_child(GlyphScript.new("coin", 46.0))
-	_pay = UiKit.label("", 36, UiKit.PLUM)
-	_pay.add_theme_font_override("font", UiKit.FONT_BOLD)
-	_price.add_child(_pay)
+	# The reward on a red ribbon, the coin breaking out of its left end
+	var ribbon := PanelContainer.new()
+	ribbon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ribbon.add_theme_stylebox_override("panel", Juice.box("reward_banner", 34, 2))
+	order.add_child(ribbon)
+	var price_row := HBoxContainer.new()
+	price_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	price_row.add_theme_constant_override("separation", 6)
+	price_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ribbon.add_child(price_row)
+	price_row.add_child(GlyphScript.new("coin", 50.0))
+	_pay = UiKit.label("", 34, Color.WHITE, true)
+	_pay.add_theme_color_override("font_outline_color", Color("8a1f1a"))
+	price_row.add_child(_pay)
+	_price = ribbon
 	_waiting = UiKit.label("Next guest soon...", 26, UiKit.PLUM_SOFT)
 	_waiting.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_waiting.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -93,20 +103,27 @@ func _ready() -> void:
 	_waiting.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	order.add_child(_waiting)
 
+	_ready_tick = GlyphScript.new("check", 54.0)
+	_ready_tick.visible = false
+	_ready_tick.z_index = 3
+	add_child(_ready_tick)
+
+	_bow = Juice.picture("order_bow", Vector2(64, 48))
+	add_child(_bow)
+
 	# The person, standing over the left of the card
 	_figure = Control.new()
 	_figure.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_figure.draw.connect(_draw_figure)
 	add_child(_figure)
 
-	_send_away = Button.new()
+	_send_away = TextureButton.new()
 	_send_away.tooltip_text = "Send this customer away"
-	UiKit.style_button(_send_away, "red", 0, 0)
-	_send_away.size = Vector2(58, 58)
+	_send_away.texture_normal = Juice.texture("button_close")
+	_send_away.ignore_texture_size = true
+	_send_away.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	_send_away.size = Vector2(64, 64)
 	_send_away.pressed.connect(func(): GameState.dismiss(seat))
-	var cross := GlyphScript.new("close", 30.0)
-	cross.position = Vector2(14, 10)
-	_send_away.add_child(cross)
 	add_child(_send_away)
 
 	resized.connect(_place)
@@ -117,7 +134,8 @@ func _ready() -> void:
 func _place() -> void:
 	_figure.position = Vector2(8, 0)
 	_figure.size = Vector2(FIGURE_WIDTH, size.y - 10)
-	_send_away.position = Vector2(size.x - 64, CARD_TOP - 18)
+	_send_away.position = Vector2(size.x - 60, CARD_TOP - 24)
+	_bow.position = Vector2(size.x - 148, CARD_TOP - 20)
 	_figure.queue_redraw()
 
 
@@ -158,6 +176,12 @@ func refresh() -> void:
 		_icon.texture = GameData.texture(_order)
 		_icon.tooltip_text = GameData.display_name(_order)
 		_pay.text = str(GameData.order_price(_order))
+	var ready := has_order and GameState.board.has(_order)
+	if ready and not _ready_tick.visible:
+		_ready_tick.scale = Vector2(0.2, 0.2)
+		_ready_tick.create_tween().tween_property(_ready_tick, "scale", Vector2.ONE, 0.3) \
+				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_ready_tick.visible = ready
 
 
 func _process(delta: float) -> void:
@@ -166,9 +190,14 @@ func _process(delta: float) -> void:
 	if _icon and _icon.visible:
 		_icon.pivot_offset = _icon.size / 2.0
 		_icon.scale = Vector2.ONE * (1.0 + 0.04 * sin(_time * 2.6 + seat))
+	if _ready_tick and _ready_tick.visible and _order_box:
+		var box := _order_box.get_global_rect()
+		_ready_tick.global_position = Vector2(box.end.x - 34, box.position.y - 18)
+		_ready_tick.modulate = Color(1, 1, 1).lerp(Color(1.25, 1.3, 1.15), 0.5 + 0.5 * sin(_time * 4.0))
 
 
 func celebrate() -> void:
+	Juice.sparkle_burst(self, _order_box.position + _card.position + _order_box.size / 2.0 + Vector2(0, 20), 10, 170.0, 64.0)
 	pivot_offset = size / 2.0
 	scale = Vector2(1.1, 1.1)
 	var tween := create_tween()

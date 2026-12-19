@@ -25,6 +25,7 @@ func _ready() -> void:
 	_test_customers()
 	_test_shop()
 	_test_orders()
+	_test_compost()
 	_test_save_load()
 	await _test_screen()
 	print("\n%d checks, %d failed" % [_checks, _failures])
@@ -318,6 +319,33 @@ func _test_orders() -> void:
 		check(GS.fillable(order, GS.holdings()), "order %s can be filled from the board" % order)
 
 
+# --- Compost bin -----------------------------------------------------------
+
+func _test_compost() -> void:
+	section("compost bin")
+	fresh(1)
+	var coins_before: int = GS.coins
+	GS.board[0] = "onion"
+	GS.compost(0)
+	check(GS.board[0] == "", "an item dropped on the bin leaves the board")
+	check(GS.compost_fill == GS.compost_points("onion") and GS.compost_fill > 0, "the item fills the bin's bar")
+	check(GS.coins == coins_before, "composting is not selling: no coins for the item")
+	check(GS.compost_points("tomato") > GS.compost_points("onion"), "higher tiers fill the bar more")
+	GS.compost_fill = GS.compost_capacity() - 1
+	GS.board[1] = "onion"
+	GS.compost(1)
+	check(GS.compost_bags == 1 and GS.compost_fill == GS.compost_points("onion") - 1, "a full bar makes a bag and the rest carries over")
+	GS.sell_compost()
+	check(GS.compost_bags == 0 and GS.coins == coins_before + GS.compost_bag_price(), "tapping the bin sells the bag for coins")
+	GS.sell_compost()
+	check(GS.coins == coins_before + GS.compost_bag_price(), "an empty bin sells nothing")
+	GS.compost(5)
+	check(GS.compost_fill == GS.compost_points("onion") - 1, "an empty cell adds nothing")
+	GS.board[2] = "carrot_and_apple_salad"
+	GS.compost(2)
+	check(GS.board[2] == "", "dishes can go in the bin too")
+
+
 # --- Saving ----------------------------------------------------------------
 
 func _test_save_load() -> void:
@@ -327,7 +355,11 @@ func _test_save_load() -> void:
 	GS.board[3] = "watermelon_and_tomato_salad"
 	GS.station_slots["cutting_board"] = {"fruit": "lemon"}
 	GS.seats[0] = {"order": "tomato", "look": 7}
+	GS.compost_fill = 42
+	GS.compost_bags = 2
 	GS.save_game()
+	GS.compost_fill = 0
+	GS.compost_bags = 0
 	GS.coins = 0
 	GS.level = 1
 	GS.board.fill("")
@@ -338,6 +370,7 @@ func _test_save_load() -> void:
 	check(GS.board[3] == "watermelon_and_tomato_salad", "board comes back")
 	check(GS.station_slots["cutting_board"].get("fruit", "") == "lemon", "station comes back")
 	check(GS.order_of(0) == "tomato", "customer comes back")
+	check(GS.compost_fill == 42 and GS.compost_bags == 2, "compost bin comes back")
 	GS.board[0] = "lemon"
 	GS.board[1] = "lemon"
 	GS.move_item(0, 1)
@@ -390,6 +423,21 @@ func _test_screen() -> void:
 	var empty_before: int = GS.board.count("")
 	await _tap(_main._shops[0])
 	check(GS.board.count("") == empty_before - 1, "tapping the Greengrocer drops an item")
+
+	GS.board[10] = "lemon"
+	GS.changed.emit()
+	await get_tree().process_frame
+	var fill_before: int = GS.compost_fill
+	await _drag(cells[10], _main._bin)
+	check(GS.board[10] == "" and GS.compost_fill > fill_before, "dragging an item onto the compost bin composts it")
+
+	GS.board[11] = "apple"
+	GS.changed.emit()
+	await get_tree().process_frame
+	await _tap(cells[11])
+	check(_main._selected == 11 and _main._overlay == null, "tapping an item selects it and shows it in the info strip")
+	await _tap(cells[11])
+	check(_main._overlay != null, "tapping the selected item again opens its card")
 
 
 func _point(control: Control) -> Vector2:

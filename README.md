@@ -18,22 +18,27 @@ To try it on an Android phone, use **Project > Export** with an Android preset. 
 
 The first playable version covers levels 1 to 9 of the execution plan, with the art that's already done: the Greengrocer, the fruit and vegetable chains, the cutting board and its four salads.
 
-- **Board:** 7 × 9 cells, 49 open at the start. Drag an item onto an empty cell to move it, onto an identical item to merge them into the next tier, or onto a different item to swap. Top-tier items and dishes don't merge. Tap an item to see its chain, value and what it merges into.
+- **Board:** 7 × 9 cells, 49 open at the start. Drag an item onto an empty cell to move it, onto an identical item to merge them into the next tier, or onto a different item to swap. Top-tier items and dishes don't merge. Tap an item to select it: gold brackets go round it and the ribbon under the board shows its name, level and what it merges into. Tap it again (or the ribbon) for its full card.
 - **Greengrocer:** tap it for a random fruit or vegetable (3 coins and 1 energy; one free tap every 4 hours). The item lands in the empty cell nearest the shop. Long press for its chains and drop chances.
 - **Cutting board:** drag ingredients onto it, one per chain. When they match an unlocked recipe the dish appears on the board at once. Combinations that aren't a recipe are refused with a message; tap a filled slot to take the ingredient back. The Recipes button shows every recipe, locked or not, and what you have.
 - **Customers:** 6 orders at a time, in a row you drag sideways to see them all. Each asks for one item from tier 2 up, or a dish, more often dishes as you level. Drag what they want onto them to get paid (150% of an item's value, or the dish's price) and earn XP. Tap X to send one away; someone new arrives 3 to 5 seconds later. At least one order can always be filled from the board or with one more merge. A green tick marks items a customer wants.
-- **Organize:** the button under the board lines items up in reading order, matching items side by side (each chain together, highest tier first, dishes last). Nothing is merged or lost.
+- **Compost bin:** in the dock below the board. Drag items you don't need onto it; nothing on the board is ever sold. Each item fills the bar (higher tiers more, dishes 40), a full bar makes a bag of compost, and tapping the bin sells the bags for 20 coins each until the farm is built. The numbers are in `data/rules.json` (`compost_*`).
+- **Organize:** the basket beside the info ribbon lines items up in reading order, matching items side by side (each chain together, highest tier first, dishes last). Nothing is merged or lost.
 - **Levels:** XP from orders. Each level gives 20 energy and some coins; new recipes at 3, 5 and 8, extra board cells for sale from level 5.
 - **Energy:** up to 100, +1 every 2 minutes, also while the game is closed. Packs of 20 in the store cost 50 coins, doubling with each pack bought the same day.
 - **Saving:** progress saves after every change and when the app goes to the background. Menu > Start a new game wipes it.
 
 ### Not in v1 yet
 
-Sound and vibration, the guided first 5 minutes, the compost bin, the juicer and stove, the herb stall, shop upgrades, the farm, and animated customer characters.
+Sound and vibration, the guided first 5 minutes, the juicer and stove, the herb stall, shop upgrades, the farm, and animated customer characters.
 
-Items on the board are never sold. Items the player doesn't need go into a compost bin in the dock below the board; a full bin gives a bag of compost, which sells for coins until the farm is built and is used on the farm after that. Selling items happens only on the farm, from the warehouse. The design and execution plans linked above describe this.
+Items on the board are never sold. Items the player doesn't need go into the compost bin in the dock below the board; a full bin gives a bag of compost, which sells for coins until the farm is built and is used on the farm after that. Selling items happens only on the farm, from the warehouse. The design and execution plans linked above describe this.
+
+The Daily Deal, Harvest Festival and Lucky Spin widgets above the customers are decoration for now: they bob and count down (to midnight and to the end of the week), and a tap says they're coming soon.
 
 ### The look
+
+Generated art for the "juicy" pass lives in `assets/ui/juice/` (trimmed and resized from the originals in `assets/source_sheets/juice_batch1..3/`): the coin, energy and gem icons, the gold level shield, the cream currency pills, the wooden order frame with its bow, the red reward ribbon, ready tick, close button, stone, wood and grass tiles, gold selection brackets, the teal info ribbon, the compost bin (empty and full), the market stall, generator badge, recipe book, Organize basket, red notification badge, sparkle and the three event widgets. `scripts/juice.gd` loads it and holds the effects: the glossy shine shader on fruit, vegetables and dishes (`shaders/shine.gdshader`, more colour, a highlight and a glint that sweeps across now and then), sparkle bursts, and the bouncing red badges. The patience heart is saved but not used, since customers don't run out of patience in v1; the gem isn't shown because the game has no gems.
 
 A sunny harbour market street behind the game (`assets/ui/backdrop_village.jpg`), customers standing big beside their orders on wide white cards, a light blue board with plain tiles and gold padlocks on locked cells, and glossy green, blue and red buttons. The buttons, panels, tiles and icons are drawn by `tools/make_ui_art.py` into `assets/ui/` (run it again after changing colours or shapes; it also writes `scripts/ui_art.gd`). Customer portraits are cut from a sheet by `tools/cut_portraits.py` into `assets/customers/guest_<n>.png` (round) and `guest_<n>_full.png` (the whole figure, used on the order cards); add more by cutting a new sheet. The palette, fonts and button styles live in `scripts/ui_kit.gd`, the background in `scripts/backdrop.gd`, and small icons in `scripts/glyph.gd`. The font is Nunito (SIL Open Font License, see `assets/fonts/OFL.txt`).
 

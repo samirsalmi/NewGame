@@ -29,6 +29,18 @@
   "xp_per_coin": 1.0,
   "level_gift_energy": 20,
   "level_gift_coins_per_level": 10,
+  "compost_capacity": 100,
+  "compost_points_by_tier": [
+    5,
+    10,
+    20,
+    35,
+    55,
+    80,
+    100
+  ],
+  "compost_dish_points": 40,
+  "compost_bag_price": 20,
   "v1_shops": [
     "greengrocer"
   ],

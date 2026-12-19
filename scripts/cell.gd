@@ -5,7 +5,9 @@ signal tapped(index: int)
 
 const UiKit := preload("res://scripts/ui_kit.gd")
 const GlyphScript := preload("res://scripts/glyph.gd")
+const Juice := preload("res://scripts/juice.gd")
 const TAP_DISTANCE := 24.0
+const GOLD := Color("ffd23f")
 
 var index := 0
 var _item_id := ""
@@ -17,14 +19,21 @@ var _press_position := Vector2.ZERO
 var _style_light: StyleBox
 var _style_dark: StyleBox
 var _style_locked: StyleBox
+var _brackets: Control          # glowing gold corners when selected
+var selected := false
+var _bracket_art: Texture2D
+var _time := 0.0
+var _next_glint := 0.0
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	# Two light tiles in a checker pattern, and teal ones with a padlock when locked.
-	_style_light = UiKit.art_box("tile_light", 0, 0)
-	_style_dark = UiKit.art_box("tile_dark", 0, 0)
-	_style_locked = UiKit.art_box("tile_locked", 0, 0)
+	# Warm stone and honey-wood tiles in a checker, and green garden ones with a padlock when locked.
+	_style_light = Juice.box("tile_stone")
+	_style_dark = Juice.box("tile_wood")
+	_style_locked = Juice.box("tile_grass")
+	_style_locked.modulate_color = Color(0.9, 0.95, 0.88)
+	_next_glint = randf_range(2.0, 9.0)
 
 	_icon = TextureRect.new()
 	_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -35,6 +44,7 @@ func _init() -> void:
 	_icon.offset_right = -3
 	_icon.offset_bottom = -6
 	_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_icon.material = Juice.shine_material()   # glossy fruit and vegetables
 	add_child(_icon)
 
 	_label = Label.new()
@@ -55,6 +65,14 @@ func _init() -> void:
 	_lock = GlyphScript.new("lock", 84.0)
 	add_child(_lock)
 
+	_brackets = Control.new()
+	_brackets.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_brackets.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_brackets.z_index = 4
+	_brackets.visible = false
+	_brackets.draw.connect(_draw_brackets)
+	add_child(_brackets)
+
 
 func _ready() -> void:
 	resized.connect(func():
@@ -67,14 +85,47 @@ static func _box(color: Color) -> StyleBoxFlat:
 
 
 func _draw() -> void:
-	# A soft shadow under the item, so it sits on the tile.
+	# A soft drop shadow under the item, offset away from the sun, so it sits on the tile.
 	if _item_id != "" and _icon.visible:
-		var centre := Vector2(size.x / 2.0, size.y * 0.86)
-		var points := PackedVector2Array()
-		for k in 24:
-			var a := TAU * k / 24.0
-			points.append(centre + Vector2(cos(a) * size.x * 0.3, sin(a) * size.y * 0.07))
-		draw_colored_polygon(points, Color(UiKit.PLUM, 0.12))
+		var centre := Vector2(size.x * 0.53, size.y * 0.85)
+		for layer in 3:
+			var grow := 1.0 + layer * 0.16
+			var points := PackedVector2Array()
+			for k in 28:
+				var a := TAU * k / 28.0
+				points.append(centre + Vector2(cos(a) * size.x * 0.3 * grow, sin(a) * size.y * 0.075 * grow))
+			draw_colored_polygon(points, Color(0.29, 0.17, 0.1, 0.13 - layer * 0.035))
+
+
+## The glowing gold corner brackets (art), breathing while the item is selected.
+func _draw_brackets() -> void:
+	if _bracket_art == null:
+		_bracket_art = Juice.texture("select_brackets")
+	var pulse := 0.5 + 0.5 * sin(_time * 5.0)
+	var side := size.x * (1.16 + 0.06 * pulse)
+	var r := Rect2((size - Vector2(side, side)) / 2.0, Vector2(side, side))
+	_brackets.draw_texture_rect(_bracket_art, r, false, Color(1, 1, 1, 0.8 + 0.2 * pulse))
+
+
+func set_selected(on: bool) -> void:
+	if on == selected:
+		return
+	selected = on
+	_brackets.visible = on
+	if on:
+		Juice.sparkle_burst(self, size / 2.0, 5, size.x * 0.55, 34.0)
+		Juice.glint(_icon, 0.5)
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	if selected:
+		_brackets.queue_redraw()
+	if _item_id != "" and GameData.is_item(_item_id):
+		_next_glint -= delta
+		if _next_glint <= 0.0:
+			_next_glint = randf_range(5.0, 11.0)
+			Juice.glint(_icon)
 
 
 func refresh(wanted: Dictionary) -> void:
@@ -134,19 +185,21 @@ func _sparkle() -> void:
 	grow.tween_property(ring, "modulate:a", 0.0, 0.4)
 	grow.chain().tween_callback(ring.queue_free)
 
-	for k in 8:
+	Juice.sparkle_burst(self, size / 2.0, 9, size.x * 0.85, 60.0)
+	for k in 6:   # a few small coloured stars too
 		var colour: Color = UiKit.FESTIVE[k % UiKit.FESTIVE.size()]
-		var star := GlyphScript.new("sparkle", randf_range(22.0, 34.0), colour)
+		var star := GlyphScript.new("sparkle", randf_range(18.0, 28.0), colour)
 		star.position = size / 2.0 - star.size / 2.0
 		star.z_index = 5
 		add_child(star)
-		var direction := Vector2.RIGHT.rotated(TAU * k / 8.0 + randf() * 0.4)
+		var direction := Vector2.RIGHT.rotated(TAU * k / 6.0 + randf() * 0.6)
 		var tween := create_tween().set_parallel()
-		tween.tween_property(star, "position", star.position + direction * size.x * randf_range(0.55, 0.8), 0.45) \
+		tween.tween_property(star, "position", star.position + direction * size.x * randf_range(0.45, 0.7), 0.45) \
 				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tween.tween_property(star, "rotation", randf_range(-3.0, 3.0), 0.45)
 		tween.tween_property(star, "modulate:a", 0.0, 0.45).set_delay(0.15)
 		tween.chain().tween_callback(star.queue_free)
+	Juice.glint(_icon, 0.45)
 
 
 func _gui_input(event: InputEvent) -> void:

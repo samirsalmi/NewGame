@@ -9,8 +9,12 @@ const StationPanelScript := preload("res://scripts/station_panel.gd")
 const BackdropScript := preload("res://scripts/backdrop.gd")
 const GlyphScript := preload("res://scripts/glyph.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
+const Juice := preload("res://scripts/juice.gd")
+const CompostBinScript := preload("res://scripts/compost_bin.gd")
+const InfoStripScript := preload("res://scripts/info_strip.gd")
+const EventWidgetScript := preload("res://scripts/event_widget.gd")
 
-const CELL_SIZE := 136
+const CELL_SIZE := 126
 const MAX_SEATS := 6
 const INK := Color("1f3a56")
 
@@ -18,6 +22,9 @@ var _cells: Array = []
 var _cards: Array = []
 var _shops: Array = []
 var _stations: Array = []
+var _bin: Control
+var _info: Control
+var _selected := -1             # the board cell whose item is selected, or -1
 var _level_label: Label
 var _level_number: Label
 var _xp_bar: ProgressBar
@@ -31,6 +38,7 @@ var _overlay: Control
 var _fx: Control                # flying coins, floating text, confetti
 var _panel_queue: Array = []   # Callables that build the next panel to show
 var _clock := 0.0
+var _organize_glow: Control
 
 
 func _ready() -> void:
@@ -45,14 +53,15 @@ func _ready() -> void:
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right"]:
 		margin.add_theme_constant_override("margin_" + side, 30)
-	margin.add_theme_constant_override("margin_top", 90)  # clear of the phone's status bar
-	margin.add_theme_constant_override("margin_bottom", 50)
+	margin.add_theme_constant_override("margin_top", 84)  # clear of the phone's status bar
+	margin.add_theme_constant_override("margin_bottom", 40)
 	add_child(margin)
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 18)
+	column.add_theme_constant_override("separation", 12)
 	margin.add_child(column)
 	column.add_child(_build_top_bar())
+	column.add_child(_build_events())
 	# Taller phones get more sky and bunting between the top bar and the guests.
 	var sky := Control.new()
 	sky.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -60,17 +69,22 @@ func _ready() -> void:
 	column.add_child(sky)
 	column.add_child(_build_customers())
 	column.add_child(_build_board())
+	column.add_child(_build_info_row())
 	column.add_child(_build_dock())
 
 	_fx = Control.new()
 	_fx.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_fx)
+	add_child(_sunlight())
 	_build_toast()
 
 	GameState.changed.connect(_refresh)
 	GameState.toast.connect(show_toast)
-	GameState.merged.connect(func(i: int): _cells[i].squash())
+	GameState.merged.connect(func(i: int):
+		_cells[i].squash()
+		_select(i))
+	GameState.compost_sold.connect(_on_compost_sold)
 	GameState.item_added.connect(func(i: int): _cells[i].pop())
 	GameState.served.connect(_on_served)
 	GameState.leveled_up.connect(_on_leveled_up)
@@ -78,6 +92,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _organize_glow:
+		_organize_glow.queue_redraw()
 	_clock += delta
 	if _clock >= 1.0:
 		_clock = 0.0
@@ -94,13 +110,14 @@ func _build_top_bar() -> Control:
 	bar.add_theme_constant_override("separation", 12)
 	bar.alignment = BoxContainer.ALIGNMENT_CENTER
 
-	# Level: a star badge with the number, then the XP bar
-	var badge := GlyphScript.new("star", 100.0)
-	_level_number = UiKit.label("1", 38, Color.WHITE, true)
+	# Level: a gold-framed shield with the number, then the XP bar
+	var badge := Juice.picture("level_shield", Vector2(92, 104))
+	_level_number = UiKit.label("1", 42, Color.WHITE, true)
 	_level_number.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_level_number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_level_number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_level_number.offset_top = 8
+	_level_number.offset_top = 10
+	_level_number.add_theme_color_override("font_outline_color", Color("1d4f80"))
 	badge.add_child(_level_number)
 	bar.add_child(badge)
 
@@ -144,14 +161,18 @@ func _build_top_bar() -> Control:
 	return bar
 
 
-## A dark pill for coins or energy, with its drawn icon hanging off the left.
+## A thick cream pill for coins or energy, the big icon breaking out of its
+## left end and a green plus at the right that opens the store.
 func _resource_pill(kind: String) -> Button:
 	var pill := Button.new()
 	for state in ["normal", "hover", "pressed", "hover_pressed"]:
-		var face := UiKit.art_box("pill", 24, 6)
-		face.content_margin_left = 72
+		var face := Juice.box("pill", 0, 0)
+		face.content_margin_left = 82
+		face.content_margin_right = 52
+		face.content_margin_top = 4
+		face.content_margin_bottom = 8
 		if state.begins_with("hover") or state == "pressed":
-			face.modulate_color = Color(0.94, 0.97, 1.0)
+			face.modulate_color = Color(0.94, 0.94, 0.9)
 		pill.add_theme_stylebox_override(state, face)
 	pill.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	pill.add_theme_font_override("font", UiKit.FONT_BOLD)
@@ -159,10 +180,54 @@ func _resource_pill(kind: String) -> Button:
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		pill.add_theme_color_override(state, INK)
 	pill.add_theme_constant_override("outline_size", 0)
-	var icon := GlyphScript.new(kind, 76.0)
+	var icon := GlyphScript.new(kind, 92.0)
 	pill.add_child(icon)
-	pill.resized.connect(func(): icon.position = Vector2(-14, (pill.size.y - icon.size.y) / 2.0 - 3))
+	var plus := Control.new()
+	plus.size = Vector2(40, 40)
+	plus.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plus.draw.connect(func():
+		var c := Vector2(20, 20)
+		plus.draw_circle(c + Vector2(0, 2), 19, Color("2e7d1e"))
+		plus.draw_circle(c, 19, Color("6cc24a"))
+		plus.draw_circle(c + Vector2(-5, -6), 6, Color(1, 1, 1, 0.45))
+		plus.draw_arc(c, 19, 0, TAU, 32, Color("4a2c1a"), 2.5, true)
+		plus.draw_line(c - Vector2(10, 0), c + Vector2(10, 0), Color.WHITE, 6.0, true)
+		plus.draw_line(c - Vector2(0, 10), c + Vector2(0, 10), Color.WHITE, 6.0, true))
+	pill.add_child(plus)
+	pill.resized.connect(func():
+		icon.position = Vector2(-18, (pill.size.y - icon.size.y) / 2.0 - 4)
+		plus.position = Vector2(pill.size.x - 46, (pill.size.y - 40) / 2.0 - 2))
 	return pill
+
+
+## Event widgets above the customers. Decoration for now: they bob, count down
+## and say "coming soon" when tapped.
+func _build_events() -> Control:
+	var row := HBoxContainer.new()
+	row.custom_minimum_size = Vector2(0, 104)
+	row.add_theme_constant_override("separation", 6)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var now := Time.get_unix_time_from_system()
+	var t := Time.get_datetime_dict_from_system()
+	var midnight := now + (86400 - (int(t["hour"]) * 3600 + int(t["minute"]) * 60 + int(t["second"])))
+	var days_to_monday := (8 - int(t["weekday"])) % 7
+	if days_to_monday == 0:
+		days_to_monday = 7
+	var week_end := midnight + (days_to_monday - 1) * 86400
+	var gift := EventWidgetScript.new()
+	gift.setup("event_gift", "The Daily Deal", midnight, "!")
+	row.add_child(gift)
+	var festival := EventWidgetScript.new()
+	festival.setup("event_festival", "The Harvest Festival", week_end)
+	row.add_child(festival)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(gap)
+	var spinner := EventWidgetScript.new()
+	spinner.setup("event_spinner", "The Lucky Spin", 0.0, "1")
+	row.add_child(spinner)
+	return row
 
 
 func _build_customers() -> Control:
@@ -193,8 +258,8 @@ func _build_board() -> Control:
 	centre.add_child(frame)
 	var grid := GridContainer.new()
 	grid.columns = GameState.columns()
-	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 6)
+	grid.add_theme_constant_override("h_separation", 5)
+	grid.add_theme_constant_override("v_separation", 5)
 	frame.add_child(grid)
 	for i in GameState.cell_count():
 		var cell := CellScript.new()
@@ -215,7 +280,8 @@ func _build_dock() -> Control:
 		tile.info_requested.connect(_show_shop_info)
 		dock.add_child(tile)
 		_shops.append(tile)
-	dock.add_child(_build_organize())
+	_bin = CompostBinScript.new()
+	dock.add_child(_bin)
 	for station_id in GameState.owned_stations:
 		var station := StationPanelScript.new()
 		station.setup(station_id)
@@ -225,31 +291,64 @@ func _build_dock() -> Control:
 	return dock
 
 
-## The Organize panel: a button that lines matching items up side by side.
-func _build_organize() -> Control:
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(230, 300)
-	panel.add_theme_stylebox_override("panel", UiKit.art_box("panel", 14, 16))
-	var stack := VBoxContainer.new()
-	stack.add_theme_constant_override("separation", 10)
-	stack.alignment = BoxContainer.ALIGNMENT_CENTER
-	panel.add_child(stack)
-	var button := Button.new()
-	button.text = "Organize"
-	button.alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	UiKit.style_button(button, "green", 30, 16)
-	for state in ["normal", "hover", "pressed", "hover_pressed"]:
-		button.get_theme_stylebox(state).content_margin_left = 62
-	var icon := GlyphScript.new("organize", 46.0)
-	icon.position = Vector2(12, 12)
-	button.add_child(icon)
-	button.pressed.connect(func(): GameState.organize())
-	stack.add_child(button)
-	var hint := UiKit.label("Tap to line up matching items.", 24, UiKit.PLUM_SOFT)
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	stack.add_child(hint)
-	return panel
+## Under the board: the item info ribbon, and the Organize basket that lines
+## matching items up side by side.
+func _build_info_row() -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	_info = InfoStripScript.new()
+	_info.info_requested.connect(_show_item)
+	row.add_child(_info)
+	var organize := TextureButton.new()
+	organize.tooltip_text = "Organize: line up matching items"
+	organize.texture_normal = Juice.texture("organize_basket")
+	organize.ignore_texture_size = true
+	organize.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	organize.custom_minimum_size = Vector2(124, 104)
+	organize.pressed.connect(func():
+		organize.pivot_offset = organize.size / 2.0
+		organize.scale = Vector2(0.85, 0.85)
+		organize.create_tween().tween_property(organize, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK)
+		_select(-1)
+		GameState.organize())
+	var glow := Control.new()   # a soft gold glow that breathes behind the basket
+	glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	glow.show_behind_parent = true
+	glow.draw.connect(func():
+		var a := 0.22 + 0.12 * sin(Time.get_ticks_msec() / 400.0)
+		for k in 4:
+			glow.draw_circle(glow.size / 2.0, 30.0 + k * 9.0, Color(1.0, 0.85, 0.3, a / (k + 1.5))))
+	organize.add_child(glow)
+	var word := UiKit.label("Organize", 22, Color.WHITE, true)
+	word.add_theme_constant_override("outline_size", 7)
+	word.add_theme_color_override("font_outline_color", Color("1c7d75"))
+	word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	word.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	word.offset_top = -26
+	word.offset_bottom = 2
+	organize.add_child(word)
+	row.add_child(organize)
+	_organize_glow = glow
+	return row
+
+
+## Golden late-morning light from the upper left, laid over the whole screen.
+func _sunlight() -> Control:
+	var light := ColorRect.new()
+	light.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	light.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var m := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = """shader_type canvas_item;
+render_mode blend_add;
+void fragment() {
+	float sun = smoothstep(1.0, 0.0, distance(UV * vec2(0.6, 1.0), vec2(0.0, 0.0)));
+	COLOR = vec4(vec3(1.0, 0.78, 0.4) * sun * 0.10, 1.0);
+}"""
+	m.shader = sh
+	light.material = m
+	return light
 
 
 func _build_toast() -> void:
@@ -287,6 +386,24 @@ func _refresh() -> void:
 		shop.refresh()
 	for station in _stations:
 		station.refresh()
+	_bin.refresh()
+	if _selected >= 0 and (not GameState.is_open(_selected) or GameState.board[_selected] == ""):
+		_select(-1)
+	elif _selected >= 0:
+		_info.show_item(GameState.board[_selected])
+
+
+## Selects a board cell: golden brackets on it and its details in the info strip.
+func _select(index: int) -> void:
+	if _selected >= 0 and _selected < _cells.size():
+		_cells[_selected].set_selected(false)
+	_selected = index
+	if index >= 0 and GameState.board[index] != "":
+		_cells[index].set_selected(true)
+		_info.show_item(GameState.board[index])
+	else:
+		_selected = -1
+		_info.show_item("")
 
 
 func _refresh_top_bar() -> void:
@@ -331,20 +448,25 @@ func _on_served(seat: int, coins: int, xp: int) -> void:
 
 # --- Effects ---------------------------------------------------------------
 
-## Coins arc from a point to the coin counter, which bounces as they land.
+## Coins burst out of a point, hang for a moment, then arc to the coin counter,
+## which bounces as they land.
 func _fly_coins(from: Vector2, count: int) -> void:
 	var target := _coins_button.get_global_rect().position + Vector2(26, _coins_button.size.y / 2.0)
+	Juice.sparkle_burst(_fx, from, 6, 150.0, 70.0)
 	for k in count:
-		var coin := GlyphScript.new("coin", 58.0)
-		var start := from - coin.size / 2.0 + Vector2(randf_range(-50, 50), randf_range(-40, 40))
+		var coin := GlyphScript.new("coin", 64.0)
+		var centre := from - coin.size / 2.0
+		var start := centre + Vector2.RIGHT.rotated(TAU * k / count + randf() * 0.5) * randf_range(70, 140)
 		var end := target - coin.size / 2.0
 		var bend := (start + end) / 2.0 + Vector2(randf_range(-180, 180), -160)
-		coin.position = start
+		coin.position = centre
 		coin.scale = Vector2.ZERO
 		_fx.add_child(coin)
 		var tween := coin.create_tween()
-		tween.tween_interval(k * 0.06)
-		tween.tween_property(coin, "scale", Vector2.ONE, 0.12)
+		tween.tween_property(coin, "scale", Vector2(1.15, 1.15), 0.14)
+		tween.parallel().tween_property(coin, "position", start, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tween.tween_property(coin, "scale", Vector2.ONE, 0.1)
+		tween.tween_interval(0.08 + k * 0.05)
 		tween.tween_method(func(t: float):
 			coin.position = start.lerp(bend, t).lerp(bend.lerp(end, t), t), 0.0, 1.0, 0.55) \
 				.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
@@ -394,10 +516,22 @@ func _confetti() -> void:
 		tween.chain().tween_callback(bit.queue_free)
 
 
+func _on_compost_sold(bags: int, coins: int) -> void:
+	var at := _bin.get_global_rect().get_center()
+	_fly_coins(at, clampi(2 + bags * 2, 3, 8))
+	_float_text("+%d" % coins, at + Vector2(0, -60), UiKit.SUN)
+
+
+## First tap selects an item (details in the info strip); a second tap on it
+## opens its full card.
 func _on_cell_tapped(index: int) -> void:
 	if GameState.is_open(index):
-		if GameState.board[index] != "":
+		if GameState.board[index] == "":
+			_select(-1)
+		elif _selected == index:
 			_show_item(GameState.board[index])
+		else:
+			_select(index)
 	elif GameState.cells_for_sale():
 		_show_buy_cell()
 	else:

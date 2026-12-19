@@ -38,8 +38,8 @@ func _star_points(centre: Vector2, outer: float, inner: float, points := 5) -> P
 	return result
 
 
-const TEXTURED := {"coin": "icon_coin", "energy": "icon_bolt", "star": "icon_star",
-		"check": "icon_check", "lock": "icon_lock"}
+const TEXTURED := {"coin": "juice/icon_coin", "energy": "juice/icon_energy", "star": "icon_star",
+		"check": "juice/icon_tick", "lock": "icon_lock", "gem": "juice/icon_gem"}
 
 
 func _draw() -> void:

@@ -5,6 +5,9 @@ signal info_requested(shop_id: String)
 
 const UiKit := preload("res://scripts/ui_kit.gd")
 const GlyphScript := preload("res://scripts/glyph.gd")
+const Juice := preload("res://scripts/juice.gd")
+## Generated art that replaces a shop's sheet picture, when there is some.
+const STALL_ART := {"greengrocer": "shop_stall"}
 const LONG_PRESS := 0.5
 
 var shop_id := ""
@@ -16,6 +19,7 @@ var _paid_style: StyleBox
 var _picture: TextureRect
 var _pressed_at := -1.0
 var _time := 0.0
+var _badge: Control
 
 
 func setup(id: String) -> void:
@@ -30,12 +34,19 @@ func setup(id: String) -> void:
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(stack)
 	_picture = TextureRect.new()
-	_picture.texture = GameData.texture(id)
+	_picture.texture = Juice.texture(STALL_ART[id]) if STALL_ART.has(id) else GameData.texture(id)
 	_picture.custom_minimum_size = Vector2(170, 176)
 	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(_picture)
+	# A small blue lightning badge: this tile makes items
+	var bolt := Juice.picture("badge_generator", Vector2(48, 48))
+	bolt.position = Vector2(4, 0)
+	_picture.add_child(bolt)
+	_badge = Juice.Badge.new(50.0)
+	_picture.add_child(_badge)
+	_picture.resized.connect(func(): _badge.place(Vector2(_picture.size.x - 30, -18)))
 	var title := UiKit.label(str(GameData.shops[id]["name"]), 30)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(title)
@@ -63,6 +74,7 @@ func refresh() -> void:
 	var free := GameState.free_tap_ready()
 	_coin.visible = not free
 	_price_pill.add_theme_stylebox_override("panel", _free_style if free else _paid_style)
+	_badge.set_text("!" if free else "")
 	if free:
 		_price.text = "Free tap!"
 	else:

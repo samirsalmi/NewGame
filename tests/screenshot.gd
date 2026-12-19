@@ -22,11 +22,16 @@ func _ready() -> void:
 		GS.board[k * 3 + 8] = sample[k]
 	GS.board[1] = "onion"
 	GS.board[2] = "onion"
+	GS.compost_fill = 35
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	GS.changed.emit()
 	for k in 40:
 		await get_tree().process_frame
+	if "--select" in OS.get_cmdline_user_args():
+		main._select(8)
+		for k in 20:
+			await get_tree().process_frame
 	if "--merge" in OS.get_cmdline_user_args():
 		GS.move_item(1, 2)
 		for k in 6:

@@ -5,8 +5,10 @@ extends PanelContainer
 signal recipes_requested(station_id: String)
 
 const UiKit := preload("res://scripts/ui_kit.gd")
+const Juice := preload("res://scripts/juice.gd")
 
 var station_id := ""
+var _badge: Control          # how many unlocked recipes you could make now
 var _slots: Dictionary = {}   # chain id -> {"panel": Panel, "icon": TextureRect, "label": Label}
 
 
@@ -41,9 +43,18 @@ func setup(id: String) -> void:
 	left.add_child(title)
 	var recipes := Button.new()
 	recipes.text = "Recipes"
-	UiKit.style_button(recipes, "blue", 26, 18)
+	recipes.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	UiKit.style_button(recipes, "blue", 26, 14)
+	for state in ["normal", "hover", "pressed", "hover_pressed"]:
+		recipes.get_theme_stylebox(state).content_margin_left = 58
 	recipes.pressed.connect(func(): recipes_requested.emit(station_id))
 	left.add_child(recipes)
+	var book := Juice.picture("recipe_book", Vector2(66, 66))
+	book.position = Vector2(-8, -14)
+	recipes.add_child(book)
+	_badge = Juice.Badge.new(42.0)
+	recipes.add_child(_badge)
+	recipes.resized.connect(func(): _badge.place(Vector2(recipes.size.x - 26, -20)))
 
 	for chain in GameData.station_chains(id):
 		if not _sold_in_owned_shop(chain):
@@ -92,6 +103,19 @@ func _sold_in_owned_shop(chain: String) -> bool:
 
 
 func refresh() -> void:
+	var counts := GameState.holdings()
+	var makeable := 0
+	for dish in GameData.recipes_for_station(station_id):
+		if not GameState.recipe_unlocked(dish):
+			continue
+		var all := true
+		for ingredient in dish["ingredients"]:
+			if counts.get(ingredient, 0) <= 0:
+				all = false
+		if all:
+			makeable += 1
+	if _badge:
+		_badge.set_text(str(makeable) if makeable > 0 else "")
 	var filled: Dictionary = GameState.station_slots.get(station_id, {})
 	for chain in _slots:
 		var icon: TextureRect = _slots[chain]["icon"]
