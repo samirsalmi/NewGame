@@ -64,6 +64,7 @@ var _nav_stack: Array = []     # panels to go back to (Callables), newest last
 var _current_panel := Callable()  # rebuilds the open panel, for going back to it
 var _pending_panel := Callable()
 var _navigating := false
+var _level_panel_marker := Callable()   # the level panel waiting in the queue, if any
 var _clock := 0.0
 var _organize_glow: Control
 var _guide: Control             # the first-sale guide, while it runs
@@ -1671,61 +1672,63 @@ func _on_leveled_up(level: int, unlocks: Array, _gift_coins: int, _gift_energy: 
 	_refresh_rewards_button()
 	var build := func():
 		var body := VBoxContainer.new()
-		body.add_theme_constant_override("separation", 16)
+		body.add_theme_constant_override("separation", 18)
 		var news := VBoxContainer.new()
 		news.add_theme_constant_override("separation", 8)
 		for line in unlocks:
 			if line is Array:
-				news.add_child(Picto.row(line, Picto.fit_side(line, 760.0, 84.0), BROWN))
+				news.add_child(Picto.row(line, Picto.fit_side(line, 860.0, 90.0), BROWN))
 			else:
 				news.add_child(_label(str(line), 32))
 		if not unlocks.is_empty():
 			body.add_child(_card(news))
-		var claim := Button.new()
-		claim.name = "ClaimRewards"
-		UiKit.style_button(claim, "green", 34, 40)
-		claim.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		claim.custom_minimum_size = Vector2(240, 110)
-		var gift := Juice.picture("gift_box", Vector2(90, 90))
-		gift.set_anchors_preset(Control.PRESET_CENTER)
-		gift.offset_left = -45
-		gift.offset_right = 45
-		gift.offset_top = -48
-		gift.offset_bottom = 42
-		gift.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		claim.add_child(gift)
-		claim.pressed.connect(func(): _show_rewards())
-		body.add_child(claim)
-		_open_panel("Level %d!" % level, body)
+		_add_rewards_row(body)
+		_open_panel("Level %d!" % GameState.level, body)
 	if _overlay:
-		_panel_queue.append(build)
+		# A second level-up while a panel shows: one level panel covers both
+		if not _panel_queue.has(_level_panel_marker):
+			_panel_queue.append(build)
+			_level_panel_marker = build
 	else:
 		build.call()
 
 
-## The rewards panel: every level-up gift waiting, each with its own Claim
-## button. What isn't claimed stays for later, behind the gift button.
+## Every waiting reward in one row, the same kinds added together, and one
+## Claim button that takes them all.
+func _add_rewards_row(body: VBoxContainer) -> void:
+	var gifts := GameState.merged_rewards()
+	if gifts.is_empty():
+		return
+	var flow := HFlowContainer.new()
+	flow.alignment = FlowContainer.ALIGNMENT_CENTER
+	flow.add_theme_constant_override("h_separation", 28)
+	flow.add_theme_constant_override("v_separation", 16)
+	for r in gifts:
+		flow.add_child(Picto.row(GameState.reward_tokens(r), 96.0, GOLD))
+	body.add_child(_card(flow, 22))
+	var claim := Button.new()
+	claim.name = "ClaimRewards"
+	claim.text = "Claim"
+	UiKit.style_button(claim, "green", 44, 60)
+	claim.custom_minimum_size = Vector2(320, 112)
+	claim.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	claim.pressed.connect(func():
+		_sparkle_at(claim.get_global_rect().get_center())
+		GameState.claim_all_rewards()
+		_refresh_rewards_button()
+		_close_panel())
+	body.add_child(claim)
+
+
+## The rewards panel behind the gift on the level badge: the waiting rewards
+## in one row and one Claim button.
 func _show_rewards() -> void:
 	if GameState.rewards.is_empty():
 		_close_panel()
 		return
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 14)
-	for k in GameState.rewards.size():
-		var r: Dictionary = GameState.rewards[k]
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 16)
-		var pic := Picto.row(GameState.reward_tokens(r), 112.0, GOLD)
-		pic.alignment = BoxContainer.ALIGNMENT_BEGIN
-		pic.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(pic)
-		var button := _merge_button(func():
-			GameState.claim_reward(k)
-			_sparkle_at(row.get_global_rect().get_center())
-			_show_rewards(), "Claim")
-		button.custom_minimum_size = Vector2(210, 104)
-		row.add_child(button)
-		body.add_child(_card(row, 20))
+	body.add_theme_constant_override("separation", 18)
+	_add_rewards_row(body)
 	_open_panel("Rewards", body)
 
 

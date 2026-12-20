@@ -26,9 +26,8 @@
     "per_level": 0.05,
     "max": 0.6
   },
-  "xp_per_coin": 1.0,
   "level_gift_energy": 20,
-  "level_gift_coins_per_level": 10,
+  "level_gift_coins_per_level": 5,
   "compost_capacity": 100,
   "compost_points_by_tier": [
     5,
@@ -113,5 +112,6 @@
     80000
   ],
   "compost_prep_points": 20,
-  "station_pieces_per_level": 2
+  "station_pieces_per_level": 2,
+  "dish_coin_rate": 0.5
 }

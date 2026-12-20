@@ -488,7 +488,7 @@ func _test_customers() -> void:
 	check(GS.board[1] == "", "served item leaves the board")
 	check(GS.coins == 100 + price, "coins paid: %d" % GS.coins)
 	check(GS.order_of(0) == "", "seat empties after serving")
-	check(GS.level == 1 and GS.xp == price, "XP gained: %d" % GS.xp)
+	check(GS.level == 1 and GS.xp == 3, "a carrot (tier 3) gives 3 XP, got %d" % GS.xp)
 	check(float(GS.seats[0].get("arrive_at", 0)) > GS.now(), "next customer is on the way")
 	GS.seats[0]["arrive_at"] = GS.now() - 1.0
 	GS.catch_up()
@@ -500,12 +500,17 @@ func _test_customers() -> void:
 	var coins_before: int = GS.coins
 	var energy_before: int = GS.energy
 	GS.serve(1, 7)
-	# 66 XP: 15 for level 2, 25 for level 3, 26 of 35 towards level 4.
-	check(GS.coins == coins_before + 66, "the salad pays 66, got %d" % (GS.coins - coins_before))
+	# The salad gives 8 XP: exactly the 8 that level 1 needs.
+	check(GS.coins == coins_before + 33, "the salad pays half its 66, so 33, got %d" % (GS.coins - coins_before))
 	GS.claim_all_rewards()
-	check(GS.coins == coins_before + 66 + 20 + 30, "and the claimed level gifts 20 and 30, got %d" % (GS.coins - coins_before))
-	check(GS.level == 3 and GS.xp == 26, "salad's 66 XP gives level 3 and 26 XP, got level %d xp %d" % [GS.level, GS.xp])
-	check(GS.energy == energy_before + 40 and GS.bolts == 12, "two level gifts of 20 energy and 6 bolts")
+	check(GS.coins == coins_before + 33 + 10, "and the claimed level gift of 10, got %d" % (GS.coins - coins_before))
+	check(GS.level == 2 and GS.xp == 0, "the salad's 8 XP gives exactly one level, got level %d xp %d" % [GS.level, GS.xp])
+	check(GS.energy == energy_before + 20 and GS.bolts == 6, "one level gift of 20 energy and 6 bolts")
+	GS._add_xp(GD.xp_to_next(2) + GD.xp_to_next(3))
+	var merged: Array = GS.merged_rewards()
+	check(merged[0]["kind"] == "coins" and int(merged[0]["n"]) == 15 + 20 and merged.filter(func(r): return r["kind"] == "coins").size() == 1,
+			"two levels' coins show as one reward, 15 + 20 = 35")
+	GS.claim_all_rewards()
 
 	fresh()
 	GS.seats[0] = {"order": "onion", "look": 1}

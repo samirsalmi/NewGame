@@ -164,10 +164,20 @@ func value(id: String) -> float:
 ## What a customer pays: 150% of an item's value, or a dish's listed price.
 func order_price(id: String) -> int:
 	if dishes.has(id):
-		return int(dishes[id]["price"])
+		return maxi(1, int(round(float(dishes[id]["price"]) * float(rule("dish_coin_rate", 1.0)))))
 	if items.has(id):
 		return int(round(float(items[id]["value"]) * float(settings.get("order_share", 1.5))))
 	return 0
+
+
+## The XP an order gives: about the square root of a dish's full price (8 for
+## the first salad), or an ingredient's tier.
+func order_xp(id: String) -> int:
+	if dishes.has(id):
+		return maxi(1, int(round(sqrt(float(dishes[id]["price"])))))
+	if items.has(id):
+		return int(items[id]["tier"])
+	return 1
 
 
 ## The prep items and dishes a machine kind makes, lowest player level first.

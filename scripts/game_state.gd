@@ -1422,7 +1422,7 @@ func serve(seat: int, from: int) -> void:
 		return
 	board[from] = ""
 	var paid := GameData.order_price(order)
-	var gained := maxi(1, int(round(paid * float(rule("xp_per_coin", 1.0)))))
+	var gained := GameData.order_xp(order)
 	if seat == guide_seat:
 		if guide_practice:
 			paid = 0     # a practice round earns nothing
@@ -1587,6 +1587,33 @@ func claim_reward(index: int) -> void:
 func claim_all_rewards() -> void:
 	while not rewards.is_empty():
 		claim_reward(0)
+
+
+## The waiting rewards with the same kind added together (20 + 40 coins is
+## one 60-coin reward), coins, energy and bolts first.
+func merged_rewards() -> Array:
+	var order := ["coins", "energy", "bolts"]
+	var sums := {}
+	var extra: Array = []
+	for r in rewards:
+		var kind := str(r["kind"])
+		if kind in order:
+			sums[kind] = int(sums.get(kind, 0)) + int(r["n"])
+		elif kind == "part":
+			var found := false
+			for e in extra:
+				if e["kind"] == "part" and e["id"] == r["id"]:
+					e["n"] = int(e["n"]) + int(r["n"])
+					found = true
+			if not found:
+				extra.append(r.duplicate())
+		else:
+			extra.append(r.duplicate())
+	var list: Array = []
+	for kind in order:
+		if sums.has(kind):
+			list.append({"kind": kind, "n": sums[kind]})
+	return list + extra
 
 
 ## How many first pieces of a station a level-up to `at_level` gives: some
