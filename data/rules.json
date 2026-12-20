@@ -114,5 +114,37 @@
   "compost_prep_points": 20,
   "station_pieces_per_level": 2,
   "dish_coin_rate": 0.5,
-  "taps_cost_coins": false
+  "taps_cost_coins": false,
+  "fun_first_minutes": 10,
+  "fun_task_hours": 2.5,
+  "wheel_hours": 4,
+  "wheel_prizes": [
+    0,
+    5,
+    10,
+    20,
+    30,
+    50
+  ],
+  "wheel_weights": [
+    25,
+    25,
+    20,
+    15,
+    10,
+    5
+  ],
+  "request_energy": 35,
+  "crate_picks": 3,
+  "crate_prizes": [
+    "energy:15",
+    "energy:10",
+    "energy:10",
+    "energy:5",
+    "energy:5",
+    "coins:20",
+    "coins:10",
+    "none",
+    "none"
+  ]
 }

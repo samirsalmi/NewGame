@@ -31,6 +31,7 @@ func _ready() -> void:
 	_test_guide_rules()
 	await _test_screen()
 	await _test_pictures()
+	await _test_fun()
 	await _test_guide()
 	print("\n%d checks, %d failed" % [_checks, _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -328,6 +329,62 @@ func _test_stalls() -> void:
 
 
 # --- Workshop, market and bolts ----------------------------------------------
+
+func _test_fun() -> void:
+	section("energy tasks and the wheel")
+	fresh(5)
+	GS.wheel_at = GS.now() - 1.0
+	var before: int = GS.energy
+	var pick: int = GS.spin_wheel()
+	check(pick >= 0 and GS.energy == before + int(GS.wheel_prizes()[pick]), "a spin gives its wedge's energy (%d)" % (GS.energy - before))
+	check(not GS.wheel_ready() and GS.spin_wheel() == -1, "then the wheel waits for its next spin")
+	var total := 0
+	for w in GS.wheel_weights():
+		total += int(w)
+	check(total == 100 and GS.wheel_prizes().max() == 50 and GS.wheel_prizes().has(0), "the wheel gives nothing up to 50")
+	# The tasks take turns
+	GS.fun_at = GS.now() - 1.0
+	GS.fun_index = 0
+	check(GS.fun_kind() == "request" and GS.fun_ready(), "the first task is the neighbour's request")
+	GS.found["watermelon"] = true
+	GS.found["onion"] = true
+	var wanted: Array = GS.start_request()
+	check(wanted.size() >= 2 and wanted.size() <= 3, "the neighbour asks for 2 or 3 items")
+	check(not GS.request_filled() and not GS.give_request(), "they can't be given before they're on the board")
+	for k in wanted.size():
+		GS.board[k] = wanted[k]
+	before = GS.energy
+	check(GS.give_request() and GS.energy == before + 35 and GS.board[0] == "", "giving them takes them off the board for 35 energy")
+	check(GS.fun_kind() == "crates" and not GS.fun_ready(), "then the next task, lucky crates, waits its turn")
+	GS.fun_at = GS.now() - 1.0
+	var prizes: Array = GS.start_crates()
+	check(prizes.size() == 9, "9 crates")
+	before = GS.coins + GS.energy
+	for k in 4:
+		GS.open_crate(k)
+	check(GS.crates_opened.size() == 3 and GS.crate_picks_left() == 0, "only 3 crates open")
+	GS.finish_crates()
+	check(GS.fun_kind() == "catch", "then catch the fruit")
+	check(GS.round_energy(7) == 14 and GS.round_energy(40) == 40, "a round gives 2 energy a point, up to 40")
+	GS.fun_at = GS.now() - 1.0
+	GS.skip_fun()
+	check(GS.fun_kind() == "sort" and GS.fun_ready(), "skipping moves on to the next task at once")
+	# The play screens build
+	_main._show_fun()
+	await get_tree().process_frame
+	check(_main._overlay != null, "the fun panel opens")
+	_main._show_wheel()
+	await get_tree().process_frame
+	check(_main._overlay != null and _find_button(_main._overlay, "Spin") == null, "the wheel shows its wait after a spin")
+	_main._play_sort()
+	await get_tree().process_frame
+	var sorter: Control = _main._overlay.find_children("*", "Control", true, false).filter(func(c): return c.has_method("choose"))[0]
+	var item: String = sorter.current()
+	sorter.choose(GD.items[item]["chain"])
+	check(sorter.points() == 1, "the right basket scores a point")
+	_main._close_panel(false)
+	_main._nav_stack.clear()
+
 
 func _test_workshop() -> void:
 	section("workshop and market")

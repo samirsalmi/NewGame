@@ -47,6 +47,12 @@ var compost_fill := 0            # the compost bin's bar, 0 .. compost_capacity(
 var compost_bags := 0            # full bags waiting to be sold (used on the farm later)
 var guide_done := false          # the first-sale guide was finished or skipped
 var rewards: Array = []          # level-up rewards waiting to be claimed, one by one
+var fun_at := 0.0                # when the next small energy task is ready
+var fun_index := 0               # which kind of small task comes next (FUN_KINDS)
+var wheel_at := 0.0              # when the next free wheel spin is ready
+var request: Array = []          # what the neighbour asks for, while that task is open
+var crates: Array = []           # the 9 crates' contents, while that task is open
+var crates_opened: Array = []    # which crates the player opened
 var found: Dictionary = {}       # every item, prep item and dish the player has had (id -> true)
 
 # While the first-sale guide runs (not saved): what each stall kind drops
@@ -124,6 +130,12 @@ func new_game() -> void:
 	guide_done = false
 	found = {}
 	rewards = []
+	fun_at = now() + float(rule("fun_first_minutes", 10)) * 60.0
+	fun_index = 0
+	wheel_at = now()
+	request = []
+	crates = []
+	crates_opened = []
 	guide_drops = {}
 	guide_seat = -1
 	_fill_seats()
@@ -148,6 +160,8 @@ func save_game() -> void:
 		"guide_done": guide_done,
 		"found": found.keys(),
 		"rewards": rewards,
+		"fun_at": fun_at, "fun_index": fun_index, "wheel_at": wheel_at,
+		"request": request, "crates": crates, "crates_opened": crates_opened,
 	}
 	var file := FileAccess.open(save_path, FileAccess.WRITE)
 	if file == null:
@@ -222,6 +236,12 @@ func load_game() -> bool:
 	compost_fill = int(data.get("compost_fill", 0))
 	compost_bags = int(data.get("compost_bags", 0))
 	guide_done = bool(data.get("guide_done", true))
+	fun_at = float(data.get("fun_at", now()))
+	fun_index = int(data.get("fun_index", 0))
+	wheel_at = float(data.get("wheel_at", now()))
+	request = data.get("request", []).filter(func(id): return GameData.is_item(str(id)))
+	crates = data.get("crates", [])
+	crates_opened = data.get("crates_opened", []).map(func(k): return int(k))
 	rewards = []
 	for r in data.get("rewards", []):
 		if r is Dictionary and _valid_reward(r):
@@ -1537,6 +1557,179 @@ func _add_xp(amount: int) -> void:
 				rewards.append({"kind": "part", "id": GameData.machine_part(kind, 1), "n": pieces})
 		leveled_up.emit(level, unlocks_at(level), gift_coins, gift_energy, gift_bolts)
 	_fill_seats()
+
+
+# --- Small energy tasks and the wheel -------------------------------------------
+# Every few hours one small task is ready (they take turns, so it never gets
+# the same twice in a row), and a free wheel spin every few hours. Each gives
+# energy; the energy can go past the cap.
+
+const FUN_KINDS := ["request", "crates", "catch", "sort"]
+
+
+func fun_ready() -> bool:
+	return now() >= fun_at
+
+
+func wheel_ready() -> bool:
+	return now() >= wheel_at
+
+
+func fun_kind() -> String:
+	return FUN_KINDS[posmod(fun_index, FUN_KINDS.size())]
+
+
+func fun_seconds_left() -> int:
+	return maxi(0, int(ceil(fun_at - now())))
+
+
+func wheel_seconds_left() -> int:
+	return maxi(0, int(ceil(wheel_at - now())))
+
+
+## The task is done (or skipped): the next kind waits its turn.
+func finish_fun(gift_energy := 0) -> void:
+	if gift_energy > 0:
+		energy += gift_energy
+	fun_index += 1
+	fun_at = now() + float(rule("fun_task_hours", 2.5)) * 3600.0
+	request = []
+	crates = []
+	crates_opened = []
+	_changed()
+
+
+## Skips a task you can't do now: the next kind takes its place at once.
+func skip_fun() -> void:
+	fun_index += 1
+	request = []
+	crates = []
+	crates_opened = []
+	_changed()
+
+
+## The wheel's energy amounts and how likely each is, in the order of its
+## wedges clockwise from the top.
+func wheel_prizes() -> Array:
+	return rule("wheel_prizes", [0, 5, 10, 20, 30, 50]).map(func(n): return int(n))
+
+
+func wheel_weights() -> Array:
+	return rule("wheel_weights", [25, 25, 20, 15, 10, 5])
+
+
+## Spins the wheel: picks a wedge, gives its energy and starts the wait for
+## the next spin. Returns the wedge's index, or -1 when no spin is ready.
+func spin_wheel() -> int:
+	if not wheel_ready():
+		return -1
+	var weights := wheel_weights()
+	var total := 0.0
+	for w in weights:
+		total += float(w)
+	var roll := rng.randf() * total
+	var pick := weights.size() - 1
+	for k in weights.size():
+		roll -= float(weights[k])
+		if roll < 0.0:
+			pick = k
+			break
+	energy += int(wheel_prizes()[pick])
+	wheel_at = now() + float(rule("wheel_hours", 4)) * 3600.0
+	_changed()
+	return pick
+
+
+## The neighbour's request: 2 or 3 ingredients the player has found, from the
+## low tiers of their stalls' chains.
+func start_request() -> Array:
+	if not request.is_empty():
+		return request
+	var pool: Array = []
+	for kind in stall_kinds():
+		for chain in GameData.shops[kind]["chains"]:
+			for id in GameData.chain_items[chain]:
+				if GameData.tier(id) <= 3 and seen_state(id) == "found":
+					pool.append(id)
+	if pool.is_empty():
+		pool = ["watermelon", "onion"]
+	var count := 2 + rng.randi_range(0, 1)
+	request = []
+	for k in count:
+		request.append(pool[rng.randi_range(0, pool.size() - 1)])
+	_changed()
+	return request
+
+
+## True when every item the neighbour asks for is on the board.
+func request_filled() -> bool:
+	return not request.is_empty() and _covers(_board_items(), request)
+
+
+func _board_items() -> Array:
+	var list: Array = []
+	for i in open_cells:
+		if board[i] != "":
+			list.append(board[i])
+	return list
+
+
+## Hands the requested items over: they leave the board, and the energy comes.
+func give_request() -> bool:
+	if not request_filled():
+		return false
+	for id in request:
+		var cell := board.find(id)
+		if cell >= 0:
+			board[cell] = ""
+	finish_fun(int(rule("request_energy", 35)))
+	return true
+
+
+## The 9 crates: energy, a few coins, and two empty ones, shuffled.
+func start_crates() -> Array:
+	if crates.is_empty():
+		crates = rule("crate_prizes", ["energy:15", "energy:10", "energy:10", "energy:5", "energy:5",
+				"coins:20", "coins:10", "none", "none"]).duplicate()
+		for k in range(crates.size() - 1, 0, -1):
+			var j := rng.randi_range(0, k)
+			var t = crates[k]
+			crates[k] = crates[j]
+			crates[j] = t
+		crates_opened = []
+		_changed()
+	return crates
+
+
+func crate_picks_left() -> int:
+	return int(rule("crate_picks", 3)) - crates_opened.size()
+
+
+## Opens crate `k` and gives what is inside. After the last pick the task ends.
+func open_crate(k: int) -> String:
+	if crates.is_empty() or k < 0 or k >= crates.size() or crates_opened.has(k) or crate_picks_left() <= 0:
+		return ""
+	crates_opened.append(k)
+	var prize := str(crates[k])
+	match prize.get_slice(":", 0):
+		"energy":
+			energy += int(prize.get_slice(":", 1))
+		"coins":
+			coins += int(prize.get_slice(":", 1))
+	_changed()
+	return prize
+
+
+## Ends the crates task once its picks are used.
+func finish_crates() -> void:
+	if not crates.is_empty() and crate_picks_left() <= 0:
+		finish_fun()
+
+
+## Energy for a round of catch the fruit or sort the basket: 2 a point, up
+## to 40.
+static func round_energy(points: int) -> int:
+	return clampi(points * 2, 0, 40)
 
 
 # --- Level-up rewards ----------------------------------------------------------

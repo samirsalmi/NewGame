@@ -66,6 +66,22 @@ func _ready() -> void:
 				"menu": main._show_menu()
 				"item": main._show_item("carrot")
 				"dish": main._show_item("carrot_and_apple_salad")
+				"fun": main._show_fun()
+				"wheel": main._show_wheel()
+				"crates":
+					GS.fun_index = 1
+					GS.fun_at = GS.now() - 1
+					main._show_crates()
+				"request":
+					GS.fun_index = 0
+					GS.fun_at = GS.now() - 1
+					main._show_request()
+				"catch":
+					GS.fun_index = 2
+					main._play_catch()
+				"sort":
+					GS.fun_index = 3
+					main._play_sort()
 				"toast": main.show_toast("The board is full. Merge or serve to make room.")
 				"finale": main._on_guide_finished(true)
 				"thumb":

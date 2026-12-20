@@ -45,6 +45,8 @@ var _market_button: Control
 var _rewards_button: TextureButton
 var _rewards_count: Label
 var _workshop_button: Control
+var _fun_button: Control
+var _fun_badge: Control
 var _info: Control
 var _selected := -1             # the board cell whose item is selected, or -1
 var _level_number: Label
@@ -136,6 +138,7 @@ func _process(delta: float) -> void:
 		GameState.catch_up()
 		_refresh_top_bar()
 		_stall_dock.refresh()
+		_refresh_fun_button()
 
 
 # --- Building the screen ---------------------------------------------------
@@ -351,6 +354,11 @@ func _build_side_buttons() -> Control:
 	column.add_child(organize)
 	_workshop_button = _square_button("button_workshop", func(): _show_workshop())
 	column.add_child(_workshop_button)
+	_fun_button = _square_button("fun/task_board", func(): _show_fun())
+	_fun_badge = Juice.Badge.new(48.0)
+	_fun_button.add_child(_fun_badge)
+	_fun_button.resized.connect(func(): _fun_badge.place(Vector2(_fun_button.size.x - 40, -12)))
+	column.add_child(_fun_button)
 	_bin = CompostBinScript.new()
 	_bin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_bin.add_theme_stylebox_override("panel", _square_style())
@@ -394,6 +402,8 @@ func _square_button(art: String, on_press: Callable) -> Button:
 	for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		button.add_theme_stylebox_override(state, _square_style(state == "pressed" or state == "hover_pressed"))
 	var pic := Juice.picture(art, Vector2(SQUARE_BUTTON - 24, SQUARE_BUTTON - 24))
+	if art.begins_with("fun/"):
+		pic.texture = load("res://assets/ui/%s.png" % art)
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(pic)
 	button.resized.connect(func(): pic.position = (button.size - pic.size) / 2.0)
@@ -1751,6 +1761,279 @@ func _show_rewards() -> void:
 
 func _sparkle_at(at: Vector2) -> void:
 	Juice.sparkle_burst(_fx, at, 10, 140.0, 50.0)
+
+
+# --- Small energy tasks and the wheel --------------------------------------------
+
+const CatchGameScript := preload("res://scripts/catch_game.gd")
+const SortGameScript := preload("res://scripts/sort_game.gd")
+const FUN_ICON := {"request": "request_note", "crates": "crate_closed", "catch": "basket_catch", "sort": "basket_red"}
+const FUN_NAME := {"request": "Neighbour", "crates": "Lucky crates", "catch": "Catch the fruit", "sort": "Sort the basket"}
+
+
+func _fun_picture(name: String, side: float) -> TextureRect:
+	var pic := TextureRect.new()
+	pic.texture = load("res://assets/ui/fun/%s.png" % name)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.custom_minimum_size = Vector2(side, side)
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return pic
+
+
+## The fun button shows a "!" while a task or a spin is ready.
+func _refresh_fun_button() -> void:
+	if _fun_badge:
+		_fun_badge.set_text("!" if GameState.fun_ready() or GameState.wheel_ready() else "")
+
+
+## The fun panel: the wheel and the small task, each ready or with its wait.
+func _show_fun() -> void:
+	_remember(func(): _show_fun())
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 18)
+	body.add_child(_fun_row(_fun_picture("wheel", 130), "Wheel", ["energy:0-50"], GameState.wheel_ready(),
+			GameState.wheel_seconds_left(), "Spin", func(): _go(func(): _show_wheel())))
+	var kind := GameState.fun_kind()
+	var gift: Array = ["energy:+%d" % int(GameState.rule("request_energy", 35))] if kind == "request" else \
+			(["energy:+5-15", "coin:+10-20"] if kind == "crates" else ["energy:+40"])
+	body.add_child(_fun_row(_fun_picture(FUN_ICON[kind], 130), FUN_NAME[kind], gift, GameState.fun_ready(),
+			GameState.fun_seconds_left(), "Play", func(): _go(func(): _start_fun())))
+	_open_panel("Fun", body)
+
+
+func _fun_row(pic: Control, name: String, gift: Array, ready: bool, wait: int, verb: String, play: Callable) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 18)
+	row.add_child(pic)
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.alignment = BoxContainer.ALIGNMENT_CENTER
+	info.add_child(_title(name, 36, BROWN, false))
+	var line := Picto.row(gift, 54.0, GOLD)
+	line.alignment = BoxContainer.ALIGNMENT_BEGIN
+	info.add_child(line)
+	row.add_child(info)
+	if ready:
+		var button := _merge_button(play, verb)
+		button.custom_minimum_size = Vector2(190, 100)
+		row.add_child(button)
+	else:
+		row.add_child(Picto.row(["clock", "t:" + GameState.time_text(wait)], 56.0, SOFT))
+	return _card(row, 20)
+
+
+func _start_fun() -> void:
+	match GameState.fun_kind():
+		"request":
+			_show_request()
+		"crates":
+			_show_crates()
+		"catch":
+			_play_catch()
+		"sort":
+			_play_sort()
+
+
+## The spinning wheel: tap Spin, it turns and stops on a wedge, and its
+## energy is yours. One free spin every few hours.
+func _show_wheel() -> void:
+	_remember(func(): _show_wheel())
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 16)
+	var stage := Control.new()
+	stage.custom_minimum_size = Vector2(620, 700)
+	stage.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var stand := _fun_picture("wheel_stand", 520)
+	stand.position = Vector2(50, 200)
+	stage.add_child(stand)
+	var wheel := _fun_picture("wheel", 560)
+	wheel.position = Vector2(30, 40)
+	wheel.pivot_offset = Vector2(280, 280)
+	stage.add_child(wheel)
+	var prizes := GameState.wheel_prizes()
+	for k in prizes.size():
+		var angle := deg_to_rad(60.0 * k)
+		var at := Vector2(280, 280) + Vector2(sin(angle), -cos(angle)) * 168.0
+		var mark: Control
+		if int(prizes[k]) == 0:
+			mark = _fun_picture("dust_puff", 104)
+		else:
+			mark = Picto.row(["energy:%d" % int(prizes[k])], 74.0, BROWN, true)
+		mark.position = at - Vector2(48, 40)
+		mark.pivot_offset = Vector2(48, 40)
+		mark.rotation = angle
+		wheel.add_child(mark)
+	var hub := _fun_picture("wheel_hub", 120)
+	hub.position = Vector2(30 + 280 - 60, 40 + 280 - 60)
+	stage.add_child(hub)
+	var pointer := _fun_picture("wheel_pointer", 130)
+	pointer.position = Vector2(30 + 280 - 65, -40)
+	stage.add_child(pointer)
+	body.add_child(stage)
+	var bottom := CenterContainer.new()
+	if GameState.wheel_ready():
+		var spin := _merge_button(func(): pass, "Spin")
+		spin.custom_minimum_size = Vector2(280, 110)
+		spin.pressed.connect(func():
+			spin.disabled = true
+			var pick := GameState.spin_wheel()
+			if pick < 0:
+				return
+			var target := TAU * 5.0 + deg_to_rad(fposmod(-60.0 * pick, 360.0))
+			var t := wheel.create_tween()
+			t.tween_property(wheel, "rotation", target, 3.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			t.tween_callback(func():
+				var won := int(prizes[pick])
+				if won > 0:
+					Juice.sparkle_burst(_fx, pointer.get_global_rect().get_center(), 12, 160.0, 60.0)
+					show_toast("+%d energy" % won)
+				else:
+					show_toast("Nothing this time. The next spin is in %s." % GameState.time_text(GameState.wheel_seconds_left()))
+				_refresh_top_bar()
+				_refresh_fun_button()))
+		bottom.add_child(spin)
+	else:
+		bottom.add_child(Picto.row(["clock", "t:" + GameState.time_text(GameState.wheel_seconds_left())], 64.0, SOFT))
+	body.add_child(bottom)
+	_open_panel("Wheel", body)
+
+
+## The neighbour asks for a few ingredients from the board.
+func _show_request() -> void:
+	_remember(func(): _show_request())
+	var wanted := GameState.start_request()
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 18)
+	var note := _fun_picture("request_note", 200)
+	note.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	body.add_child(note)
+	var counts := GameState.holdings()
+	var tiles: Array = []
+	for id in wanted:
+		var tile := _link_tile(id, _link_to_item(id))
+		if counts.get(id, 0) > 0:
+			var tick := GlyphScript.new("check", 46.0)
+			tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			tick.position = Vector2(-16, tile.get_child(0).custom_minimum_size.y - 30)
+			tile.get_child(0).add_child(tick)
+		tiles.append(tile)
+	body.add_child(_card(_tile_grid(tiles, 3), 20))
+	body.add_child(Picto.row(["=", "energy:+%d" % int(GameState.rule("request_energy", 35))], 70.0, GOLD))
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 24)
+	var give := _merge_button(func():
+		if GameState.give_request():
+			show_toast("+%d energy" % int(GameState.rule("request_energy", 35)))
+			_nav_stack.clear()
+			_close_panel(), "Give")
+	give.custom_minimum_size = Vector2(220, 100)
+	give.disabled = not GameState.request_filled()
+	buttons.add_child(give)
+	var skip := Button.new()
+	skip.text = "Skip"
+	UiKit.style_button(skip, "blue", 34, 30)
+	skip.custom_minimum_size = Vector2(180, 100)
+	skip.pressed.connect(func():
+		GameState.skip_fun()
+		_show_fun())
+	buttons.add_child(skip)
+	body.add_child(buttons)
+	_open_panel(FUN_NAME["request"], body)
+
+
+## Lucky crates: open 3 of the 9 for what is inside.
+func _show_crates() -> void:
+	_remember(func(): _show_crates())
+	var prizes := GameState.start_crates()
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 18)
+	body.add_child(Picto.row(["tap", "t:x%d" % maxi(0, GameState.crate_picks_left())], 70.0, BROWN))
+	var tiles: Array = []
+	for k in prizes.size():
+		var tile := PanelContainer.new()
+		var style := _indent_style()
+		UiKit.margins(style, 10, 10)
+		tile.add_theme_stylebox_override("panel", style)
+		tile.custom_minimum_size = Vector2(230, 230)
+		var opened: bool = GameState.crates_opened.has(k)
+		var shown := opened or GameState.crate_picks_left() <= 0
+		var prize := str(prizes[k])
+		var box := VBoxContainer.new()
+		box.alignment = BoxContainer.ALIGNMENT_CENTER
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var art := "crate_closed"
+		if shown:
+			art = "crate_open" if prize == "none" or prize.begins_with("coins") else "crate_bolts"
+		var pic := _fun_picture(art, 150)
+		pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		if shown and not opened:
+			pic.modulate = Color(1, 1, 1, 0.45)
+		box.add_child(pic)
+		if shown:
+			var token := "dust" if prize == "none" else prize.replace("coins:", "coin:+").replace("energy:", "energy:+")
+			box.add_child(Picto.row(["no"] if token == "dust" else [token], 44.0, GOLD))
+		tile.add_child(box)
+		if not shown:
+			var index := k
+			tile.gui_input.connect(func(event: InputEvent):
+				if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+					var got := GameState.open_crate(index)
+					if got != "":
+						Juice.sparkle_burst(_fx, tile.get_global_rect().get_center(), 8, 120.0, 50.0)
+						_show_crates())
+		tiles.append(tile)
+	body.add_child(_tile_grid(tiles, 3))
+	if GameState.crate_picks_left() <= 0:
+		var done := _merge_button(func():
+			GameState.finish_crates()
+			_nav_stack.clear()
+			_close_panel(), "Done")
+		done.custom_minimum_size = Vector2(240, 100)
+		done.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		body.add_child(done)
+	_open_panel(FUN_NAME["crates"], body)
+
+
+## The ingredients that fall in catch the fruit: the low tiers of the
+## player's stalls' main chains.
+func _catch_items() -> Array:
+	var list: Array = []
+	for kind in GameState.stall_kinds():
+		var chain: String = GameData.shops[kind]["main_chain"]
+		for id in GameData.chain_items[chain].slice(0, 3):
+			list.append(id)
+	return list
+
+
+func _play_catch() -> void:
+	var body := VBoxContainer.new()
+	var game := CatchGameScript.new(_catch_items())
+	game.finished.connect(func(points: int): _end_round(points, "catch"))
+	body.add_child(game)
+	_open_panel(FUN_NAME["catch"], body)
+
+
+func _play_sort() -> void:
+	var body := VBoxContainer.new()
+	var game := SortGameScript.new(["fruit", "vegetables", "herbs"])
+	game.finished.connect(func(points: int): _end_round(points, "sort"))
+	body.add_child(game)
+	_open_panel(FUN_NAME["sort"], body)
+
+
+## A timed round ended: its energy, then the panel closes.
+func _end_round(points: int, kind: String) -> void:
+	if GameState.fun_kind() != kind:
+		return
+	var gift := GameState.round_energy(points)
+	GameState.finish_fun(gift)
+	show_toast("%d caught: +%d energy" % [points, gift] if kind == "catch" else "%d sorted: +%d energy" % [points, gift])
+	_refresh_top_bar()
+	_refresh_fun_button()
+	_nav_stack.clear()
+	_close_panel()
 
 
 # --- The first-sale guide ------------------------------------------------------

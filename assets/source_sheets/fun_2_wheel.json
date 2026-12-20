@@ -1,0 +1,20 @@
+{
+ "grid": [
+  2,
+  2
+ ],
+ "items": [
+  {
+   "dest": "ui/fun/wheel.png"
+  },
+  {
+   "dest": "ui/fun/wheel_pointer.png"
+  },
+  {
+   "dest": "ui/fun/wheel_hub.png"
+  },
+  {
+   "dest": "ui/fun/wheel_stand.png"
+  }
+ ]
+}
