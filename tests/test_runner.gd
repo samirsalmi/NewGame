@@ -914,6 +914,24 @@ func _test_pictures() -> void:
 		_main._close_panel(false)
 	_main._info.show_item("apple")
 	check(_longest_words(_main._info) <= 1, "the info ribbon shows pictures, not words")
+	# Linked panels: a dish's ingredient opens that item, Back returns to the dish
+	_main._show_item("carrot_and_apple_salad")
+	await get_tree().create_timer(0.4).timeout
+	var dish_title: String = _panel_title()
+	var lemon_tile: Control = _tile_with(_main._overlay, "lemon")
+	check(lemon_tile != null, "the salad's panel shows the lemon as a tile")
+	if lemon_tile:
+		await _tap(lemon_tile)
+		await get_tree().create_timer(0.4).timeout
+		check(_panel_title() == "Lemon", "tapping the lemon opens the lemon's panel, got %s" % _panel_title())
+		var back: Button = _main._overlay.find_child("Back", true, false)
+		check(back != null, "a linked panel has a Back button")
+		if back:
+			await _tap(back)
+			await get_tree().create_timer(0.4).timeout
+			check(_panel_title() == dish_title, "Back returns to the salad")
+	_main._close_panel(false)
+	_main._nav_stack.clear()
 
 
 func _inside_scroll(node: Node) -> bool:
@@ -923,6 +941,24 @@ func _inside_scroll(node: Node) -> bool:
 			return true
 		p = p.get_parent()
 	return false
+
+
+func _panel_title() -> String:
+	if _main._overlay == null:
+		return ""
+	for label in _main._overlay.find_children("*", "Label", true, false):
+		if label.get_theme_font_size("font_size") >= 46:
+			return label.text
+	return ""
+
+
+## The tile in `node` whose picture is the item `id`.
+func _tile_with(node: Node, id: String) -> Control:
+	var tex := GameData.texture(id)
+	for pic in node.find_children("*", "TextureRect", true, false):
+		if pic.texture == tex and pic.get_parent() is PanelContainer and pic.get_parent().custom_minimum_size.x >= 150.0:
+			return pic.get_parent()
+	return null
 
 
 func _wordiest(node: Node) -> String:

@@ -25,8 +25,10 @@ const CREAM := Color("fff4dc")
 const PILL_HEIGHT := 104.0           # the pill art's own height
 const PILL_KNOB := Vector2(51, 50)   # centre of the round knob at the pill art's left end
 const PILL_ICON := 80.0
-const PANEL_WIDTH := 940.0
+const PANEL_WIDTH := 1040.0
 const CLOSE_SIDE := 104.0
+const TILE_SIDE := 196.0
+const MARKET_CARD := Vector2(286, 390)    # one card in the market's rows of three              # the big tiles in item, dish and station panels
 const CLIP_SIZE := Vector2(66, 205)   # the frame's red side clip, at its own size
 const SOFT := Color("8a6a4f")        # quieter brown text in panels
 const GOLD := Color("a5650f")        # prices and gifts in panels
@@ -55,6 +57,10 @@ var _toast_tween: Tween
 var _overlay: Control
 var _fx: Control                # flying coins, floating text, confetti
 var _panel_queue: Array = []   # Callables that build the next panel to show
+var _nav_stack: Array = []     # panels to go back to (Callables), newest last
+var _current_panel := Callable()  # rebuilds the open panel, for going back to it
+var _pending_panel := Callable()
+var _navigating := false
 var _clock := 0.0
 var _organize_glow: Control
 var _guide: Control             # the first-sale guide, while it runs
@@ -615,6 +621,10 @@ func _on_cell_tapped(index: int) -> void:
 ## X on its top-right corner. A tap outside it, or the X, closes it.
 func _open_panel(title: String, body: Control) -> void:
 	_close_panel(false)
+	if not _navigating:
+		_nav_stack.clear()
+	_current_panel = _pending_panel
+	_pending_panel = Callable()
 	_overlay = Control.new()
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_overlay.z_index = 50   # over the bouncing badges and ready ticks
@@ -625,6 +635,7 @@ func _open_panel(title: String, body: Control) -> void:
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.gui_input.connect(func(event: InputEvent):
 		if event is InputEventMouseButton and not event.pressed:
+			_nav_stack.clear()
 			_close_panel())
 	_overlay.add_child(dim)
 
@@ -639,6 +650,8 @@ func _open_panel(title: String, body: Control) -> void:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(PANEL_WIDTH, 0)
 	var frame := Juice.box("panel_frame", 100, 50)
+	frame.content_margin_left = 62
+	frame.content_margin_right = 62
 	frame.content_margin_top = 112       # room under the title ribbon
 	frame.content_margin_bottom = 96
 	panel.add_theme_stylebox_override("panel", frame)
@@ -676,12 +689,27 @@ func _open_panel(title: String, body: Control) -> void:
 	close.ignore_texture_size = true
 	close.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
 	close.size = Vector2(CLOSE_SIDE, CLOSE_SIDE)
-	close.pressed.connect(_close_panel)
+	close.pressed.connect(func():
+		_nav_stack.clear()
+		_close_panel())
 	close.button_down.connect(func():
 		close.pivot_offset = close.size / 2.0
 		close.scale = Vector2(0.88, 0.88))
 	close.button_up.connect(func(): close.scale = Vector2.ONE)
 	holder.add_child(close)
+	if not _nav_stack.is_empty():
+		# Back to the panel this one was opened from (an item, a dish, a station)
+		var back := Button.new()
+		back.name = "Back"
+		UiKit.style_button(back, "blue", 30, 14)
+		back.custom_minimum_size = Vector2(CLOSE_SIDE, CLOSE_SIDE - 12)
+		var arrow := GlyphScript.new("back", 56.0, Color.WHITE)
+		arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		back.add_child(arrow)
+		back.resized.connect(func(): arrow.position = (back.size - arrow.size) / 2.0 - Vector2(0, 4))
+		back.pressed.connect(_go_back)
+		back.position = Vector2(-22, -30)
+		holder.add_child(back)
 
 	holder.modulate.a = 0.0
 	get_tree().process_frame.connect(_fit_panel.bind(holder, panel, scroll, body, ribbon, close, clips), CONNECT_ONE_SHOT)
@@ -702,7 +730,7 @@ static func pass_presses(node: Node) -> void:
 func _fit_panel(holder: Variant, panel: Variant, scroll: Variant, body: Variant, ribbon: Variant, close: Variant, clips: Array) -> void:
 	if not is_instance_valid(holder) or not holder.is_inside_tree():
 		return
-	var room := int(size.y) - 520    # keeps the frame clear of the screen's edges
+	var room := int(size.y) - 420    # keeps the frame clear of the screen's edges
 	scroll.custom_minimum_size.y = clampi(int(body.get_combined_minimum_size().y) + 10, 120, maxi(400, room))
 	panel.reset_size()
 	var panel_size: Vector2 = panel.get_combined_minimum_size()
@@ -722,6 +750,32 @@ func _fit_panel(holder: Variant, panel: Variant, scroll: Variant, body: Variant,
 	var tween: Tween = holder.create_tween().set_parallel()
 	tween.tween_property(holder, "modulate:a", 1.0, 0.15)
 	tween.tween_property(holder, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Remembers how to rebuild the panel about to open, so a linked panel can
+## come back to it.
+func _remember(rebuild: Callable) -> void:
+	_pending_panel = rebuild
+
+
+## Opens a linked panel (a tap on an item, a dish or a station inside a panel),
+## keeping the one open now to go back to.
+func _go(open: Callable) -> void:
+	if _overlay and _current_panel.is_valid():
+		_nav_stack.append(_current_panel)
+	_navigating = true
+	open.call()
+	_navigating = false
+
+
+func _go_back() -> void:
+	if _nav_stack.is_empty():
+		_close_panel()
+		return
+	var previous: Callable = _nav_stack.pop_back()
+	_navigating = true
+	previous.call()
+	_navigating = false
 
 
 func _close_panel(show_next := true) -> void:
@@ -800,40 +854,196 @@ func _picture(id: String, side: int) -> TextureRect:
 
 
 func _show_item(id: String) -> void:
+	_remember(func(): _show_item(id))
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 16)
-	var big := _picture(id, 240)
-	big.material = Juice.shine_material()
-	big.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	body.add_child(big)
-	# What it makes (two merge into the next) or how it is made, in pictures
-	var facts: Array = []
+	body.add_theme_constant_override("separation", 18)
+	var photo := _picture(id, 260)
+	photo.material = Juice.shine_material()
+	var photo_card := _card(photo, 18)
+	photo_card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	body.add_child(photo_card)
 	if GameData.is_item(id):
-		facts.append(Picto.merge(id))
-	else:
-		facts.append(Picto.recipe(id, true))
-	var lines := VBoxContainer.new()
-	lines.add_theme_constant_override("separation", 22)
-	for tokens in facts:
-		lines.add_child(Picto.row(tokens, Picto.fit_side(tokens, 820.0, 130.0), BROWN))
-	body.add_child(_card(lines, 22))
-	if GameData.is_item(id):
-		# The chain so far: found items, the next one as a shadow, the rest locked
+		# What two of it make, then the chain so far, where it is sold and
+		# what it goes into
+		var merge := Picto.merge(id)
+		body.add_child(_card(Picto.row(merge, Picto.fit_side(merge, 880.0, 120.0), BROWN), 18))
+		body.add_child(_section_title("Chain"))
 		var chain: String = GameData.items[id]["chain"]
-		var chain_row := HFlowContainer.new()
-		chain_row.alignment = FlowContainer.ALIGNMENT_CENTER
-		chain_row.add_theme_constant_override("h_separation", 10)
-		chain_row.add_theme_constant_override("v_separation", 10)
-		var items: Array = GameData.chain_items[chain]
-		for k in items.size():
-			var other: String = items[k]
-			if k > 0:
-				var arrow := GlyphScript.new("arrow", 30.0, SOFT)
-				arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-				chain_row.add_child(arrow)
-			chain_row.add_child(_seen_slot(other, 100))
-		body.add_child(chain_row)
+		var tiles: Array = []
+		for other in GameData.chain_items[chain]:
+			var state := GameState.seen_state(other)
+			var tap := _link_to_item(other) if state == "found" and other != id else Callable()
+			tiles.append(_link_tile(Picto.seen(other), tap, other == id))
+		body.add_child(_tile_grid(tiles))
+		var shop: String = GameData.chains[chain]["shop"]
+		body.add_child(_section_title("Sold at"))
+		var owned := GameState.stalls_of(shop)
+		var stall_tap := _link_to_stall(int(owned[0]["uid"])) if not owned.is_empty() else Callable()
+		var stall_tile := _link_tile("stall:" + shop if not owned.is_empty() else "shadow:stall:" + shop, stall_tap)
+		var stall_row := HBoxContainer.new()
+		stall_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		stall_row.add_theme_constant_override("separation", 20)
+		stall_row.add_child(stall_tile)
+		stall_row.add_child(_title(str(GameData.shops[shop]["name"]), 36, BROWN, false))
+		body.add_child(stall_row)
+	else:
+		body.add_child(_section_title("How to make"))
+		body.add_child(_how_to_make(id))
+	_add_used_in(body, id)
 	_open_panel(GameData.display_name(id), body)
+
+
+## A dish or prep item's recipe: its ingredients as tiles (tap one to see
+## it), then the station, the cooking time and the result.
+func _how_to_make(id: String) -> Control:
+	var r: Dictionary = GameData.entry(id)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 20)
+	var counts := GameState.holdings()
+	var tiles: Array = []
+	for ingredient in r["ingredients"]:
+		var tile := _link_tile(ingredient, _link_to_item(ingredient))
+		if counts.get(ingredient, 0) > 0:
+			var tick := GlyphScript.new("check", 46.0)
+			tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var pic_side: Vector2 = tile.get_child(0).custom_minimum_size
+			tick.position = Vector2(-16, pic_side.y - 30)
+			tile.get_child(0).add_child(tick)
+		tiles.append(tile)
+	column.add_child(_tile_grid(tiles))
+	var kind: String = r["machine"]
+	var line := HBoxContainer.new()
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.add_theme_constant_override("separation", 18)
+	line.add_child(_link_tile("machine:%s:%d" % [kind, int(r["machine_level"])], _link_to_station(kind)))
+	var timing := VBoxContainer.new()
+	timing.alignment = BoxContainer.ALIGNMENT_CENTER
+	timing.add_child(Picto.row(["clock", "t:" + GameState.time_text(GameData.recipe_seconds(id, 1))], 52.0, BROWN))
+	timing.add_child(Picto.row([">"], 80.0, Color("4aa82a")))
+	line.add_child(timing)
+	var result := _link_tile(id, Callable(), true)
+	line.add_child(result)
+	column.add_child(_card(line, 20))
+	if GameData.is_dish(id):
+		column.add_child(Picto.row(["coin:%d" % int(r["price"])], 70.0, GOLD))
+	return _card(column, 20)
+
+
+## "Used in": the dishes and prep items the player knows that take `id`.
+func _add_used_in(body: VBoxContainer, id: String) -> void:
+	var tiles: Array = []
+	for recipe_id in GameData.used_in(id):
+		if GameState.recipe_known(GameData.entry(recipe_id)):
+			tiles.append(_link_tile(recipe_id, _link_to_item(recipe_id)))
+	if tiles.is_empty():
+		return
+	body.add_child(_section_title("Used in"))
+	body.add_child(_tile_grid(tiles))
+
+
+## A big square tile with a picture. With `on_tap`, a small blue "i" shows on
+## its corner and a tap (not a scroll) opens what it links to.
+func _link_tile(token: String, on_tap: Callable, highlight := false, side := TILE_SIDE) -> PanelContainer:
+	var tile := PanelContainer.new()
+	var style := UiKit.box(Color("f7e7c6") if not highlight else Color("fff3c4"), 26, 0, 4 if highlight else 2,
+			Color("e0a526") if highlight else Color(HONEY, 0.55))
+	UiKit.margins(style, 14, 14)
+	tile.add_theme_stylebox_override("panel", style)
+	tile.custom_minimum_size = Vector2(side, side)
+	var pic := Picto.make(token, side - 52.0, BROWN)
+	pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tile.add_child(pic)
+	if on_tap.is_valid():
+		var dot := Panel.new()
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dot.add_theme_stylebox_override("panel", UiKit.box(Color("2f9be8"), 24, 0, 3, Color.WHITE))
+		dot.size = Vector2(48, 48)
+		var letter := UiKit.label("i", 32, Color.WHITE, true)
+		letter.add_theme_color_override("font_outline_color", Color("15528a"))
+		letter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		letter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		letter.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		dot.add_child(letter)
+		# On the picture, not the tile: the tile would stretch it over everything
+		pic.add_child(dot)
+		dot.position = Vector2(maxf(pic.custom_minimum_size.x, pic.size.x) - 22, -30)
+		pic.resized.connect(func(): dot.position = Vector2(maxf(pic.custom_minimum_size.x, pic.size.x) - 22, -30))
+		var pressed_at := [Vector2.INF]
+		tile.gui_input.connect(func(event: InputEvent):
+			if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+				if event.pressed:
+					pressed_at[0] = event.global_position
+				elif pressed_at[0] != Vector2.INF and event.global_position.distance_to(pressed_at[0]) < 24.0:
+					pressed_at[0] = Vector2.INF
+					on_tap.call())
+	return tile
+
+
+func _link_to_item(id: String) -> Callable:
+	return func(): _go(func(): _show_item(id))
+
+
+func _link_to_station(kind: String) -> Callable:
+	return func(): _go(func(): _show_station(kind))
+
+
+func _link_to_stall(uid: int) -> Callable:
+	return func(): _go(func(): _show_shop_info(uid))
+
+
+## Tiles in rows of four, centred.
+func _tile_grid(tiles: Array, columns := 4) -> Control:
+	var centre := CenterContainer.new()
+	var grid := GridContainer.new()
+	grid.columns = mini(columns, maxi(1, tiles.size()))
+	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("v_separation", 18)
+	for tile in tiles:
+		grid.add_child(tile)
+	centre.add_child(grid)
+	return centre
+
+
+## A station by kind: the player's first one if they have it, otherwise its
+## levels and what it makes.
+func _show_station(kind: String) -> void:
+	var owned := GameState.machines_of(kind)
+	if not owned.is_empty():
+		_show_machine(int(owned[0]["uid"]))
+		return
+	_remember(func(): _show_station(kind))
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 18)
+	var head := Picto.make("station:" + kind, 180.0, BROWN)
+	head.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	body.add_child(head)
+	_add_station_book(body, kind, 0)
+	_open_panel(str(GameData.machines[kind]["name"]), body)
+
+
+## A station's levels (the ones reached, the next as a shadow, the rest
+## locked) and what it makes (recipes the player knows; the rest locked).
+func _add_station_book(body: VBoxContainer, kind: String, reached: int) -> void:
+	body.add_child(_section_title("Levels"))
+	var levels: Array = []
+	for lv in range(1, GameData.max_machine_level() + 1):
+		var token := "machine:%s:%d" % [kind, lv]
+		if lv > reached + 1:
+			token = "unknown"
+		elif lv == reached + 1:
+			token = "shadow:" + token
+		levels.append(_link_tile(token, Callable(), lv == reached, 160.0))
+	body.add_child(_tile_grid(levels, 5))
+	body.add_child(_section_title("Use it to make"))
+	var tiles: Array = []
+	for recipe in GameData.recipes_for(kind):
+		var rid: String = recipe["id"]
+		if GameState.recipe_known(recipe):
+			tiles.append(_link_tile(rid, _link_to_item(rid)))
+		else:
+			tiles.append(_link_tile("unknown", Callable()))
+	body.add_child(_tile_grid(tiles))
 
 
 ## A machine opened: what is in it (tap one to put it back on the board), what
@@ -843,13 +1053,14 @@ func _show_machine(uid: int) -> void:
 	if m.is_empty():
 		return
 	var kind: String = m["kind"]
+	_remember(func(): _show_machine(uid))
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 20)
 	# The machine with its level, and how fast that level is
 	var head := HBoxContainer.new()
 	head.alignment = BoxContainer.ALIGNMENT_CENTER
 	head.add_theme_constant_override("separation", 20)
-	head.add_child(Picto.make("machine:%s:%d" % [kind, int(m["level"])], 130.0, BROWN))
+	head.add_child(Picto.make("machine:%s:%d" % [kind, int(m["level"])], 170.0, BROWN))
 	var speeds: Array = GameState.rule("machine_speed", [1.0])
 	head.add_child(Picto.row(["clock", "t:x%s" % _speed_text(float(speeds[int(m["level"]) - 1]))], 60.0, BROWN))
 	body.add_child(head)
@@ -906,7 +1117,10 @@ func _show_machine(uid: int) -> void:
 				GameState.machine_start(uid)
 				_close_panel())
 			body.add_child(start)
-	body.add_child(_book_button(func(): _show_recipes(kind, int(m["level"]))))
+	var best := 0
+	for other in GameState.machines_of(kind):
+		best = maxi(best, int(other["level"]))
+	_add_station_book(body, kind, best)
 	_open_panel(str(GameData.machines[kind]["name"]), body)
 
 
@@ -982,6 +1196,7 @@ func _show_shop_info(uid: int) -> void:
 	if s.is_empty():
 		return
 	var kind: String = s["kind"]
+	_remember(func(): _show_shop_info(uid))
 	var shop: Dictionary = GameData.shops[kind]
 	var stall_level := int(s["level"])
 	var body := VBoxContainer.new()
@@ -1005,8 +1220,10 @@ func _show_shop_info(uid: int) -> void:
 			var part := VBoxContainer.new()
 			part.add_theme_constant_override("separation", 2)
 			var chance := float(odds[k]) * share
-			part.add_child(_seen_slot(list[k], 100))
-			var mark := _title("%d%%" % maxi(1, int(round(chance * 100.0))) if chance > 0.0 else " ", 24, GOLD, false)
+			var item: String = list[k]
+			var tap := _link_to_item(item) if GameState.seen_state(item) == "found" else Callable()
+			part.add_child(_link_tile(Picto.seen(item), tap))
+			var mark := _title("%d%%" % maxi(1, int(round(chance * 100.0))) if chance > 0.0 else " ", 30, GOLD, false)
 			mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			part.add_child(mark)
 			row.add_child(part)
@@ -1022,43 +1239,63 @@ func _show_shop_info(uid: int) -> void:
 func _show_market() -> void:
 	GameState.catch_up()
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 16)
+	body.add_theme_constant_override("separation", 18)
+	var cards: Array = []
 	var pack_price := GameState.energy_pack_price()
-	body.add_child(_store_row(["energy:+%d" % int(GameState.rule("energy_pack_amount", 20))],
+	cards.append(_store_row(["energy:+%d" % int(GameState.rule("energy_pack_amount", 20))],
 			[">", "coin:%d" % (pack_price * 2)], pack_price, func(): GameState.buy_energy_pack(), false, "Energy"))
 	if GameState.cells_for_sale():
-		body.add_child(_store_row(["tile", "t:+1"], ["lock", "t:x%d" % GameState.locked_cells_left()],
+		cards.append(_store_row(["tile"], ["lock", "t:x%d" % GameState.locked_cells_left()],
 				int(GameState.rule("cell_price", 100)), func(): GameState.buy_cell(), false, "Board cell"))
 	elif GameState.locked_cells_left() > 0:
-		body.add_child(_card(Picto.row(["tile", "lock", "level:%d" % int(GameState.rule("cells_for_sale_level", 5))], 80.0, SOFT)))
+		cards.append(_locked_card(["tile"], int(GameState.rule("cells_for_sale_level", 5)), "Board cell"))
 	if GameState.page_price() >= 0:
-		body.add_child(_store_row(["grid", "t:+10"], ["t:%d/%d" % [GameState.pages, GameState.rule("grid_page_prices", []).size()]],
+		cards.append(_store_row(["grid"], ["t:%d/%d" % [GameState.pages, GameState.rule("grid_page_prices", []).size()]],
 				GameState.page_price(), func(): GameState.buy_page(), false, "Station page"))
+	body.add_child(_tile_grid(cards, 3))
 	body.add_child(_section_title("Stalls"))
-	body.add_child(_store_row([GameData.PLANKS], ["t:x%d" % GameState.part_count(GameData.PLANKS)],
+	cards = []
+	cards.append(_store_row([GameData.PLANKS], ["t:x%d" % GameState.part_count(GameData.PLANKS)],
 			GameState.plank_price(), func(): GameState.buy_plank(), false, "Wood planks"))
-	body.add_child(_store_row([GameData.FRAME], ["t:x%d" % GameState.part_count(GameData.FRAME)],
+	cards.append(_store_row([GameData.FRAME], ["t:x%d" % GameState.part_count(GameData.FRAME)],
 			int(GameState.rule("frame_bolts", 3)), func(): GameState.buy_frame(), true, "Stall frame"))
 	for kind in GameData.shop_order:
 		if GameState.stall_kind_unlocked(kind):
-			body.add_child(_store_row(["stalllevel:%s:1" % kind], ["t:x%d" % GameState.stalls_of(kind).size()],
+			cards.append(_store_row(["stalllevel:%s:1" % kind], ["t:x%d" % GameState.stalls_of(kind).size()],
 					int(GameState.rule("ready_stall_bolts", 5)), func(): GameState.buy_ready_stall(kind), true,
 					str(GameData.shops[kind]["name"])))
+	body.add_child(_tile_grid(cards, 3))
 	body.add_child(_section_title("Stations"))
+	cards = []
 	for kind in GameData.machine_order:
 		var machine: Dictionary = GameData.machines[kind]
 		if not GameState.machine_kind_unlocked(kind):
-			body.add_child(_card(Picto.row(["shadow:station:" + kind, "lock", "level:%d" % int(machine["unlock_level"])], 80.0, SOFT)))
-			break   # only the next machine to unlock is shown locked
+			cards.append(_locked_card(["shadow:station:" + kind], int(machine["unlock_level"]), "?"))
+			break   # only the next station to unlock is shown, as a shadow
 		var first := GameData.machine_part(kind, 1)
 		var second := GameData.machine_part(kind, 2)
-		body.add_child(_store_row([first], ["t:x%d" % GameState.part_count(first), ">", "station:" + kind],
+		cards.append(_store_row([first], ["t:x%d" % GameState.part_count(first), ">", "station:" + kind],
 				GameState.part_price(kind), func(): GameState.buy_part(kind), false, GameData.display_name(first)))
-		body.add_child(_store_row([second], ["t:x%d" % GameState.part_count(second), ">", "station:" + kind],
+		cards.append(_store_row([second], ["t:x%d" % GameState.part_count(second), ">", "station:" + kind],
 				int(machine["parts"][1]["bolts"]), func(): GameState.buy_second_part(kind), true, GameData.display_name(second)))
-		body.add_child(_store_row(["machine:%s:1" % kind], ["t:x%d" % GameState.machines_of(kind).size()],
+		cards.append(_store_row(["machine:%s:1" % kind], ["t:x%d" % GameState.machines_of(kind).size()],
 				int(machine["ready_bolts"]), func(): GameState.buy_ready_machine(kind), true, str(machine["name"])))
+	body.add_child(_tile_grid(cards, 3))
 	_open_panel("Market", body)
+
+
+## A market card for something not open yet: its shadow and the level it opens.
+func _locked_card(what: Array, at_level: int, name: String) -> Control:
+	var column := VBoxContainer.new()
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 8)
+	column.custom_minimum_size = Vector2(MARKET_CARD.x - 36, MARKET_CARD.y - 30)
+	column.add_child(Picto.row(what, 120.0, BROWN))
+	column.add_child(_title(name, 30, SOFT, false))
+	column.add_child(Picto.row(["lock", "level:%d" % at_level], 64.0, SOFT))
+	for label in column.find_children("*", "Label", true, false):
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return _card(column, 18)
 
 
 ## The store from before the market; the coins and energy pills open the market.
@@ -1072,31 +1309,36 @@ func _section_title(text: String) -> Label:
 	return label
 
 
+## A market card: the picture, its name, how many you have, and the price
+## button that buys one.
 func _store_row(what: Array, detail: Array, price: int, buy: Callable, bolts := false, name := "") -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 18)
-	var main_row := Picto.row(what, 104.0, BROWN)
-	main_row.alignment = BoxContainer.ALIGNMENT_BEGIN
-	row.add_child(main_row)
-	var info := VBoxContainer.new()
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.alignment = BoxContainer.ALIGNMENT_CENTER
-	info.add_theme_constant_override("separation", 4)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	column.custom_minimum_size = Vector2(MARKET_CARD.x - 36, MARKET_CARD.y - 30)
+	var pic := Picto.row(what, 120.0, BROWN)
+	pic.custom_minimum_size = Vector2(0, 132)
+	column.add_child(pic)
 	if name != "":
-		info.add_child(_title(name, 34, BROWN, false))
-	var small := Picto.row(detail, 50.0, SOFT)
-	small.alignment = BoxContainer.ALIGNMENT_BEGIN
-	small.modulate = Color(1, 1, 1, 0.75)
-	info.add_child(small)
-	row.add_child(info)
+		var title := _title(name, 30, BROWN, true)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		title.custom_minimum_size = Vector2(MARKET_CARD.x - 40, 0)
+		column.add_child(title)
+	var small := Picto.row(detail, 46.0, SOFT)
+	small.modulate = Color(1, 1, 1, 0.8)
+	column.add_child(small)
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(spacer)
 	var on_press := func():
 		buy.call()
 		var scroll := _panel_scroll()
 		var at := scroll.scroll_vertical if scroll else 0
 		_show_market()
 		_restore_scroll(at)
-	row.add_child(_bolt_button(price, on_press) if bolts else _price_button(price, on_press))
-	return _card(row, 20)
+	var button := _bolt_button(price, on_press) if bolts else _price_button(price, on_press)
+	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	column.add_child(button)
+	return _card(column, 18)
 
 
 ## The open panel's scroll area, to keep its place when the panel is rebuilt.
