@@ -757,7 +757,7 @@ func _test_customers() -> void:
 	GS.claim_all_rewards()
 	check(GS.coins == coins_before + 33 + 10, "and the claimed level gift of 10, got %d" % (GS.coins - coins_before))
 	check(GS.level == 2 and GS.xp == 0, "the salad's 8 XP gives exactly one level, got level %d xp %d" % [GS.level, GS.xp])
-	check(GS.energy == energy_before + 20 and GS.bolts == 6, "one level gift of 20 energy and 6 bolts")
+	check(GS.energy == maxi(energy_before, GS.energy_cap()) and GS.bolts == 6, "one level gift fills energy to the top and gives 6 bolts")
 	level_up(2)
 	var merged: Array = GS.merged_rewards()
 	check(merged[0]["kind"] == "coins" and int(merged[0]["n"]) == 15 + 20 and merged.filter(func(r): return r["kind"] == "coins").size() == 1,

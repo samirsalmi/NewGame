@@ -1,7 +1,7 @@
 {
   "note": "Game rules that are not in the economy sheet's settings yet, and the sheet's Stalls and parts and Machines numbers. All values are starting values to tune in playtests.",
   "start_coins": 100,
-  "start_energy": 120,
+  "start_energy": 240,
   "board_columns": 7,
   "board_rows": 9,
   "start_open_cells": 49,
