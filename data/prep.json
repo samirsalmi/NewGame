@@ -23,38 +23,10 @@
       "onion"
     ],
     "machine_level": 1,
-    "unlock_level": 3,
+    "unlock_level": 2,
     "seconds": 8,
     "sprite": "prep/slaw_mix.png",
     "value": 49.72
-  },
-  {
-    "id": "fruit_chunks",
-    "name": "Fruit chunks",
-    "machine": "cutting_board",
-    "ingredients": [
-      "watermelon",
-      "apple",
-      "banana"
-    ],
-    "machine_level": 1,
-    "unlock_level": 5,
-    "seconds": 8,
-    "sprite": "prep/fruit_chunks.png",
-    "value": 29.34
-  },
-  {
-    "id": "potato_wedges",
-    "name": "Potato wedges",
-    "machine": "cutting_board",
-    "ingredients": [
-      "potato"
-    ],
-    "machine_level": 1,
-    "unlock_level": 8,
-    "seconds": 4,
-    "sprite": "prep/potato_wedges.png",
-    "value": 4.2
   },
   {
     "id": "soup_vegetables",
@@ -66,24 +38,52 @@
       "carrot"
     ],
     "machine_level": 1,
-    "unlock_level": 10,
+    "unlock_level": 4,
     "seconds": 8,
     "sprite": "prep/soup_vegetables.png",
     "value": 15.02
   },
   {
-    "id": "salsa_mix",
-    "name": "Salsa mix",
+    "id": "potato_wedges",
+    "name": "Potato wedges",
     "machine": "cutting_board",
     "ingredients": [
-      "tomato",
+      "potato"
+    ],
+    "machine_level": 1,
+    "unlock_level": 5,
+    "seconds": 4,
+    "sprite": "prep/potato_wedges.png",
+    "value": 4.2
+  },
+  {
+    "id": "lamb_cubes",
+    "name": "Lamb cubes",
+    "machine": "cutting_board",
+    "ingredients": [
+      "lamb_shoulder",
       "onion"
     ],
     "machine_level": 1,
-    "unlock_level": 16,
-    "seconds": 8,
-    "sprite": "prep/salsa_mix.png",
-    "value": 20.52
+    "unlock_level": 7,
+    "seconds": 15,
+    "sprite": "prep/lamb_cubes.png",
+    "value": 68.15
+  },
+  {
+    "id": "burger_toppings",
+    "name": "Burger toppings",
+    "machine": "cutting_board",
+    "ingredients": [
+      "tomato",
+      "onion",
+      "cabbage"
+    ],
+    "machine_level": 1,
+    "unlock_level": 10,
+    "seconds": 10,
+    "sprite": "prep/burger_toppings.png",
+    "value": 59.42
   },
   {
     "id": "skewer_vegetables",
@@ -95,53 +95,69 @@
       "pumpkin"
     ],
     "machine_level": 2,
-    "unlock_level": 50,
+    "unlock_level": 15,
     "seconds": 12,
     "sprite": "prep/skewer_vegetables.png",
     "value": 255.21
   },
   {
-    "id": "burger_toppings",
-    "name": "Burger toppings",
+    "id": "fruit_chunks",
+    "name": "Fruit chunks",
     "machine": "cutting_board",
     "ingredients": [
-      "tomato",
-      "onion",
-      "cabbage"
-    ],
-    "machine_level": 2,
-    "unlock_level": 51,
-    "seconds": 10,
-    "sprite": "prep/burger_toppings.png",
-    "value": 59.42
-  },
-  {
-    "id": "lamb_cubes",
-    "name": "Lamb cubes",
-    "machine": "cutting_board",
-    "ingredients": [
-      "lamb_shoulder",
-      "onion"
-    ],
-    "machine_level": 3,
-    "unlock_level": 55,
-    "seconds": 15,
-    "sprite": "prep/lamb_cubes.png",
-    "value": 68.15
-  },
-  {
-    "id": "bread_dough",
-    "name": "Bread dough",
-    "machine": "mixing_bowl",
-    "ingredients": [
-      "flour",
-      "salt"
+      "watermelon",
+      "apple",
+      "banana"
     ],
     "machine_level": 1,
     "unlock_level": 20,
-    "seconds": 20,
-    "sprite": "prep/bread_dough.png",
-    "value": 9.3
+    "seconds": 8,
+    "sprite": "prep/fruit_chunks.png",
+    "value": 29.34
+  },
+  {
+    "id": "salsa_mix",
+    "name": "Salsa mix",
+    "machine": "cutting_board",
+    "ingredients": [
+      "tomato",
+      "onion"
+    ],
+    "machine_level": 1,
+    "unlock_level": 22,
+    "seconds": 8,
+    "sprite": "prep/salsa_mix.png",
+    "value": 20.52
+  },
+  {
+    "id": "burger_mix",
+    "name": "Burger mix",
+    "machine": "mixing_bowl",
+    "ingredients": [
+      "beef_mince",
+      "onion",
+      "black_pepper"
+    ],
+    "machine_level": 1,
+    "unlock_level": 10,
+    "seconds": 30,
+    "sprite": "prep/burger_mix.png",
+    "value": 27.5
+  },
+  {
+    "id": "frying_batter",
+    "name": "Frying batter",
+    "machine": "mixing_bowl",
+    "ingredients": [
+      "flour",
+      "egg",
+      "salt"
+    ],
+    "machine_level": 1,
+    "unlock_level": 12,
+    "seconds": 15,
+    "sprite": "prep/frying_batter.png",
+    "value": 13.3
   },
   {
     "id": "pancake_batter",
@@ -153,10 +169,24 @@
       "milk"
     ],
     "machine_level": 1,
-    "unlock_level": 21,
+    "unlock_level": 13,
     "seconds": 20,
     "sprite": "prep/pancake_batter.png",
-    "value": 12.3
+    "value": 13.3
+  },
+  {
+    "id": "bread_dough",
+    "name": "Bread dough",
+    "machine": "mixing_bowl",
+    "ingredients": [
+      "flour",
+      "salt"
+    ],
+    "machine_level": 1,
+    "unlock_level": 16,
+    "seconds": 20,
+    "sprite": "prep/bread_dough.png",
+    "value": 9.3
   },
   {
     "id": "whipped_cream",
@@ -167,7 +197,7 @@
       "sugar"
     ],
     "machine_level": 1,
-    "unlock_level": 22,
+    "unlock_level": 24,
     "seconds": 15,
     "sprite": "prep/whipped_cream.png",
     "value": 26.46
@@ -194,44 +224,14 @@
     "ingredients": [
       "flour",
       "sugar",
-      "egg_box",
+      "egg",
       "butter"
     ],
     "machine_level": 2,
     "unlock_level": 36,
     "seconds": 45,
     "sprite": "prep/cake_batter.png",
-    "value": 53.61
-  },
-  {
-    "id": "frying_batter",
-    "name": "Frying batter",
-    "machine": "mixing_bowl",
-    "ingredients": [
-      "flour",
-      "egg",
-      "salt"
-    ],
-    "machine_level": 1,
-    "unlock_level": 40,
-    "seconds": 15,
-    "sprite": "prep/frying_batter.png",
-    "value": 12.3
-  },
-  {
-    "id": "burger_mix",
-    "name": "Burger mix",
-    "machine": "mixing_bowl",
-    "ingredients": [
-      "beef_mince",
-      "onion",
-      "black_pepper"
-    ],
-    "machine_level": 2,
-    "unlock_level": 50,
-    "seconds": 30,
-    "sprite": "prep/burger_mix.png",
-    "value": 27.5
+    "value": 51.31
   },
   {
     "id": "ice_cream_base",
@@ -243,7 +243,7 @@
       "sugar"
     ],
     "machine_level": 2,
-    "unlock_level": 60,
+    "unlock_level": 40,
     "seconds": 40,
     "sprite": "prep/ice_cream_base.png",
     "value": 29.46

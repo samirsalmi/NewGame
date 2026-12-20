@@ -248,28 +248,44 @@
     "sprite": "items/milk_and_cheese/parmesan_wedge.png"
   },
   {
-    "id": "egg",
-    "name": "Egg",
-    "chain": "eggs",
+    "id": "cream_cheese",
+    "name": "Cream cheese",
+    "chain": "fresh_cheese",
     "tier": 1,
-    "value": 3.0,
-    "sprite": "items/poultry/t1_egg.png"
+    "value": 4.0,
+    "sprite": "items/fresh_cheese/cream_cheese.png"
   },
   {
-    "id": "egg_box",
-    "name": "Egg box",
-    "chain": "eggs",
+    "id": "feta",
+    "name": "Feta",
+    "chain": "fresh_cheese",
     "tier": 2,
-    "value": 6.3,
-    "sprite": "items/eggs/egg_box.png"
+    "value": 8.4,
+    "sprite": "items/fresh_cheese/feta.png"
   },
   {
-    "id": "egg_crate",
-    "name": "Egg crate",
-    "chain": "eggs",
+    "id": "ricotta",
+    "name": "Ricotta",
+    "chain": "fresh_cheese",
     "tier": 3,
-    "value": 13.23,
-    "sprite": "items/eggs/egg_crate.png"
+    "value": 17.64,
+    "sprite": "items/fresh_cheese/ricotta.png"
+  },
+  {
+    "id": "goat_cheese",
+    "name": "Goat cheese",
+    "chain": "fresh_cheese",
+    "tier": 4,
+    "value": 37.04,
+    "sprite": "items/fresh_cheese/goat_cheese.png"
+  },
+  {
+    "id": "brie",
+    "name": "Brie",
+    "chain": "fresh_cheese",
+    "tier": 5,
+    "value": 77.79,
+    "sprite": "items/fresh_cheese/brie.png"
   },
   {
     "id": "salt",
@@ -496,43 +512,51 @@
     "sprite": "items/red_meat/rack_of_lamb.png"
   },
   {
+    "id": "egg",
+    "name": "Egg",
+    "chain": "poultry",
+    "tier": 1,
+    "value": 4.0,
+    "sprite": "items/poultry/t1_egg.png"
+  },
+  {
     "id": "drumstick",
     "name": "Drumstick",
     "chain": "poultry",
-    "tier": 1,
-    "value": 12.0,
+    "tier": 2,
+    "value": 8.4,
     "sprite": "items/poultry/drumstick.png"
   },
   {
     "id": "chicken_breast",
     "name": "Chicken breast",
     "chain": "poultry",
-    "tier": 2,
-    "value": 25.2,
+    "tier": 3,
+    "value": 17.64,
     "sprite": "items/poultry/chicken_breast.png"
   },
   {
     "id": "whole_chicken",
     "name": "Whole chicken",
     "chain": "poultry",
-    "tier": 3,
-    "value": 52.92,
+    "tier": 4,
+    "value": 37.04,
     "sprite": "items/poultry/whole_chicken.png"
   },
   {
     "id": "turkey",
     "name": "Turkey",
     "chain": "poultry",
-    "tier": 4,
-    "value": 111.13,
+    "tier": 5,
+    "value": 77.79,
     "sprite": "items/poultry/turkey.png"
   },
   {
     "id": "duck",
     "name": "Duck",
     "chain": "poultry",
-    "tier": 5,
-    "value": 233.38,
+    "tier": 6,
+    "value": 163.36,
     "sprite": "items/poultry/duck.png"
   },
   {

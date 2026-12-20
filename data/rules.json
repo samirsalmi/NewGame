@@ -49,7 +49,7 @@
     "cutting_board",
     "salad_bowl"
   ],
-  "stall_stock": 10,
+  "stall_stock": 50,
   "stall_levels": [
     {
       "main_tiers": 2,
@@ -108,5 +108,6 @@
     10000,
     40000
   ],
-  "compost_prep_points": 20
+  "compost_prep_points": 20,
+  "station_pieces_per_level": 2
 }

@@ -35,11 +35,11 @@
     "tiers": 7
   },
   {
-    "id": "eggs",
-    "name": "Eggs",
+    "id": "fresh_cheese",
+    "name": "Fresh cheese",
     "shop": "dairy",
-    "tier1_value": 3,
-    "tiers": 3
+    "tier1_value": 4,
+    "tiers": 5
   },
   {
     "id": "pantry",
@@ -78,10 +78,10 @@
   },
   {
     "id": "poultry",
-    "name": "Poultry",
+    "name": "Eggs and poultry",
     "shop": "butcher",
-    "tier1_value": 12,
-    "tiers": 5
+    "tier1_value": 4,
+    "tiers": 6
   },
   {
     "id": "fish",

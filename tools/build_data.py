@@ -24,13 +24,13 @@ CHAINS = [
     ("vegetables", "Vegetables", "vegetable_stall", 2, ["Onion", "Potato", "Carrot", "Tomato", "Cabbage", "Pumpkin", "Bell pepper", "Asparagus"]),
     ("herbs", "Herbs", "vegetable_stall", 3, ["Parsley", "Mint", "Basil", "Rosemary"]),
     ("milk_and_cheese", "Milk and cheese", "dairy", 3, ["Milk", "Yogurt", "Cream", "Butter", "Cheddar", "Mozzarella", "Parmesan wedge"]),
-    ("eggs", "Eggs", "dairy", 3, ["Egg", "Egg box", "Egg crate"]),
+    ("fresh_cheese", "Fresh cheese", "dairy", 4, ["Cream cheese", "Feta", "Ricotta", "Goat cheese", "Brie"]),
     ("pantry", "Pantry", "grocer", 3, ["Salt", "Flour", "Sugar", "Rice", "Pasta", "Olive oil", "Honey"]),
     ("spices", "Spices", "grocer", 5, ["Garlic", "Black pepper", "Cinnamon", "Vanilla", "Saffron"]),
     ("coffee", "Coffee and cocoa", "cafe", 10, ["Coffee beans", "Cocoa powder", "Bag of beans", "Ground coffee", "Coffee tin"]),
     ("tea", "Tea", "cafe", 10, ["Tea leaves", "Green tea", "Black tea", "Matcha"]),
     ("red_meat", "Red meat", "butcher", 15, ["Beef mince", "Beef strips", "Lamb shoulder", "Beef ribs", "Leg of lamb", "Sirloin steak", "Rack of lamb"]),
-    ("poultry", "Poultry", "butcher", 12, ["Drumstick", "Chicken breast", "Whole chicken", "Turkey", "Duck"]),
+    ("poultry", "Eggs and poultry", "butcher", 4, ["Egg", "Drumstick", "Chicken breast", "Whole chicken", "Turkey", "Duck"]),
     ("fish", "Fish", "fishmonger", 20, ["Sardine", "Mackerel", "Cod", "Sea bass", "Salmon", "Tuna steak"]),
     ("seafood", "Seafood", "fishmonger", 18, ["Mussels", "Squid", "Shrimp", "Scallops", "Lobster"]),
 ]
@@ -66,26 +66,27 @@ OLD_SPRITES = {
 SHOPS = [
     ("fruit_stall", "Fruit stall", "Fruit", 1, "fruit", "nuts"),
     ("vegetable_stall", "Vegetable stall", "Vegetables", 1, "vegetables", "herbs"),
-    ("dairy", "Dairy", "Dairy", 10, "milk_and_cheese", "eggs"),
-    ("grocer", "Grocer", "Grocer", 20, "pantry", "spices"),
-    ("cafe", "Café supplier", "Café", 30, "coffee", "tea"),
-    ("butcher", "Butcher", "Butcher", 50, "red_meat", "poultry"),
-    ("fishmonger", "Fishmonger", "Fish", 70, "fish", "seafood"),
+    ("butcher", "Butcher", "Butcher", 3, "red_meat", "poultry"),
+    ("dairy", "Dairy", "Dairy", 6, "milk_and_cheese", "fresh_cheese"),
+    ("grocer", "Grocer", "Grocer", 9, "pantry", "spices"),
+    ("fishmonger", "Fishmonger", "Fish", 14, "fish", "seafood"),
+    ("cafe", "Café supplier", "Café", 18, "coffee", "tea"),
 ]
 
-# machine id, name, player level, first copy coins, pace, shortest time (s),
-# first part, second part, second part bolts
+# machine id, name, first copy coins, pace, shortest time (s), first part,
+# second part, second part bolts. A station opens at the player level of its
+# first recipe; the level before and that level each give 2 first parts.
 MACHINES = [
-    ("cutting_board", "Cutting board", 1, 100, 1.0, 0, "Wood round", "Rough board", 2),
-    ("salad_bowl", "Salad bowl", 1, 100, 1.0, 10, "Wood block", "Bowl blank", 2),
-    ("juicer", "Juicer", 5, 500, 0.8, 5, "Gears", "Motor base", 3),
-    ("stove", "Stove", 10, 1500, 1.2, 20, "Iron plate", "Burner ring", 4),
-    ("mixing_bowl", "Mixing bowl", 20, 3000, 1.0, 0, "Clay lump", "Glazed bowl", 5),
-    ("oven", "Oven", 25, 5000, 2.0, 120, "Bricks", "Brick dome", 6),
-    ("coffee_machine", "Coffee machine", 30, 6000, 0.6, 5, "Steel sheet", "Boiler", 7),
-    ("fryer", "Fryer", 40, 10000, 0.8, 15, "Wire basket", "Fryer tank", 8),
-    ("grill", "Grill", 50, 15000, 1.2, 60, "Iron bars", "Grill grate", 10),
-    ("ice_cream_maker", "Ice cream maker", 60, 20000, 1.5, 60, "Ice cubes", "Churn tub", 12),
+    ("cutting_board", "Cutting board", 100, 1.0, 0, "Wood round", "Rough board", 2),
+    ("salad_bowl", "Salad bowl", 100, 1.0, 10, "Wood block", "Bowl blank", 2),
+    ("stove", "Stove", 400, 1.2, 20, "Iron plate", "Burner ring", 3),
+    ("grill", "Grill", 800, 1.2, 60, "Iron bars", "Grill grate", 4),
+    ("mixing_bowl", "Mixing bowl", 1000, 1.0, 0, "Clay lump", "Glazed bowl", 4),
+    ("fryer", "Fryer", 1500, 0.8, 15, "Wire basket", "Fryer tank", 5),
+    ("oven", "Oven", 2000, 2.0, 120, "Bricks", "Brick dome", 6),
+    ("coffee_machine", "Coffee machine", 2500, 0.6, 5, "Steel sheet", "Boiler", 7),
+    ("juicer", "Juicer", 2500, 0.8, 5, "Gears", "Motor base", 7),
+    ("ice_cream_maker", "Ice cream maker", 6000, 1.5, 60, "Ice cubes", "Churn tub", 10),
 ]
 STALL_SPRITES = {"fruit_stall": "ui/juice/shop_stall.png", "vegetable_stall": "shops/vegetable_stall.png"}
 MACHINE_SPRITES = {"cutting_board": "stations/cutting_board.png", "oven": "stations/oven.png",
@@ -119,7 +120,8 @@ def main():
              for s, n, sn, lv, main, side in SHOPS]
 
     machines = []
-    for mid, name, lv, price, pace, shortest, p1, p2, bolts in MACHINES:
+    for mid, name, price, pace, shortest, p1, p2, bolts in MACHINES:
+        lv = 1
         machines.append({
             "id": mid, "name": name, "unlock_level": lv, "price": price, "pace": pace, "shortest": shortest,
             "parts": [
@@ -163,6 +165,10 @@ def main():
                            "machine_level": int(ml), "unlock_level": int(pl), "seconds": seconds(time),
                            "price": int(price.replace(",", "")),
                            "sprite": OLD_SPRITES.get(did, f"dishes/{did}.png")})
+    for m in machines:
+        levels = [r["unlock_level"] for r in prep + dishes if r["machine"] == m["id"]]
+        m["unlock_level"] = min(levels) if levels else 1
+    machines.sort(key=lambda m: (m["unlock_level"], m["price"]))
     for p in prep:
         p["value"] = round(sum(value_of[i] for i in p["ingredients"]), 2)
         value_of[p["id"]] = p["value"]

@@ -72,7 +72,7 @@ func _ready() -> void:
 					Engine.time_scale = 0.03   # slow it down, so the picture catches the thumb
 					main._thumbs_up(main._cards[0].order_centre())
 				"shop": main._show_shop_info(GS.stalls[1]["uid"])
-				"level": main._on_leveled_up(5, GS.unlocks_at(5), 50, 20, 7)
+				"level": main._on_leveled_up(6, GS.unlocks_at(6), 60, 20, 8)
 			for k in 30:
 				await get_tree().process_frame
 	await RenderingServer.frame_post_draw

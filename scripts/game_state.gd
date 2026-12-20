@@ -340,6 +340,14 @@ func _ensure_start_kit() -> void:
 	for kind in rule("start_machines", []):
 		if machines_of(kind).is_empty():
 			_add_machine(kind, 1)
+	# A player already past a station's opening level (an older save) who has
+	# none of it gets the pieces the level-ups would have given.
+	for kind in GameData.machine_order:
+		var first := GameData.machine_part(kind, 1)
+		var second := GameData.machine_part(kind, 2)
+		if machine_kind_unlocked(kind) and machines_of(kind).is_empty() and part_count(first) == 0 \
+				and part_count(second) == 0 and not kind in rule("start_machines", []):
+			_give_part(first, 2 * int(rule("station_pieces_per_level", 2)))
 
 
 func request_save() -> void:
@@ -1484,15 +1492,28 @@ func _add_xp(amount: int) -> void:
 		energy += gift_energy
 		coins += gift_coins
 		bolts += gift_bolts
-		# A new kind of stall comes with its first stall; a new machine with its first part.
+		# A new kind of stall comes with its first stall. A station's first
+		# pieces come the level before it opens and the level it opens, so the
+		# player can merge them into the station just as its recipes unlock.
 		for kind in GameData.shop_order:
 			if int(GameData.shops[kind]["unlock_level"]) == level and not owns_stall_kind(kind):
 				_add_stall(kind, 1)
 		for kind in GameData.machine_order:
-			if int(GameData.machines[kind]["unlock_level"]) == level:
-				_give_part(GameData.machine_part(kind, 1))
+			var pieces := station_pieces_at(kind, level)
+			if pieces > 0:
+				_give_part(GameData.machine_part(kind, 1), pieces)
 		leveled_up.emit(level, unlocks_at(level), gift_coins, gift_energy, gift_bolts)
 	_fill_seats()
+
+
+## How many first pieces of a station a level-up to `at_level` gives: some
+## the level before the station opens and the rest the level it opens.
+func station_pieces_at(kind: String, at_level: int) -> int:
+	var opens := int(GameData.machines[kind]["unlock_level"])
+	if opens <= 1 or kind in rule("start_machines", []):
+		return 0
+	var each := int(rule("station_pieces_per_level", 2))
+	return each if at_level == opens - 1 or at_level == opens else 0
 
 
 ## What becomes available at a level, as picture lines (see picto.gd) for
@@ -1503,8 +1524,10 @@ func unlocks_at(at_level: int) -> Array:
 		if int(GameData.shops[kind]["unlock_level"]) == at_level:
 			lines.append(["star", "stall:" + kind, "t:+1"])
 	for kind in GameData.machine_order:
-		if int(GameData.machines[kind]["unlock_level"]) == at_level:
-			lines.append(["star", "station:" + kind, "=", GameData.machine_part(kind, 1), "t:+1"])
+		var pieces := station_pieces_at(kind, at_level)
+		if pieces > 0:
+			lines.append(["star", GameData.machine_part(kind, 1), "t:+%d" % pieces, ">", "shadow:station:" + kind
+					if int(GameData.machines[kind]["unlock_level"]) > at_level else "station:" + kind])
 	for kind in GameData.machine_order:
 		for recipe in GameData.recipes_for(kind):
 			if int(recipe["unlock_level"]) == at_level and not machines_of(kind).is_empty():

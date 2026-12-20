@@ -1,0 +1,35 @@
+{
+ "grid": [
+  3,
+  3
+ ],
+ "items": [
+  {
+   "dest": "items/fresh_cheese/cream_cheese.png"
+  },
+  {
+   "dest": "items/fresh_cheese/feta.png"
+  },
+  {
+   "dest": "items/fresh_cheese/ricotta.png"
+  },
+  {
+   "dest": "items/fresh_cheese/goat_cheese.png"
+  },
+  {
+   "dest": "items/fresh_cheese/brie.png"
+  },
+  {
+   "dest": "dishes/greek_salad.png"
+  },
+  {
+   "dest": "dishes/goat_cheese_salad.png"
+  },
+  {
+   "dest": "dishes/baked_brie.png"
+  },
+  {
+   "dest": "dishes/cheesecake.png"
+  }
+ ]
+}
