@@ -654,13 +654,14 @@ func stall_tap(uid: int) -> void:
 	if cell < 0:
 		toast.emit("The board is full. Merge or serve to make room.")
 		return
-	if energy < 1:
-		toast.emit("Out of energy. You get 1 back every %d minutes." % int(GameData.settings.get("minutes_per_energy", 2)))
+	if energy < 1 and not free:
+		toast.emit("Out of energy. You get 1 back every %s." % time_text(int(float(GameData.settings.get("minutes_per_energy", 2)) * 60.0)))
 		return
 	if coins < price:
 		toast.emit("You need %d coins." % price)
 		return
-	energy -= 1
+	if not free:
+		energy -= 1   # the free tap costs nothing at all
 	coins -= price
 	if free:
 		free_tap_at = now() + float(rule("free_tap_hours", 4)) * 3600.0
@@ -691,10 +692,11 @@ func _guide_tap(s: Dictionary) -> void:
 		# A real purchase, like any other tap (the free tap counts too).
 		var free := free_tap_ready()
 		var price := 0 if free else GameData.shop_tap_price(s["kind"])
-		if energy < 1 or coins < price:
-			toast.emit("You need %d coins and 1 energy." % price)
+		if (energy < 1 and not free) or coins < price:
+			toast.emit("You need 1 energy.")
 			return
-		energy -= 1
+		if not free:
+			energy -= 1
 		coins -= price
 		if free:
 			free_tap_at = now() + float(rule("free_tap_hours", 4)) * 3600.0
@@ -1523,7 +1525,7 @@ func _add_xp(amount: int) -> void:
 		# first pieces come the level before it opens and the level it opens,
 		# so the player can merge them into the station as its recipes unlock.
 		rewards.append({"kind": "coins", "n": gift_coins})
-		rewards.append({"kind": "energy", "n": gift_energy})
+		rewards.append({"kind": "energy_fill", "n": 1})
 		if gift_bolts > 0:
 			rewards.append({"kind": "bolts", "n": gift_bolts})
 		for kind in GameData.shop_order:
@@ -1541,7 +1543,7 @@ func _add_xp(amount: int) -> void:
 
 func _valid_reward(r: Dictionary) -> bool:
 	match str(r.get("kind", "")):
-		"coins", "energy", "bolts":
+		"coins", "energy", "bolts", "energy_fill":
 			return int(r.get("n", 0)) > 0
 		"stall":
 			return GameData.shops.has(str(r.get("id", "")))
@@ -1555,6 +1557,8 @@ static func reward_tokens(r: Dictionary) -> Array:
 	match str(r["kind"]):
 		"coins", "energy", "bolts":
 			return ["%s:+%d" % [str(r["kind"]).trim_suffix("s"), int(r["n"])]]
+		"energy_fill":
+			return ["energy:MAX"]
 		"stall":
 			return ["stall:" + str(r["id"]), "t:+1"]
 		"part":
@@ -1575,6 +1579,8 @@ func claim_reward(index: int) -> void:
 			energy += int(r["n"])
 		"bolts":
 			bolts += int(r["n"])
+		"energy_fill":
+			energy = maxi(energy, energy_cap())
 		"stall":
 			if not owns_stall_kind(str(r["id"])):
 				_add_stall(str(r["id"]), 1)
@@ -1592,12 +1598,14 @@ func claim_all_rewards() -> void:
 ## The waiting rewards with the same kind added together (20 + 40 coins is
 ## one 60-coin reward), coins, energy and bolts first.
 func merged_rewards() -> Array:
-	var order := ["coins", "energy", "bolts"]
+	var order := ["coins", "energy", "bolts", "energy_fill"]
 	var sums := {}
 	var extra: Array = []
 	for r in rewards:
 		var kind := str(r["kind"])
-		if kind in order:
+		if kind == "energy_fill":
+			sums[kind] = 1   # one fill to the top, however many levels
+		elif kind in order:
 			sums[kind] = int(sums.get(kind, 0)) + int(r["n"])
 		elif kind == "part":
 			var found := false

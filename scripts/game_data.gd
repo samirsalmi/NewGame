@@ -254,6 +254,8 @@ func side_share() -> float:
 ## drops, rounded up (3 coins at the fruit and vegetable stalls). Higher stall
 ## levels never change it.
 func shop_tap_price(kind: String) -> int:
+	if not bool(rule("taps_cost_coins", true)):
+		return 0   # stall taps cost energy only
 	var shop: Dictionary = shops[kind]
 	var total := 0.0
 	for side in [false, true]:

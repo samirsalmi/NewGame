@@ -119,7 +119,7 @@ func _build_steps() -> void:
 		},
 		{
 			"title": "Buy fruit",
-			"text": "Tap the Fruit stall three times. Each tap costs %d coins and 1 energy." % GameData.shop_tap_price(FRUIT),
+			"text": "Tap the Fruit stall three times. Each tap costs 1 energy.",
 			"practice_text": "Tap the Fruit stall three times. The guide pays for these taps.",
 			"start": func():
 				_show_stall(FRUIT)

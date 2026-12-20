@@ -1266,7 +1266,8 @@ func _show_shop_info(uid: int) -> void:
 	body.add_theme_constant_override("separation", 16)
 	var costs := VBoxContainer.new()
 	costs.add_theme_constant_override("separation", 14)
-	costs.add_child(Picto.row(["stalllevel:%s:%d" % [kind, stall_level], "tap", "=", "coin:%d" % GameData.shop_tap_price(kind), "energy:1"], 76.0, BROWN))
+	var tap_cost: Array = ["energy:1"] if GameData.shop_tap_price(kind) == 0 else ["coin:%d" % GameData.shop_tap_price(kind), "energy:1"]
+	costs.add_child(Picto.row(["stalllevel:%s:%d" % [kind, stall_level], "tap", "="] + tap_cost, 76.0, BROWN))
 	costs.add_child(Picto.row(["t:%d/%d" % [int(s["stock"]), GameState.stall_stock_cap()], "clock", "t:%ds" % int(GameData.stall_refill_seconds(stall_level)), ">", "t:+1"], 64.0, BROWN))
 	costs.add_child(Picto.row(["clock", "t:%dh" % int(GameState.rule("free_tap_hours", 4)), ">", "tap", "=", "coin:0"], 64.0, BROWN))
 	body.add_child(_card(costs))

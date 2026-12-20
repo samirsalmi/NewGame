@@ -94,9 +94,8 @@ func _test_data() -> void:
 			"the new vegetable chain")
 	# The average value of a level 1 stall's drops, rounded up (the plan's
 	# rougher numbers were 13, 17 and 24 for the last three).
-	var prices := {"fruit_stall": 3, "vegetable_stall": 3, "dairy": 5, "grocer": 5, "cafe": 14, "butcher": 17, "fishmonger": 26}
-	for kind in prices:
-		check(GD.shop_tap_price(kind) == prices[kind], "%s tap costs %d, got %d" % [kind, prices[kind], GD.shop_tap_price(kind)])
+	for kind in GD.shops:
+		check(GD.shop_tap_price(kind) == 0, "%s taps cost energy only, got %d coins" % [kind, GD.shop_tap_price(kind)])
 	for kind in GD.shops:
 		for lv in range(1, 6):
 			for side in [false, true]:
@@ -273,10 +272,10 @@ func _test_stalls() -> void:
 	var cap: int = GS.stall_stock_cap()
 	check(cap == 50 and int(fruit["stock"]) == cap and int(fruit["level"]) == 1, "a stall starts with 50 items at level 1")
 	GS.stall_tap(fruit["uid"])
-	check(GS.energy == 99 and GS.coins == 1000 and int(fruit["stock"]) == cap - 1, "free tap costs 1 energy, no coins, and one item of stock")
+	check(GS.energy == 100 and GS.coins == 1000 and int(fruit["stock"]) == cap - 1, "the free tap costs nothing but one item of stock")
 	var veg: Dictionary = GS.stalls_of("vegetable_stall")[0]
 	GS.stall_tap(veg["uid"])
-	check(GS.energy == 98 and GS.coins == 997, "paid tap costs 3 coins and 1 energy (the free tap is shared)")
+	check(GS.energy == 99 and GS.coins == 1000, "a tap costs 1 energy and no coins (the free tap is shared)")
 	GS.energy = 999
 	for k in cap - 1:
 		GS.stall_tap(fruit["uid"])
@@ -906,10 +905,10 @@ func _test_pictures() -> void:
 	GS.serve(0, 0)
 	check(not toasts.is_empty() and "apple" in toasts[-1], "serving the wrong item says in words what the customer wants")
 	GS.coins = 0
-	GS.energy = 10
+	GS.energy = 0
 	GS.free_tap_at = GS.now() + 999.0
 	GS.stall_tap(GS.stalls_of("fruit_stall")[0]["uid"])
-	check(toasts[-1].begins_with("You need"), "no coins says so in words")
+	check(toasts[-1].begins_with("Out of energy"), "no energy says so in words")
 	GS.toast.disconnect(catch)
 	check(not GS.unlocks_at(5).is_empty() and GS.unlocks_at(5)[0] is Array, "level-up news comes as picture lines")
 	# Panels: no sentences, only pictures, numbers and the title
@@ -1040,7 +1039,7 @@ func _test_guide_rules() -> void:
 	check(not GS.guide_practice, "with enough coins and energy the guide is a real sale")
 	GS.guide_give("fruit_stall", ["lemon"])
 	GS.stall_tap(_fruit_uid())
-	check(GS.coins == 997 and GS.energy == 99 and count_on_board("lemon") == 1, "a guide tap costs 3 coins and 1 energy")
+	check(GS.coins == 1000 and GS.energy == 99 and count_on_board("lemon") == 1, "a guide tap costs 1 energy")
 	GS.board[30] = "carrot_and_apple_salad"
 	GS.serve(0, 30)
 	check(GS.coins >= 997 + GD.order_price("carrot_and_apple_salad") and (GS.xp > 0 or GS.level > 1),
@@ -1065,7 +1064,7 @@ func _test_guide_rules() -> void:
 	GS.coins = 10
 	GS.free_tap_at = GS.now() + 999.0
 	GS.stall_tap(_fruit_uid())
-	check(GS.coins == 7 and GS.energy == 9, "after the guide a tap costs 3 coins and 1 energy again")
+	check(GS.coins == 10 and GS.energy == 9, "after the guide a tap costs 1 energy again")
 	GS.save_game()
 	GS.guide_done = false
 	GS.load_game()
@@ -1235,7 +1234,7 @@ func _test_guide() -> void:
 	await get_tree().process_frame
 	var empty_before: int = GS.board.count("")
 	await _tap(dock.current_tile())
-	check(GS.board.count("") == empty_before - 1 and GS.coins == 47, "after skipping, the stall sells as usual")
+	check(GS.board.count("") == empty_before - 1 and GS.energy == 49, "after skipping, the stall sells as usual")
 
 	for i in GS.open_cells:
 		GS.board[i] = "watermelon" if i % 2 == 0 else "onion"
