@@ -36,7 +36,7 @@ var _state := ""               # "", "idle", "ready", "running", "done"
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(96, 132)
+	custom_minimum_size = Vector2(130, 176)
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -54,21 +54,21 @@ func _init() -> void:
 	_result.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_result.material = Juice.shine_material()
 	add_child(_result)
-	_level = Picto.level_shield("1", 40.0)
+	_level = Picto.level_shield("1", 48.0)
 	add_child(_level)
 	_play = Control.new()   # a round green button with a white play triangle
-	_play.size = Vector2(54, 54)
+	_play.size = Vector2(66, 66)
 	_play.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_play.draw.connect(func():
 		var c := _play.size / 2.0
 		_play.draw_circle(c + Vector2(0, 3), c.x, Color("2e7d1e"))
 		_play.draw_circle(c, c.x, GREEN)
 		_play.draw_arc(c, c.x, 0, TAU, 32, BROWN, 2.5, true))
-	var triangle := GlyphScript.new("play", 34.0, Color.WHITE)
-	triangle.position = Vector2(12, 10)
+	var triangle := GlyphScript.new("play", 42.0, Color.WHITE)
+	triangle.position = Vector2(15, 12)
 	_play.add_child(triangle)
 	add_child(_play)
-	_time_label = UiKit.label("", 22, Color.WHITE, true)
+	_time_label = UiKit.label("", 27, Color.WHITE, true)
 	_time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_time_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_time_label)
@@ -76,18 +76,18 @@ func _init() -> void:
 
 
 func _place() -> void:
-	var side := minf(size.x, size.y - 26.0)
+	var side := minf(size.x, size.y - 40.0)
 	_picture.size = Vector2(side, side) * 0.92
 	_picture.position = Vector2((size.x - _picture.size.x) / 2.0, 4)
 	_result.size = Vector2(side, side) * 0.66
 	_result.position = Vector2((size.x - _result.size.x) / 2.0, 2)
-	_contents.position = Vector2(0, size.y - 42)
-	_contents.size = Vector2(size.x, 40)
+	_contents.position = Vector2(0, size.y - 52)
+	_contents.size = Vector2(size.x, 50)
 	_lay_contents()
 	_level.position = Vector2(-4, -4)
 	_play.position = Vector2(size.x - _play.size.x + 4, -6)
-	_time_label.size = Vector2(size.x, 28)
-	_time_label.position = Vector2(0, size.y - 32)
+	_time_label.size = Vector2(size.x, 34)
+	_time_label.position = Vector2(0, size.y - 40)
 	queue_redraw()
 
 
@@ -146,7 +146,7 @@ func _lay_contents() -> void:
 	var icons := _contents.get_children().filter(func(c): return not c.is_queued_for_deletion())
 	if icons.is_empty():
 		return
-	var side := 40.0
+	var side := 48.0
 	var step := minf(side - 4.0, (size.x - 8.0 - side) / maxf(1.0, icons.size() - 1.0))
 	var width := side + step * (icons.size() - 1)
 	for k in icons.size():

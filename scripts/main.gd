@@ -16,7 +16,7 @@ const MenuButtonScript := preload("res://scripts/menu_button.gd")
 const GuideScript := preload("res://scripts/guide.gd")
 const Picto := preload("res://scripts/picto.gd")
 
-const CELL_SIZE := 136
+const CELL_SIZE := 124
 const MAX_SEATS := 7   # 6 customers, plus the guide's extra one while it runs
 const INK := Color("1f3a56")
 const BROWN := Color("4a2c1a")       # the dark brown outline and text of the glossy look
@@ -72,12 +72,12 @@ func _ready() -> void:
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right"]:
 		margin.add_theme_constant_override("margin_" + side, 30)
-	margin.add_theme_constant_override("margin_top", 84)  # clear of the phone's status bar
+	margin.add_theme_constant_override("margin_top", 76)  # clear of the phone's status bar
 	margin.add_theme_constant_override("margin_bottom", 40)
 	add_child(margin)
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 12)
+	column.add_theme_constant_override("separation", 10)
 	margin.add_child(column)
 	column.add_child(_build_top_bar())
 	# Taller phones get more sky and bunting between the top bar and the guests.
@@ -273,16 +273,21 @@ func _build_board() -> Control:
 func _build_dock() -> Control:
 	# One stall (swipe sideways for the kind, up or down for copies), the
 	# station grid of machines, then the compost bin.
+	# The stall sits over the compost bin on the left; the station grid takes
+	# the rest of the width, so its slots are big enough for a thumb.
 	var dock := HBoxContainer.new()
-	dock.add_theme_constant_override("separation", 12)
+	dock.add_theme_constant_override("separation", 10)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 8)
+	dock.add_child(left)
 	_stall_dock = StallDockScript.new()
 	_stall_dock.info_target = _show_shop_info
-	dock.add_child(_stall_dock)
+	left.add_child(_stall_dock)
+	_bin = CompostBinScript.new()
+	left.add_child(_bin)
 	_grid = StationGridScript.new()
 	_grid.opened.connect(_show_machine)
 	dock.add_child(_grid)
-	_bin = CompostBinScript.new()
-	dock.add_child(_bin)
 	return dock
 
 
@@ -315,7 +320,7 @@ func _build_info_row() -> Control:
 	organize.texture_normal = Juice.texture("organize_basket")
 	organize.ignore_texture_size = true
 	organize.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	organize.custom_minimum_size = Vector2(108, 96)
+	organize.custom_minimum_size = Vector2(124, 112)
 	organize.pressed.connect(func():
 		organize.pivot_offset = organize.size / 2.0
 		organize.scale = Vector2(0.85, 0.85)
@@ -362,7 +367,7 @@ func _round_button(art: String, on_press: Callable) -> TextureButton:
 	button.texture_normal = Juice.texture(art)
 	button.ignore_texture_size = true
 	button.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	button.custom_minimum_size = Vector2(94, 96)
+	button.custom_minimum_size = Vector2(112, 112)
 	button.pressed.connect(func():
 		button.pivot_offset = button.size / 2.0
 		button.scale = Vector2(0.85, 0.85)
@@ -810,7 +815,7 @@ func _show_item(id: String) -> void:
 	var lines := VBoxContainer.new()
 	lines.add_theme_constant_override("separation", 22)
 	for tokens in facts:
-		lines.add_child(Picto.row(tokens, Picto.fit_side(tokens, 780.0), BROWN))
+		lines.add_child(Picto.row(tokens, Picto.fit_side(tokens, 820.0, 130.0), BROWN))
 	body.add_child(_card(lines, 22))
 	if GameData.is_item(id):
 		# The chain so far: found items, the next one as a shadow, the rest locked
@@ -826,7 +831,7 @@ func _show_item(id: String) -> void:
 				var arrow := GlyphScript.new("arrow", 30.0, SOFT)
 				arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 				chain_row.add_child(arrow)
-			chain_row.add_child(_seen_slot(other, 84))
+			chain_row.add_child(_seen_slot(other, 100))
 		body.add_child(chain_row)
 	_open_panel(GameData.display_name(id), body)
 
@@ -936,8 +941,8 @@ func _show_recipes(kind: String, machine_level := 1) -> void:
 	for recipe in GameData.recipes_for(kind):
 		var level_ok := GameState.recipe_unlocked(recipe)
 		var machine_ok := machine_level >= int(recipe["machine_level"])
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 14)
+		var row := VBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
 		var known := level_ok and machine_ok and GameState.recipe_known(recipe)
 		var tokens: Array
 		if known:
@@ -949,7 +954,7 @@ func _show_recipes(kind: String, machine_level := 1) -> void:
 					tokens.append("+")
 				tokens.append("unknown")
 			tokens.append_array(["=", "unknown"])
-		var line := Picto.row(tokens, Picto.fit_side(tokens, 540.0, 96.0), BROWN)
+		var line := Picto.row(tokens, Picto.fit_side(tokens, 800.0, 124.0), BROWN)
 		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(line)
 		var tail_tokens: Array
@@ -963,8 +968,8 @@ func _show_recipes(kind: String, machine_level := 1) -> void:
 			tail_tokens = ["coin:%d" % int(recipe["price"])]
 		else:
 			tail_tokens = ["clock", "t:" + GameState.time_text(GameData.recipe_seconds(recipe["id"], machine_level))]
-		var tail := Picto.row(tail_tokens, 60.0, GOLD)
-		tail.custom_minimum_size = Vector2(210, 0)
+		var tail := Picto.row(tail_tokens, 76.0, GOLD)
+		tail.alignment = BoxContainer.ALIGNMENT_END
 		row.add_child(tail)
 		body.add_child(_card(row, 18))
 	_open_panel("Recipes", body)
@@ -1000,7 +1005,7 @@ func _show_shop_info(uid: int) -> void:
 			var part := VBoxContainer.new()
 			part.add_theme_constant_override("separation", 2)
 			var chance := float(odds[k]) * share
-			part.add_child(_seen_slot(list[k], 84))
+			part.add_child(_seen_slot(list[k], 100))
 			var mark := _title("%d%%" % maxi(1, int(round(chance * 100.0))) if chance > 0.0 else " ", 24, GOLD, false)
 			mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			part.add_child(mark)
@@ -1070,7 +1075,7 @@ func _section_title(text: String) -> Label:
 func _store_row(what: Array, detail: Array, price: int, buy: Callable, bolts := false, name := "") -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
-	var main_row := Picto.row(what, 90.0, BROWN)
+	var main_row := Picto.row(what, 104.0, BROWN)
 	main_row.alignment = BoxContainer.ALIGNMENT_BEGIN
 	row.add_child(main_row)
 	var info := VBoxContainer.new()
@@ -1078,8 +1083,8 @@ func _store_row(what: Array, detail: Array, price: int, buy: Callable, bolts := 
 	info.alignment = BoxContainer.ALIGNMENT_CENTER
 	info.add_theme_constant_override("separation", 4)
 	if name != "":
-		info.add_child(_title(name, 30, BROWN, false))
-	var small := Picto.row(detail, 44.0, SOFT)
+		info.add_child(_title(name, 34, BROWN, false))
+	var small := Picto.row(detail, 50.0, SOFT)
 	small.alignment = BoxContainer.ALIGNMENT_BEGIN
 	small.modulate = Color(1, 1, 1, 0.75)
 	info.add_child(small)
@@ -1123,12 +1128,12 @@ func _bolt_button(price: int, on_press: Callable) -> Button:
 func _cost_button(price: int, icon: String, affordable: bool, on_press: Callable) -> Button:
 	var button := Button.new()
 	button.text = str(price)
-	UiKit.style_button(button, "green" if icon == "coin" else "blue", 34, 26)
+	UiKit.style_button(button, "green" if icon == "coin" else "blue", 38, 30)
 	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		button.get_theme_stylebox(state).content_margin_left = 76
-	button.custom_minimum_size = Vector2(190, 0)
+	button.custom_minimum_size = Vector2(210, 96)
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var glyph := GlyphScript.new(icon, 54.0)
+	var glyph := GlyphScript.new(icon, 60.0)
 	button.add_child(glyph)
 	button.resized.connect(func(): glyph.position = Vector2(16, (button.size.y - UiKit.BUTTON_LIP - glyph.size.y) / 2.0))
 	button.disabled = not affordable
@@ -1152,7 +1157,7 @@ func _show_workshop(tab := "") -> void:
 	for t in [["stalls", "Stalls"], ["machines", "Stations"]]:
 		var b := Button.new()
 		b.text = t[1]
-		UiKit.style_button(b, "green" if _workshop_tab == t[0] else "blue", 32, 34)
+		UiKit.style_button(b, "green" if _workshop_tab == t[0] else "blue", 38, 40)
 		var id: String = t[0]
 		b.pressed.connect(func(): _rebuild_workshop(id))
 		tabs.add_child(b)
@@ -1176,16 +1181,16 @@ func _rebuild_workshop(tab := "") -> void:
 func _workshop_row(picture: Array, name: String, hint: Array, button: Control = null) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
-	var pic := Picto.row(picture, 84.0, BROWN)
-	pic.custom_minimum_size = Vector2(110, 0)
+	var pic := Picto.row(picture, 100.0, BROWN)
+	pic.custom_minimum_size = Vector2(124, 0)
 	row.add_child(pic)
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.alignment = BoxContainer.ALIGNMENT_CENTER
 	info.add_theme_constant_override("separation", 2)
-	info.add_child(_title(name, 30, BROWN, false))
+	info.add_child(_title(name, 34, BROWN, false))
 	if not hint.is_empty():
-		var line := Picto.row(hint, 50.0, SOFT)
+		var line := Picto.row(hint, 56.0, SOFT)
 		line.alignment = BoxContainer.ALIGNMENT_BEGIN
 		info.add_child(line)
 	row.add_child(info)
@@ -1279,7 +1284,8 @@ func _part_row(part: String) -> Control:
 func _merge_button(on_press: Callable, text := "Merge") -> Button:
 	var button := Button.new()
 	button.text = text
-	UiKit.style_button(button, "green", 30, 22)
+	UiKit.style_button(button, "green", 36, 30)
+	button.custom_minimum_size = Vector2(0, 92)
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	button.pressed.connect(on_press)
 	return button
@@ -1421,7 +1427,7 @@ func _show_rewards() -> void:
 		var r: Dictionary = GameState.rewards[k]
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 16)
-		var pic := Picto.row(GameState.reward_tokens(r), 84.0, GOLD)
+		var pic := Picto.row(GameState.reward_tokens(r), 112.0, GOLD)
 		pic.alignment = BoxContainer.ALIGNMENT_BEGIN
 		pic.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(pic)
@@ -1429,8 +1435,9 @@ func _show_rewards() -> void:
 			GameState.claim_reward(k)
 			_sparkle_at(row.get_global_rect().get_center())
 			_show_rewards(), "Claim")
+		button.custom_minimum_size = Vector2(210, 104)
 		row.add_child(button)
-		body.add_child(_card(row, 16))
+		body.add_child(_card(row, 20))
 	_open_panel("Rewards", body)
 
 

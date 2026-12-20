@@ -38,7 +38,7 @@ var _badge: Control
 func setup(stall_uid: int) -> void:
 	uid = stall_uid
 	kind = GameState.stall(uid).get("kind", "fruit_stall")
-	custom_minimum_size = Vector2(206, 276)
+	custom_minimum_size = Vector2(236, 288)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	add_theme_stylebox_override("panel", UiKit.art_box("panel", 12, 10))
 
@@ -48,12 +48,12 @@ func setup(stall_uid: int) -> void:
 	add_child(stack)
 	_picture = TextureRect.new()
 	_picture.texture = GameData.texture(kind)
-	_picture.custom_minimum_size = Vector2(170, 162)
+	_picture.custom_minimum_size = Vector2(200, 168)
 	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(_picture)
-	var name_label := UiKit.label(str(GameData.shops.get(kind, {}).get("name", kind)), 22, Color("6b3b1f"))
+	var name_label := UiKit.label(str(GameData.shops.get(kind, {}).get("name", kind)), 25, Color("6b3b1f"))
 	name_label.add_theme_font_override("font", UiKit.FONT_BOLD)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.clip_text = true
@@ -92,11 +92,11 @@ func setup(stall_uid: int) -> void:
 	row.add_theme_constant_override("separation", 6)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_price_pill.add_child(row)
-	_coin = GlyphScript.new("coin", 30.0)
+	_coin = GlyphScript.new("coin", 34.0)
 	row.add_child(_coin)
 	_price = _white_label("")
 	row.add_child(_price)
-	_energy = GlyphScript.new("energy", 30.0)
+	_energy = GlyphScript.new("energy", 34.0)
 	row.add_child(_energy)
 	_energy_cost = _white_label("1")
 	row.add_child(_energy_cost)
@@ -108,7 +108,7 @@ func setup(stall_uid: int) -> void:
 
 
 func _white_label(text: String) -> Label:
-	var label := UiKit.label(text, 26, Color.WHITE, true)
+	var label := UiKit.label(text, 29, Color.WHITE, true)
 	label.add_theme_color_override("font_outline_color", Color(0, 0.1, 0.2, 0.35))
 	label.add_theme_constant_override("outline_size", 6)
 	return label

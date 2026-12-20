@@ -755,9 +755,20 @@ func _test_screen() -> void:
 	check(dock.kinds == ["fruit_stall", "vegetable_stall"] and dock.tiles.size() == 2, "two stalls in the dock (%s, level %d)" % [str(dock.kinds), GS.level])
 	check(dock.current_kind() == "fruit_stall" and dock.tiles[0].visible and not dock.tiles[1].visible, "one stall shows at a time")
 	var screen_w := float(ProjectSettings.get_setting("display/window/size/viewport_width"))
-	check(dock.get_global_rect().end.x <= grid.get_global_rect().position.x
-			and grid.get_global_rect().end.x <= _main._bin.get_global_rect().position.x,
-			"the dock runs stall, station grid, compost bin")
+	check(dock.get_global_rect().end.y <= _main._bin.get_global_rect().position.y
+			and _main._bin.get_global_rect().end.x <= grid.get_global_rect().position.x + 1.0
+			and dock.get_global_rect().end.x <= grid.get_global_rect().position.x,
+			"the stall sits over the compost bin, the station grid beside them")
+	check(grid.tiles[0].size.x >= 130.0, "station slots are at least 130 wide, got %d" % grid.tiles[0].size.x)
+	# A drag that never becomes a swipe takes nothing out of the stall
+	var still: Array = GS.board.duplicate()
+	var p := _point(dock.current_tile())
+	await _mouse(p, true)
+	for k in range(1, 4):
+		await _mouse(p + Vector2(0, 8.0 * k))
+	await _mouse(p + Vector2(0, 24), false)
+	await get_tree().process_frame
+	check(GS.board == still, "a short or upward drag on the stall takes no item")
 	check(grid.get_parent().get_combined_minimum_size().x <= screen_w - 60.0,
 			"the dock fits the screen, needs %d" % grid.get_parent().get_combined_minimum_size().x)
 	for k in 2:

@@ -7,9 +7,10 @@ extends Control
 signal page_changed
 
 const ShopTileScript := preload("res://scripts/shop_tile.gd")
-const SWIPE_DISTANCE := 40.0   # how far a press must travel to count as a swipe
-const RAIL := 30.0             # width of the copy dots beside the stall
-const STRIP := 26.0            # height of the kind dots under the stall
+const SWIPE_DISTANCE := 36.0   # how far a press must travel to count as a swipe
+const TAP_SLOP := 14.0         # a press that moves further than this is never a tap
+const RAIL := 34.0             # width of the copy dots beside the stall
+const STRIP := 46.0            # height of the kind dots under the stall (tap its arrows too)
 const SLIDE_TIME := 0.22
 
 var tiles: Array = []          # every ShopTile, in GameState.stalls order
@@ -24,6 +25,7 @@ var _strip: Control
 var _press_at := Vector2.ZERO
 var _pressing := false
 var _swiped := false
+var _moved := false
 var _sliding := false
 
 
@@ -92,7 +94,7 @@ func refresh() -> void:
 
 
 func _get_minimum_size() -> Vector2:
-	var need := Vector2(206, 276)
+	var need := Vector2(236, 288)
 	for tile in tiles:
 		var m: Vector2 = tile.get_combined_minimum_size()
 		need = need.max(m)
@@ -154,18 +156,31 @@ func _draw_strip() -> void:
 	var y := STRIP / 2.0 + 2.0
 	var left := _strip.size.x / 2.0 - gap * (kinds.size() - 1) / 2.0
 	var shade := Color(0.23, 0.12, 0.23, 0.45)
-	var width := gap * (kinds.size() - 1) + 92.0
+	var width := maxf(gap * (kinds.size() - 1) + 110.0, _strip.size.x - 8.0)
 	var start := _strip.size.x / 2.0 - width / 2.0
-	_strip.draw_rect(Rect2(start + 11.0, y - 11.0, width - 22.0, 22.0), shade)
-	_strip.draw_circle(Vector2(start + 11.0, y), 11.0, shade)
-	_strip.draw_circle(Vector2(start + width - 11.0, y), 11.0, shade)
-	var chevron := Color(1, 1, 1, 0.9)
-	var l := start + 16.0
-	var r := start + width - 16.0
-	_strip.draw_polyline(PackedVector2Array([Vector2(l + 4, y - 7), Vector2(l - 3, y), Vector2(l + 4, y + 7)]), chevron, 4.0, true)
-	_strip.draw_polyline(PackedVector2Array([Vector2(r - 4, y - 7), Vector2(r + 3, y), Vector2(r - 4, y + 7)]), chevron, 4.0, true)
+	_strip.draw_rect(Rect2(start + 17.0, y - 17.0, width - 34.0, 34.0), shade)
+	_strip.draw_circle(Vector2(start + 17.0, y), 17.0, shade)
+	_strip.draw_circle(Vector2(start + width - 17.0, y), 17.0, shade)
+	var chevron := Color(1, 1, 1, 0.95)
+	var l := start + 22.0
+	var r := start + width - 22.0
+	_strip.draw_polyline(PackedVector2Array([Vector2(l + 7, y - 11), Vector2(l - 3, y), Vector2(l + 7, y + 11)]), chevron, 5.0, true)
+	_strip.draw_polyline(PackedVector2Array([Vector2(r - 7, y - 11), Vector2(r + 3, y), Vector2(r - 7, y + 11)]), chevron, 5.0, true)
 	for k in kinds.size():
 		_strip.draw_circle(Vector2(left + gap * k, y), 7.0 if k == kind_index else 5.0, Color.WHITE if k == kind_index else Color(1, 1, 1, 0.5))
+
+
+## A tap on the arrows under the stall moves to the next or last kind.
+func _tap_strip(at: Vector2) -> void:
+	if kinds.size() < 2:
+		return
+	var local := at - _strip.get_global_rect().position
+	if local.y < 0.0 or local.y > STRIP or local.x < 0.0 or local.x > _strip.size.x:
+		return
+	if local.x < _strip.size.x * 0.4:
+		show_kind(kind_index - 1, -1)
+	elif local.x > _strip.size.x * 0.6:
+		show_kind(kind_index + 1, 1)
 
 
 ## Shows another kind of stall: dir 1 slides it in from the right, -1 from the left.
@@ -248,16 +263,24 @@ func _input(event: InputEvent) -> void:
 		if event.pressed:
 			_pressing = get_global_rect().has_point(event.position)
 			_swiped = false
+			_moved = false
 			_press_at = event.position
 		elif _pressing:
 			_pressing = false
-			if _swiped:
+			if _swiped or _moved:
 				get_viewport().set_input_as_handled()
+			if not _swiped and not _moved:
+				_tap_strip(event.position)
 	elif event is InputEventMouseMotion and _pressing:
 		if _swiped:
 			get_viewport().set_input_as_handled()
 			return
 		var moved: Vector2 = event.position - _press_at
+		if moved.length() > TAP_SLOP and not _moved:
+			# Moving at all means a swipe was meant: never take an item out.
+			_moved = true
+			for tile in tiles:
+				tile.cancel_press()
 		if absf(moved.x) >= SWIPE_DISTANCE and absf(moved.x) > absf(moved.y) and kinds.size() > 1:
 			_swiped = true
 			# Swiping left brings the next kind in from the right.
