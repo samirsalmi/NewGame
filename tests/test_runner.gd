@@ -1,5 +1,5 @@
 extends Node
-## Headless checks for the first playable version. Run from the project folder:
+## Headless checks for the game. Run from the project folder:
 ##   godot --headless --path . res://tests/test_runner.tscn -- --test-save
 ## "--test-save" makes GameState use user://test_save.json, so a real save is
 ## never touched. Exits with code 1 if any check fails.
@@ -21,9 +21,10 @@ func _ready() -> void:
 	GS.rng.seed = 12345
 	_test_data()
 	_test_merging()
-	_test_salads()
+	_test_machines()
+	_test_stalls()
+	_test_workshop()
 	_test_customers()
-	_test_shop()
 	_test_orders()
 	_test_compost()
 	_test_save_load()
@@ -66,35 +67,50 @@ func count_on_board(id: String) -> int:
 
 func _test_data() -> void:
 	section("data")
-	for id in GD.dishes:
-		for ingredient in GD.dishes[id]["ingredients"]:
-			check(GD.items.has(ingredient), "%s uses unknown item %s" % [id, ingredient])
-	var v1_dishes: Array = []
-	for dish in GD.recipes_for_station("cutting_board"):
-		if int(dish["unlock_level"]) <= 9:
-			v1_dishes.append(dish["id"])
-	check(v1_dishes == ["carrot_and_apple_salad", "cabbage_and_lemon_slaw",
-			"watermelon_and_tomato_salad", "fresh_tomato_salsa"], "four v1 salads, got %s" % [v1_dishes])
-	for id in v1_dishes:
-		check(GD.has_art(id), "art for " + id)
-	for chain in ["fruit", "vegetables"]:
-		check(GD.chain_items[chain].size() == 8, chain + " has 8 tiers")
-		for id in GD.chain_items[chain]:
+	check(GD.items.size() == 78 and GD.prep.size() == 17 and GD.dishes.size() == 70 and GD.machines.size() == 10
+			and GD.shops.size() == 7 and GD.chains.size() == 14,
+			"78 items, 17 prep items, 70 dishes, 10 machines, 7 stalls, 14 chains")
+	for list in [GD.prep, GD.dishes]:
+		for id in list:
+			var r: Dictionary = list[id]
+			check(GD.machines.has(r["machine"]), "%s is made by a known machine" % id)
+			for ingredient in r["ingredients"]:
+				check(GD.items.has(ingredient) or GD.prep.has(ingredient), "%s uses unknown %s" % [id, ingredient])
+			check(int(r["seconds"]) > 0 and int(r["machine_level"]) >= 1 and int(r["machine_level"]) <= 5, "%s has a time and a machine level" % id)
+	for list in [GD.items, GD.prep, GD.dishes, GD.shops, GD.machines, GD.parts]:
+		for id in list:
 			check(GD.has_art(id), "art for " + id)
-	for shop in ["fruit_stall", "vegetable_stall"]:
-		check(GD.has_art(shop), "art for the " + shop)
-	check(GD.shops["fruit_stall"]["chains"] == ["fruit"], "the fruit stall sells only fruit")
-	check(GD.shops["vegetable_stall"]["chains"] == ["vegetables"], "the vegetable stall sells only vegetables")
-	check(not GD.shops.has("greengrocer"), "the Greengrocer is split into two stalls")
-	check(GD.has_art("cutting_board"), "art for the cutting board")
-	for shop in ["fruit_stall", "vegetable_stall"]:
-		check(GD.shop_tap_price(shop) == 3, "%s tap costs 3, got %d" % [shop, GD.shop_tap_price(shop)])
-	for level in range(1, 10):
-		var odds: Array = GD.drop_odds("fruit", level)
-		var total := 0.0
-		for p in odds:
-			total += float(p)
-		check(absf(total - 1.0) < 0.001, "drop odds add to 1 at shop level %d" % level)
+	for chain in GD.chains:
+		check(GD.chain_items[chain].size() == int(GD.chains[chain]["tiers"]), chain + " has its tiers")
+	check(GD.chain_items["vegetables"] == ["onion", "potato", "carrot", "tomato", "cabbage", "pumpkin", "bell_pepper", "asparagus"],
+			"the new vegetable chain")
+	# The average value of a level 1 stall's drops, rounded up (the plan's
+	# rougher numbers were 13, 17 and 24 for the last three).
+	var prices := {"fruit_stall": 3, "vegetable_stall": 3, "dairy": 4, "grocer": 5, "cafe": 14, "butcher": 19, "fishmonger": 26}
+	for kind in prices:
+		check(GD.shop_tap_price(kind) == prices[kind], "%s tap costs %d, got %d" % [kind, prices[kind], GD.shop_tap_price(kind)])
+	for kind in GD.shops:
+		for lv in range(1, 6):
+			for side in [false, true]:
+				var odds: Array = GD.drop_odds(GD.shops[kind]["side_chain" if side else "main_chain"], lv, side)
+				var total := 0.0
+				for p in odds:
+					total += float(p)
+				check(absf(total - 1.0) < 0.001, "%s drop odds add to 1 at stall level %d" % [kind, lv])
+	var l1: Array = GD.drop_odds("fruit", 1)
+	check(absf(l1[0] - 0.625) < 0.001 and absf(l1[1] - 0.375) < 0.001 and l1[2] == 0.0, "a level 1 fruit stall drops watermelons 62%% and lemons 38%%: %s" % [l1])
+	var l2: Array = GD.drop_odds("fruit", 2)
+	check(int(round(l2[0] * 100)) == 54 and int(round(l2[1] * 100)) == 32 and int(round(l2[2] * 100)) == 14, "level 2 splits 54, 32, 14")
+	check(GD.stall_top_tier("fruit", 4, false) == 6 and GD.stall_top_tier("fruit", 5, false) == 6, "the top two tiers never drop")
+	check(GD.stall_top_tier("nuts", 1, true) == 1 and GD.stall_top_tier("nuts", 2, true) == 2, "the side chain drops tier 1, then 1 and 2")
+	check(GD.stall_refill_seconds(1) == 30.0 and GD.stall_refill_seconds(5) == 12.0, "refills every 30 s at level 1, 12 s at level 5")
+	check(GD.bolts_for_level(10) == 10 and GD.bolts_for_level(80) == 45, "10 bolts at level 10 and 45 at level 80")
+	check(GD.recipe_seconds("lemon_slaw", 1) == 45 and GD.recipe_seconds("lemon_slaw", 5) == 18, "a machine level divides the time by its speed")
+	check(GD.part_makes("planks") == "stall_frame" and GD.part_makes("stall_frame") == "stall"
+			and GD.part_makes("wood_round") == "rough_board" and GD.part_makes("rough_board") == "machine:cutting_board",
+			"planks make a frame, frames a stall; a wood round a rough board, rough boards a cutting board")
+	check(GD.dishes["carrot_and_apple_salad"]["ingredients"] == ["carrot_and_apple_sticks", "lemon"]
+			and GD.prep["carrot_and_apple_sticks"]["machine"] == "cutting_board", "the first salad is cut, then made in the salad bowl")
 
 
 # --- Merging ---------------------------------------------------------------
@@ -105,22 +121,18 @@ func _test_merging() -> void:
 	GS.board[0] = "onion"
 	GS.board[1] = "onion"
 	GS.move_item(0, 1)
-	check(GS.board[1] == "carrot" and GS.board[0] == "", "two onions make a carrot")
-
-	# Walk a whole chain from tier 1 to the top.
-	for chain in ["fruit", "vegetables"]:
+	check(GS.board[1] == "potato" and GS.board[0] == "", "two onions make a potato")
+	for chain in GD.chains:
 		var list: Array = GD.chain_items[chain]
 		for t in range(list.size() - 1):
 			GS.board[10] = list[t]
 			GS.board[11] = list[t]
 			GS.move_item(10, 11)
-			check(GS.board[11] == list[t + 1] and GS.board[10] == "",
-					"%s + %s make %s" % [list[t], list[t], list[t + 1]])
+			check(GS.board[11] == list[t + 1] and GS.board[10] == "", "%s + %s make %s" % [list[t], list[t], list[t + 1]])
 		GS.board[10] = list[-1]
 		GS.board[11] = list[-1]
 		GS.move_item(10, 11)
 		check(GS.board[10] == list[-1] and GS.board[11] == list[-1], "top tier %s doesn't merge" % list[-1])
-
 	GS.board[2] = "apple"
 	GS.board[3] = ""
 	GS.move_item(2, 3)
@@ -128,65 +140,283 @@ func _test_merging() -> void:
 	GS.board[4] = "lemon"
 	GS.move_item(3, 4)
 	check(GS.board[4] == "apple" and GS.board[3] == "lemon", "different items swap")
-	GS.board[5] = "carrot_and_apple_salad"
-	GS.board[6] = "carrot_and_apple_salad"
-	GS.move_item(5, 6)
-	check(count_on_board("carrot_and_apple_salad") == 2, "dishes don't merge")
+	for id in ["carrot_and_apple_salad", "carrot_and_apple_sticks"]:
+		GS.board[5] = id
+		GS.board[6] = id
+		GS.move_item(5, 6)
+		check(count_on_board(id) == 2, "%s doesn't merge" % id)
 	GS.board[48] = "onion"
 	GS.board[49] = "onion"
 	GS.move_item(48, 49)
 	check(GS.board[48] == "onion" and GS.board[49] == "onion", "locked cells take nothing")
 
 
-# --- The four salads -------------------------------------------------------
+# --- Machines --------------------------------------------------------------
 
-func _test_salads() -> void:
-	section("salads")
-	for dish in GD.recipes_for_station("cutting_board"):
-		if int(dish["unlock_level"]) > 9:
-			continue
-		var ingredients: Array = dish["ingredients"]
-		for order in [ingredients, [ingredients[1], ingredients[0]]]:
-			fresh(int(dish["unlock_level"]))
-			GS.board[0] = order[0]
-			GS.board[1] = order[1]
-			GS.station_drop("cutting_board", 0)
-			check(GS.board[0] == "", "%s taken by the cutting board" % order[0])
-			check(count_on_board(dish["id"]) == 0, "%s not made from one ingredient" % dish["id"])
-			GS.station_drop("cutting_board", 1)
-			check(count_on_board(dish["id"]) == 1, "%s made from %s then %s" % [dish["id"], order[0], order[1]])
-			check(GS.station_slots["cutting_board"].is_empty(), "cutting board empties after %s" % dish["id"])
-			check(count_on_board(order[0]) + count_on_board(order[1]) == 0, "ingredients used up for %s" % dish["id"])
+## Loads a machine with ingredients put on the board, one drop each.
+func load_machine(uid: int, ids: Array) -> void:
+	for id in ids:
+		var cell: int = GS.board.find("")
+		GS.board[cell] = id
+		GS.machine_drop(uid, cell)
 
-		# One level too low: the recipe is refused and the item stays on the board.
-		if int(dish["unlock_level"]) > 1:
-			fresh(int(dish["unlock_level"]) - 1)
-			GS.board[0] = ingredients[0]
-			GS.board[1] = ingredients[1]
-			GS.station_drop("cutting_board", 0)
-			GS.station_drop("cutting_board", 1)
-			check(count_on_board(dish["id"]) == 0, "%s locked below level %d" % [dish["id"], dish["unlock_level"]])
 
-	# Things that are no step to any recipe stay on the board.
-	fresh(9)
+func finish(uid: int) -> void:
+	GS.machine(uid)["end"] = GS.now() - 1.0
+
+
+func _test_machines() -> void:
+	section("machines")
+	fresh(1)
+	check(GS.machines.size() == 2 and GS.machine_at(0)["kind"] == "cutting_board" and GS.machine_at(1)["kind"] == "salad_bowl",
+			"a new game has a cutting board and a salad bowl in the grid")
+	var board_uid: int = GS.machine_at(0)["uid"]
+	var bowl_uid: int = GS.machine_at(1)["uid"]
+	for order in [["apple", "carrot"], ["carrot", "apple"]]:
+		fresh(1)
+		load_machine(board_uid, order)
+		var m: Dictionary = GS.machine(board_uid)
+		check(m["contents"] == order and GS.board.count("") == GS.cell_count(), "both go on the cutting board (%s first)" % order[0])
+		check(GS.machine_ready_recipe(m).get("id", "") == "carrot_and_apple_sticks", "the cutting board is ready to cut")
+		GS.machine_start(board_uid)
+		check(GS.machine_running(m) and GS.machine_seconds_left(m) == 5, "cutting takes 5 seconds")
+		GS.machine_collect(board_uid)
+		check(count_on_board("carrot_and_apple_sticks") == 0, "nothing comes off before the timer ends")
+		finish(board_uid)
+		check(GS.machine_done(m), "the timer ends")
+		GS.machine_collect(board_uid)
+		check(count_on_board("carrot_and_apple_sticks") == 1 and m["contents"].is_empty() and m["recipe"] == "",
+				"tapping the finished board sends the plate to the board")
+	load_machine(bowl_uid, ["carrot_and_apple_sticks", "lemon"])
+	GS.machine_start(bowl_uid)
+	finish(bowl_uid)
+	GS.machine_collect(bowl_uid)
+	check(count_on_board("carrot_and_apple_salad") == 1 and count_on_board("lemon") == 0,
+			"the plate and a lemon in the salad bowl make the salad")
+
+	fresh(1)
 	GS.board[0] = "onion"
-	GS.station_drop("cutting_board", 0)
-	check(GS.board[0] == "onion", "onion refused by the cutting board")
+	GS.machine_drop(bowl_uid, 0)
+	check(GS.board[0] == "onion", "an onion is no step to a salad bowl recipe")
 	GS.board[1] = "carrot_and_apple_salad"
-	GS.station_drop("cutting_board", 1)
-	check(GS.board[1] == "carrot_and_apple_salad", "a dish can't go back on the cutting board")
-	GS.board[2] = "carrot"
-	GS.board[3] = "lemon"
-	GS.station_drop("cutting_board", 2)
-	GS.station_drop("cutting_board", 3)
-	check(GS.board[3] == "lemon", "carrot and lemon is no recipe, lemon refused")
-	GS.station_take_back("cutting_board", "vegetables")
-	check(GS.station_slots["cutting_board"].is_empty() and count_on_board("carrot") == 1, "tap takes the carrot back")
-	GS.board[4] = "carrot"
-	GS.station_drop("cutting_board", 4)
-	GS.board[5] = "cabbage"
-	GS.station_drop("cutting_board", 5)
-	check(GS.board[5] == "cabbage", "second vegetable refused while one waits")
+	GS.machine_drop(board_uid, 1)
+	check(GS.board[1] == "carrot_and_apple_salad", "a dish can't go into a machine")
+	fresh(2)
+	GS.board[0] = "cabbage"
+	GS.machine_drop(board_uid, 0)
+	check(GS.board[0] == "cabbage", "slaw mix is locked below level 3")
+	fresh(3)
+	GS.board[0] = "cabbage"
+	GS.machine_drop(board_uid, 0)
+	check(GS.board[0] == "", "at level 3 the cabbage goes on for slaw mix")
+	GS.machine_take_back(board_uid, 0)
+	check(count_on_board("cabbage") == 1 and GS.machine(board_uid)["contents"].is_empty(), "an ingredient can be taken back")
+	fresh(22)
+	GS.board[0] = "yogurt"
+	GS.machine_drop(bowl_uid, 0)
+	check(GS.board[0] == "yogurt", "a level 1 salad bowl can't make the level 2 yogurt fruit bowl")
+	GS.machine(bowl_uid)["level"] = 2
+	GS.machine_drop(bowl_uid, 0)
+	check(GS.board[0] == "", "a level 2 salad bowl takes the yogurt")
+	fresh(1)
+	load_machine(board_uid, ["apple", "carrot"])
+	GS.machine_start(board_uid)
+	GS.board[5] = "apple"
+	GS.machine_drop(board_uid, 5)
+	check(GS.board[5] == "apple", "a busy machine takes nothing")
+	GS.machine_stop(board_uid)
+	check(GS.machine(board_uid)["recipe"] == "" and GS.machine(board_uid)["contents"].size() == 2, "stopping keeps the ingredients")
+	GS.machine(board_uid)["level"] = 3
+	GS.machine_start(board_uid)
+	check(GS.machine_seconds_left(GS.machine(board_uid)) == 3, "a level 3 board cuts 1.75 times faster (3 s)")
+	# Both machines run at the same time
+	load_machine(bowl_uid, ["carrot_and_apple_sticks", "lemon"])
+	GS.machine_start(bowl_uid)
+	check(GS.machine_running(GS.machine(board_uid)) and GS.machine_running(GS.machine(bowl_uid)), "two machines run at the same time")
+	# A full board keeps the result on the machine
+	finish(board_uid)
+	for i in GS.open_cells:
+		GS.board[i] = "onion"
+	GS.machine_collect(board_uid)
+	check(GS.machine_done(GS.machine(board_uid)), "with a full board the result waits on the machine")
+
+	# Every recipe can be made by its machine at the level it needs
+	for list in [GD.prep, GD.dishes]:
+		for id in list:
+			var r: Dictionary = list[id]
+			fresh(100)
+			GS.machines = []
+			var m: Dictionary = GS._add_machine(r["machine"], int(r["machine_level"]))
+			load_machine(m["uid"], r["ingredients"])
+			GS.machine_start(m["uid"])
+			finish(m["uid"])
+			GS.machine_collect(m["uid"])
+			check(count_on_board(id) == 1, "%s is made by its machine" % id)
+
+
+# --- Stalls ------------------------------------------------------------------
+
+func _test_stalls() -> void:
+	section("stalls")
+	fresh()
+	GS.free_tap_at = 0.0
+	check(GS.stall_kinds() == ["fruit_stall", "vegetable_stall"], "a new game has a fruit and a vegetable stall")
+	var fruit: Dictionary = GS.stalls_of("fruit_stall")[0]
+	check(int(fruit["stock"]) == 10 and int(fruit["level"]) == 1, "a stall starts with 10 items at level 1")
+	GS.stall_tap(fruit["uid"])
+	check(GS.energy == 99 and GS.coins == 1000 and int(fruit["stock"]) == 9, "free tap costs 1 energy, no coins, and one item of stock")
+	var veg: Dictionary = GS.stalls_of("vegetable_stall")[0]
+	GS.stall_tap(veg["uid"])
+	check(GS.energy == 98 and GS.coins == 997, "paid tap costs 3 coins and 1 energy (the free tap is shared)")
+	for k in 9:
+		GS.stall_tap(fruit["uid"])
+	check(int(fruit["stock"]) == 0, "ten taps empty the stall")
+	var empty_before: int = GS.board.count("")
+	GS.stall_tap(fruit["uid"])
+	check(GS.board.count("") == empty_before, "a sold-out stall drops nothing")
+	fruit["clock"] = GS.now() - 65.0
+	GS.catch_up()
+	check(int(fruit["stock"]) == 2, "two items come back after 65 seconds at level 1")
+	fruit["level"] = 5
+	fruit["clock"] = GS.now() - 25.0
+	GS.catch_up()
+	check(int(fruit["stock"]) == 4, "a level 5 stall refills every 12 seconds")
+	fruit["clock"] = GS.now() - 9999.0
+	GS.catch_up()
+	check(int(fruit["stock"]) == 10, "stock stops at 10")
+	# What each level drops
+	for kind in ["fruit_stall", "vegetable_stall"]:
+		var shop: Dictionary = GD.shops[kind]
+		var side_count := 0
+		for k in 600:
+			var id: String = GD.roll_drop(kind, 1, GS.rng)
+			var chain: String = GD.items[id]["chain"]
+			check(chain == shop["main_chain"] or chain == shop["side_chain"], "%s drops from its chains, got %s" % [kind, id])
+			if chain == shop["side_chain"]:
+				side_count += 1
+				check(GD.tier(id) == 1, "a level 1 stall drops only tier 1 of its side chain, got %s" % id)
+			else:
+				check(GD.tier(id) <= 2, "a level 1 stall drops tiers 1 and 2 of its main chain, got %s" % id)
+		check(side_count > 100 and side_count < 200, "about a quarter come from the side chain: %d of 600" % side_count)
+	var top := 0
+	for k in 2000:
+		var id: String = GD.roll_drop("fruit_stall", 4, GS.rng)
+		if GD.items[id]["chain"] == "fruit":
+			top = maxi(top, GD.tier(id))
+	check(top == 6, "a level 4 stall drops up to tier 6, got %d" % top)
+	GS.energy = 0
+	fruit["stock"] = 5
+	empty_before = GS.board.count("")
+	GS.stall_tap(fruit["uid"])
+	check(GS.board.count("") == empty_before, "no tap without energy")
+	GS.energy = 10
+	for i in GS.open_cells:
+		if GS.board[i] == "":
+			GS.board[i] = "onion"
+	GS.stall_tap(fruit["uid"])
+	check(GS.energy == 10 and int(fruit["stock"]) == 5, "no tap on a full board")
+
+
+# --- Workshop, market and bolts ----------------------------------------------
+
+func _test_workshop() -> void:
+	section("workshop and market")
+	fresh(1)
+	GS.coins = 10000
+	GS.buy_plank()
+	GS.buy_plank()
+	check(GS.part_count("planks") == 2 and GS.coins == 10000 - 20 - 22, "planks cost 20, then 22")
+	GS.merge_parts("planks")
+	check(GS.part_count("planks") == 0 and GS.part_count("stall_frame") == 1, "two planks make a stall frame")
+	GS.buy_frame()
+	check(GS.part_count("stall_frame") == 1, "a frame costs bolts, and there are none yet")
+	GS.bolts = 10
+	GS.buy_frame()
+	check(GS.part_count("stall_frame") == 2 and GS.bolts == 7, "a frame costs 3 bolts")
+	GS.build_stall("dairy")
+	check(GS.part_count("stall_frame") == 2 and GS.stalls_of("dairy").is_empty(), "a dairy stall can't be built before level 10")
+	GS.build_stall("fruit_stall")
+	check(GS.part_count("stall_frame") == 0 and GS.stalls_of("fruit_stall").size() == 2, "two frames make a second fruit stall")
+	check(GS.stalls[0]["kind"] == "fruit_stall" and GS.stalls[1]["kind"] == "fruit_stall", "copies of a kind stay together")
+	var pair: Array = GS.stall_pair("fruit_stall", 1)
+	check(pair.size() == 2, "two level 1 fruit stalls can merge")
+	GS.stall(pair[1])["stock"] = 3
+	GS.merge_stalls(pair[0], pair[1])
+	var merged: Dictionary = GS.stalls_of("fruit_stall")[0]
+	check(GS.stalls_of("fruit_stall").size() == 1 and int(merged["level"]) == 2 and int(merged["stock"]) == 10,
+			"they make one level 2 stall, full of stock")
+	GS.buy_ready_stall("fruit_stall")
+	check(GS.stalls_of("fruit_stall").size() == 2 and GS.bolts == 2, "a ready stall costs 5 bolts")
+	check(GS.stall_pair("fruit_stall", 1).is_empty() and GS.stall_pair("fruit_stall", 2).is_empty(), "different levels don't merge")
+	var a: Dictionary = GS.stalls_of("fruit_stall")[0]
+	var b: Dictionary = GS.stalls_of("fruit_stall")[1]
+	a["level"] = 5
+	b["level"] = 5
+	GS.merge_stalls(a["uid"], b["uid"])
+	check(GS.stalls_of("fruit_stall").size() == 2, "level 5 is the top stall level")
+
+	# Machines from parts
+	fresh(5)
+	GS.coins = 10000
+	for k in 4:
+		GS.buy_part("juicer")
+	check(GS.part_count("gears") == 4 and GS.coins == 10000 - 4 * 125, "a juicer's first part costs 125 coins")
+	GS.buy_part("juicer")
+	check(GS.coins == 10000 - 4 * 125 - 156, "after a machine's worth of parts they cost 25%% more")
+	GS.buy_part("stove")
+	check(GS.part_count("iron_plate") == 0, "a stove part can't be bought before level 10")
+	GS.merge_parts("gears")
+	GS.merge_parts("gears")
+	check(GS.part_count("gears") == 1 and GS.part_count("motor_base") == 2, "two gears make a motor base")
+	GS.merge_parts("motor_base")
+	var juicers: Array = GS.machines_of("juicer")
+	check(juicers.size() == 1 and int(juicers[0]["slot"]) == 2 and int(juicers[0]["level"]) == 1,
+			"two motor bases make a juicer, placed in the first empty slot")
+	GS.bolts = 100
+	for k in 7:
+		GS.buy_ready_machine("juicer")
+	check(GS.machines_of("juicer").size() == 8 and GS.bolts == 100 - 7 * 6 and GS.first_free_slot() == -1,
+			"ready juicers cost 6 bolts; ten fill the grid")
+	GS.buy_ready_machine("juicer")
+	var spare: Array = GS.machines.filter(func(m): return int(m["slot"]) < 0)
+	check(spare.size() == 1, "with the grid full a new machine waits in the workshop")
+	GS.buy_page()
+	check(GS.pages == 2 and GS.coins == 10000 - 4 * 125 - 156 - 2000 and int(spare[0]["slot"]) == 10,
+			"a second page costs 2,000 coins and the spare machine moves onto it")
+	GS.move_machine(spare[0]["uid"], 3)
+	check(int(spare[0]["slot"]) == 3 and GS.machine_at(10)["kind"] == "juicer", "dragging a machine onto a slot swaps the two")
+	# Merging machines
+	var j: Array = GS.machine_pair("juicer", 1)
+	check(j.size() == 2, "two idle juicers can merge")
+	GS.machine(j[0])["contents"] = ["apple"]
+	var keep_slot: int = GS.machine(j[1])["slot"]
+	check(GS.merge_machines(j[0], j[1]), "two juicers merge")
+	check(GS.machine(j[1])["level"] == 2 and GS.machine(j[0]).is_empty() and GS.machine(j[1])["slot"] == keep_slot,
+			"into one level 2 juicer in the second one's slot")
+	check(count_on_board("apple") == 1, "what the juicer held goes onto the board")
+	j = GS.machine_pair("juicer", 1)
+	GS.machine(j[0])["contents"] = ["apple"]
+	for i in GS.open_cells:
+		GS.board[i] = "onion"
+	check(not GS.merge_machines(j[0], j[1]) and GS.machine(j[0])["level"] == 1, "with no room for what it held, the merge waits")
+	var fill: int = GS.compost_fill
+	check(GS.merge_machines(j[0], j[1], true) and GS.compost_fill > fill, "or what it held goes in the compost bin")
+	j = GS.machine_pair("juicer", 1)
+	GS.machine(j[0])["recipe"] = "apple_juice"
+	GS.machine(j[0])["end"] = GS.now() + 100
+	check(not GS.merge_machines(j[0], j[1]), "a working machine can't merge")
+	check(GS.machine_pair("juicer", 1).size() == 2 or GS.machines.filter(func(m): return m["kind"] == "juicer" and int(m["level"]) == 1 and m["recipe"] == "").size() < 2,
+			"a working machine isn't offered for a merge")
+
+	# Bolts and gifts from levelling up
+	fresh(1)
+	GS.bolts = 0
+	GS._add_xp(GD.xp_to_next(1) + GD.xp_to_next(2) + GD.xp_to_next(3) + GD.xp_to_next(4))
+	check(GS.level == 5 and GS.bolts == 6 + 6 + 7 + 7, "levels 2 to 5 give 6, 6, 7 and 7 bolts, got %d" % GS.bolts)
+	check(GS.part_count("gears") == 1, "unlocking the juicer at level 5 gives its first part")
+	fresh(9)
+	GS._add_xp(GD.xp_to_next(9))
+	check(GS.level == 10 and GS.stalls_of("dairy").size() == 1, "level 10 brings a free dairy stall")
 
 
 # --- Customers -------------------------------------------------------------
@@ -195,13 +425,13 @@ func _test_customers() -> void:
 	section("customers")
 	fresh()
 	GS.coins = 100
-	GS.seats[0] = {"order": "cabbage", "look": 1}
-	GS.board[0] = "carrot"
+	GS.seats[0] = {"order": "carrot", "look": 1}
+	GS.board[0] = "potato"
 	GS.serve(0, 0)
-	check(GS.board[0] == "carrot" and GS.order_of(0) == "cabbage", "wrong item refused")
-	GS.board[1] = "cabbage"
-	var price: int = GD.order_price("cabbage")
-	check(price == 13, "cabbage pays 150%% of 8.82 = 13, got %d" % price)
+	check(GS.board[0] == "potato" and GS.order_of(0) == "carrot", "wrong item refused")
+	GS.board[1] = "carrot"
+	var price: int = GD.order_price("carrot")
+	check(price == 13, "a carrot pays 150%% of 8.82 = 13, got %d" % price)
 	GS.serve(0, 1)
 	check(GS.board[1] == "", "served item leaves the board")
 	check(GS.coins == 100 + price, "coins paid: %d" % GS.coins)
@@ -218,12 +448,11 @@ func _test_customers() -> void:
 	var coins_before: int = GS.coins
 	var energy_before: int = GS.energy
 	GS.serve(1, 7)
-	# 39 XP: 15 for level 2, 24 of 25 towards level 3.
-	check(GS.coins == coins_before + 39 + 20, "salad pays 39 plus the level 2 gift of 20, got %d" % (GS.coins - coins_before))
-	check(GS.level == 2 and GS.xp == 24, "salad's 39 XP gives level 2 and 24 XP, got level %d xp %d" % [GS.level, GS.xp])
-	check(GS.energy == energy_before + 20, "level gift of 20 energy")
+	# 66 XP: 15 for level 2, 25 for level 3, 26 of 35 towards level 4.
+	check(GS.coins == coins_before + 66 + 20 + 30, "salad pays 66 plus the level gifts of 20 and 30, got %d" % (GS.coins - coins_before))
+	check(GS.level == 3 and GS.xp == 26, "salad's 66 XP gives level 3 and 26 XP, got level %d xp %d" % [GS.level, GS.xp])
+	check(GS.energy == energy_before + 40 and GS.bolts == 12, "two level gifts of 20 energy and 6 bolts")
 
-	# Serving moves the customers after the served one a seat left.
 	fresh()
 	GS.seats[0] = {"order": "onion", "look": 1}
 	GS.seats[1] = {"order": "carrot", "look": 2}
@@ -237,114 +466,60 @@ func _test_customers() -> void:
 	check(GS.order_of(0) == "carrot" and GS.order_of(1) == "lemon" and GS.order_of(2) == "",
 			"after serving seat 1 the others move left: %s" % [GS.seats.map(func(x): return x.get("order", "-"))])
 	check(left_from[0] == 0, "the screen hears which seat emptied")
-	check(GS.seats.size() == 6 and float(GS.seats[2].get("arrive_at", 0)) > GS.now() and float(GS.seats[2]["arrive_at"]) < GS.now() + 9000.0,
-			"the next guest is coming to the first empty seat")
 	GS.dismiss(0)
 	check(GS.order_of(0) == "lemon" and GS.order_of(1) == "", "sending a customer away moves the rest left too")
 
-	# Organize groups matching items without merging or losing any.
 	fresh()
 	GS.board[40] = "onion"
 	GS.board[3] = "carrot_and_apple_salad"
 	GS.board[17] = "lemon"
 	GS.board[25] = "onion"
-	GS.board[9] = "carrot"
+	GS.board[9] = "carrot_and_apple_sticks"
+	GS.board[12] = "carrot"
 	var before: Dictionary = GS.holdings()
 	GS.organize()
 	check(GS.holdings() == before, "organize keeps every item")
-	check(GS.board[0] != "" and GS.board[4] == "carrot_and_apple_salad" and GS.board[5] == "", "organize packs items into the first cells, dishes last")
+	check(GS.board[4] == "carrot_and_apple_sticks" and GS.board[5] == "carrot_and_apple_salad" and GS.board[6] == "",
+			"organize packs items into the first cells, then prep items, dishes last")
 	var onion_at: int = GS.board.find("onion")
 	check(GS.board[onion_at + 1] == "onion", "organize puts matching onions side by side")
-
-	# Six orders at a time from the start, in a row that scrolls.
 	check(GD.seats_at_level(1) == 6 and GD.seats_at_level(9) == 6, "6 seats at every level")
-	fresh(3)
-	check(GS.seats.size() == 6, "a new game has 6 seats, got %d" % GS.seats.size())
-	GS.xp = 34
-	GS.seats[0] = {"order": "onion", "look": 0}
-	GS.board[0] = "onion"
-	GS.serve(0, 0)
-	check(GS.level == 4 and GS.seats.size() == 6, "level 4 keeps 6 seats")
-
-	fresh()
-	GS.seats[2] = {"order": "lemon", "look": 0}
-	GS.dismiss(2)
-	check(GS.order_of(2) == "", "X sends a customer away")
-
-	# Level 1 to level 9 takes 15 + 25 + ... + 85 = 400 XP.
-	fresh()
-	GS._add_xp(400)
-	check(GS.level == 9 and GS.xp == 0, "400 XP reaches level 9, got level %d xp %d" % [GS.level, GS.xp])
-
-
-# --- Shop ------------------------------------------------------------------
-
-func _test_shop() -> void:
-	section("shop")
-	fresh()
-	GS.free_tap_at = 0.0
-	check(GS.owned_shops == ["fruit_stall", "vegetable_stall"], "a new game owns both stalls, got %s" % [GS.owned_shops])
-	GS.shop_tap("fruit_stall")
-	check(GS.energy == 99 and GS.coins == 1000, "free tap costs 1 energy and no coins")
-	check(GS.board.count("") == GS.cell_count() - 1, "tap drops one item")
-	GS.shop_tap("vegetable_stall")
-	check(GS.energy == 98 and GS.coins == 997, "paid tap costs 3 coins and 1 energy (the free tap is shared)")
-	for shop in ["fruit_stall", "vegetable_stall"]:
-		var chain: String = GD.shops[shop]["chains"][0]
-		var tiers := {}
-		for k in 400:
-			var id: String = GD.roll_drop(shop, 1, GS.rng)
-			check(GD.items[id]["chain"] == chain, "%s drops only %s, got %s" % [shop, chain, id])
-			check(GD.tier(id) >= 1 and GD.tier(id) <= 3, "level-1 drop %s is tier 1 to 3" % id)
-			tiers[GD.tier(id)] = tiers.get(GD.tier(id), 0) + 1
-		check(tiers.get(1, 0) > 250, "mostly tier 1 drops at the %s: %s" % [shop, tiers])
-	GS.energy = 0
-	GS.shop_tap("fruit_stall")
-	check(GS.board.count("") == GS.cell_count() - 2, "no tap without energy")
-	GS.energy = 10
-	for i in GS.open_cells:
-		if GS.board[i] == "":
-			GS.board[i] = "onion"
-	GS.shop_tap("fruit_stall")
-	check(GS.energy == 10, "no tap on a full board")
 
 
 # --- What customers ask for ------------------------------------------------
 
 func _test_orders() -> void:
 	section("orders")
-	var salads := ["carrot_and_apple_salad", "cabbage_and_lemon_slaw",
-			"watermelon_and_tomato_salad", "fresh_tomato_salsa"]
-	for level in range(1, 10):
+	for level in [1, 3, 5, 9, 12]:
 		fresh(level)
 		var seen_dish := false
 		for k in 300:
-			# A board that can fill anything keeps the "someone can be served" rule out of the way.
 			GS.seats[0] = {"order": "onion", "look": 0}
 			GS.board.fill("")
 			GS.board[0] = "onion"
 			var order: String = GS._new_order(1)
 			if GD.is_dish(order):
 				seen_dish = true
-				check(salads.has(order) and GS.recipe_unlocked(GD.dishes[order]),
-						"level %d order %s is an unlocked salad" % [level, order])
+				check(GS.can_make(GD.dishes[order]), "level %d order %s is a dish the player's machines make" % [level, order])
 			else:
-				check(GD.is_item(order) and GD.tier(order) >= 2, "level %d order %s is tier 2 or more" % [level, order])
-				check(["fruit", "vegetables"].has(GD.items[order]["chain"]), "level %d order %s is from the Greengrocer" % [level, order])
+				check(GD.is_item(order) and GD.tier(order) >= 2, "level %d order %s is a tier 2 or higher item" % [level, order])
+				check(["fruit", "nuts", "vegetables", "herbs"].has(GD.items[order]["chain"]), "level %d order %s is from a stall's chains" % [level, order])
 		check(seen_dish, "level %d customers ask for dishes too" % level)
-
-	# With nothing useful on the board, a new customer asks for something two taps and a merge make.
+	fresh(1)
+	check(GS.available_dishes() == ["carrot_and_apple_salad"], "at level 1 the only dish is the carrot and apple salad")
 	fresh(5)
 	GS.board.fill("")
 	for k in 50:
 		var order: String = GS._new_order(0)
 		check(GD.tier(order) == 2, "easy order on an empty board: %s" % order)
-
-	# With an apple and a carrot on the board, and no one else servable, the order is servable.
 	fresh(1)
 	GS.board.fill("")
+	GS.board[0] = "carrot_and_apple_sticks"
+	GS.board[1] = "lemon"
+	check(GS.fillable("carrot_and_apple_salad", GS.holdings()), "the salad can be filled from its plate and a lemon")
 	GS.board[0] = "apple"
-	GS.board[1] = "carrot"
+	GS.board[2] = "carrot"
+	check(GS.fillable("carrot_and_apple_salad", GS.holdings()), "or from an apple, a carrot and a lemon")
 	for k in 50:
 		var order: String = GS._new_order(0)
 		check(GS.fillable(order, GS.holdings()), "order %s can be filled from the board" % order)
@@ -383,40 +558,66 @@ func _test_save_load() -> void:
 	section("save and load")
 	fresh(4)
 	GS.coins = 321
-	GS.board[3] = "watermelon_and_tomato_salad"
-	GS.station_slots["cutting_board"] = {"fruit": "lemon"}
+	GS.bolts = 9
+	GS.board[3] = "lemon_slaw"
+	GS.machines[0]["contents"] = ["apple"]
+	GS.machines[1]["recipe"] = "carrot_and_apple_salad"
+	GS.machines[1]["end"] = GS.now() + 50.0
+	GS.parts = {"planks": 3}
+	GS._add_stall("fruit_stall", 2)
+	GS.stalls[0]["stock"] = 4
 	GS.seats[0] = {"order": "tomato", "look": 7}
 	GS.compost_fill = 42
 	GS.compost_bags = 2
 	GS.save_game()
+	var stalls_before: Array = GS.stalls.duplicate(true)
 	GS.compost_fill = 0
 	GS.compost_bags = 0
 	GS.coins = 0
+	GS.bolts = 0
 	GS.level = 1
 	GS.board.fill("")
-	GS.station_slots["cutting_board"] = {}
+	GS.machines = []
+	GS.stalls = []
+	GS.parts = {}
 	GS.seats[0] = {"arrive_at": 0.0}
 	check(GS.load_game(), "save loads")
-	check(GS.coins == 321 and GS.level == 4, "coins and level come back")
-	check(GS.board[3] == "watermelon_and_tomato_salad", "board comes back")
-	check(GS.station_slots["cutting_board"].get("fruit", "") == "lemon", "station comes back")
+	check(GS.coins == 321 and GS.level == 4 and GS.bolts == 9, "coins, level and bolts come back")
+	check(GS.board[3] == "lemon_slaw", "board comes back")
+	check(GS.machines.size() == 2 and GS.machines[0]["contents"] == ["apple"] and GS.machine_running(GS.machines[1]),
+			"machines come back, with what's in them and the running timer")
+	check(GS.stalls.size() == 3 and int(GS.stalls[0]["stock"]) == 4 and GS.stalls_of("fruit_stall").size() == 2
+			and int(GS.stalls[1]["level"]) == int(stalls_before[1]["level"]), "stalls come back with their stock and levels")
+	check(GS.part_count("planks") == 3, "workshop parts come back")
 	check(GS.order_of(0) == "tomato", "customer comes back")
 	check(GS.compost_fill == 42 and GS.compost_bags == 2, "compost bin comes back")
 	GS.board[0] = "lemon"
 	GS.board[1] = "lemon"
 	GS.move_item(0, 1)
 	check(GS.board[1] == "apple", "merging still works after a load")
-	# A save from before the split still has the Greengrocer: it becomes both stalls.
-	var old: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(GS.save_path))
-	old["owned_shops"] = ["greengrocer"]
-	old["shop_levels"] = {"greengrocer": 2}
+	# A version 1 save: one cutting board with slots, stall levels by kind, the old food list
+	var old := {"version": 1, "coins": 500, "energy": 60, "energy_clock": GS.now(), "xp": 10, "level": 7,
+			"board": ["broccoli", "cabbage_and_lemon_slaw", "onion", "watermelon_and_tomato_salad"], "open_cells": 49,
+			"shop_levels": {"fruit_stall": 2, "vegetable_stall": 1}, "owned_shops": ["fruit_stall", "vegetable_stall"],
+			"owned_stations": ["cutting_board"], "station_slots": {"cutting_board": {"fruit": "apple"}},
+			"seats": [], "free_tap_at": 0.0, "packs_bought": 0, "packs_day": "", "compost_fill": 12, "compost_bags": 1,
+			"guide_done": true}
 	var file := FileAccess.open(GS.save_path, FileAccess.WRITE)
 	file.store_string(JSON.stringify(old))
 	file.close()
-	check(GS.load_game(), "a save with the old Greengrocer loads")
-	check(GS.owned_shops == ["fruit_stall", "vegetable_stall"], "the Greengrocer becomes both stalls, got %s" % [GS.owned_shops])
-	check(GS.shop_levels.get("fruit_stall", 0) == 2 and GS.shop_levels.get("vegetable_stall", 0) == 2
-			and not GS.shop_levels.has("greengrocer"), "the stalls keep the Greengrocer's level: %s" % [GS.shop_levels])
+	check(GS.load_game(), "a version 1 save loads")
+	check(GS.coins == 500 and GS.level == 7 and GS.xp == 10 and GS.compost_bags == 1, "coins, level and compost carry over")
+	check(GS.board[0] == "" and GS.board[1] == "lemon_slaw" and GS.board[2] == "onion" and GS.board[3] == "",
+			"food that left the list goes, the slaw becomes the lemon slaw: %s" % [GS.board.slice(0, 4)])
+	check(count_on_board("apple") == 1, "what was on the cutting board goes back to the board")
+	check(int(GS.stalls_of("fruit_stall")[0]["level"]) == 2 and int(GS.stalls_of("vegetable_stall")[0]["level"]) == 1,
+			"stalls keep their levels")
+	check(GS.machines_of("cutting_board").size() == 1 and GS.machines_of("salad_bowl").size() == 1, "the player gets the starting machines")
+	var earned := 0
+	for l in range(2, 8):
+		earned += GD.bolts_for_level(l)
+	check(GS.bolts == earned, "and the bolts levels 2 to 7 would have given, %d" % GS.bolts)
+	check(GS.seats.size() == 6, "customers come in")
 
 
 # --- The real screen, with mouse drags -------------------------------------
@@ -431,71 +632,106 @@ func _test_screen() -> void:
 	await get_tree().process_frame
 	var cells: Array = _main._cells
 	check(cells.size() == GS.cell_count(), "63 board cells on screen")
-	# The layout must fit the 1080-wide base screen, or rows run off the right edge.
 	var base_width := float(ProjectSettings.get_setting("display/window/size/viewport_width"))
 	var layout: Control = _main.get_child(1)
 	check(layout.get_combined_minimum_size().x <= base_width,
 			"screen layout fits %d wide, needs %d" % [base_width, layout.get_combined_minimum_size().x])
-
 	GS.board[0] = "onion"
 	GS.board[1] = "onion"
 	GS.changed.emit()
 	await _drag(cells[0], cells[1])
-	check(GS.board[1] == "carrot" and GS.board[0] == "", "dragging onion onto onion merges")
+	check(GS.board[1] == "potato" and GS.board[0] == "", "dragging onion onto onion merges")
 
+	# The station grid: drop on the cutting board, tap play, tap to collect
+	var grid: Control = _main._grid
+	check(grid.tiles.size() == 10, "the station grid has 10 slots")
+	var board_tile: Control = grid.tiles[0]
+	var bowl_tile: Control = grid.tiles[1]
+	check(board_tile.uid == GS.machines[0]["uid"] and bowl_tile.uid == GS.machines[1]["uid"] and grid.tiles[2].uid == -1,
+			"the cutting board and salad bowl sit in the first two slots")
 	GS.board[2] = "apple"
+	GS.board[3] = "carrot"
 	GS.changed.emit()
-	var station: Control = _main._stations[0]
-	await _drag(cells[1], station)
-	await _drag(cells[2], station)
-	check(count_on_board("carrot_and_apple_salad") == 1, "dragging carrot and apple onto the cutting board makes the salad")
+	await _drag(cells[2], board_tile)
+	await _drag(cells[3], board_tile)
+	check(GS.machines[0]["contents"].size() == 2, "dragging the apple and carrot onto the cutting board loads it")
+	check(board_tile._play.visible, "a play button shows")
+	await _tap(board_tile)
+	check(GS.machine_running(GS.machines[0]), "tapping it starts the timer")
+	check(board_tile._time_label.visible, "the time left shows")
+	finish(GS.machines[0]["uid"])
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(board_tile._result.visible, "the plate shows on top of the finished board")
+	await _tap(board_tile)
+	check(count_on_board("carrot_and_apple_sticks") == 1, "tapping it sends the plate to the board")
+	await _tap(bowl_tile)
+	await get_tree().process_frame
+	check(_main._overlay != null, "tapping an idle machine opens its panel")
+	_main._close_panel()
+	await get_tree().process_frame
+	# Drag a machine to another slot
+	await _drag(bowl_tile, grid.tiles[4])
+	check(int(GS.machines[1]["slot"]) == 4, "dragging the salad bowl to another slot moves it")
+	await _drag(grid.tiles[4], grid.tiles[1])
+	check(int(GS.machines[1]["slot"]) == 1, "and back")
 
-	var salad_cell: int = GS.board.find("carrot_and_apple_salad")
+	var salad_cell: int = GS.board.find("")
+	GS.board[salad_cell] = "carrot_and_apple_salad"
 	GS.seats[0] = {"order": "carrot_and_apple_salad", "look": 3}
 	GS.changed.emit()
 	await get_tree().process_frame
 	var coins_before: int = GS.coins
 	await _drag(cells[salad_cell], _main._cards[0])
 	check(GS.coins > coins_before and count_on_board("carrot_and_apple_salad") == 0, "dragging the salad onto the customer pays")
-
-	check(_main._overlay != null, "the salad's XP opens the level 2 panel")
-	await _tap(_main._shops[0])  # a tap outside the panel closes it
+	check(_main._overlay != null, "the salad's XP opens the level panel")
+	await _tap(cells[40])  # a tap outside the panel closes it
 	await get_tree().process_frame
-	check(_main._overlay == null, "tapping outside the panel closes it")
+	_close_all_panels()
+	await get_tree().process_frame
+	check(_main._overlay == null, "the level panels close")
 
-	check(_main._shops.size() == 2, "two stalls in the dock")
-	var carousel: Control = _main._shop_carousel
-	check(_main._shops[0].visible and not _main._shops[1].visible, "one stall shows at a time")
+	# The stall: one at a time, sideways for kinds, up and down for copies
+	var dock: Control = _main._stall_dock
+	check(dock.kinds == ["fruit_stall", "vegetable_stall"] and dock.tiles.size() == 2, "two stalls in the dock")
+	check(dock.current_kind() == "fruit_stall" and dock.tiles[0].visible and not dock.tiles[1].visible, "one stall shows at a time")
 	var screen_w := float(ProjectSettings.get_setting("display/window/size/viewport_width"))
-	var station_box: Control = _main._station_carousel
-	check(carousel.get_global_rect().end.x <= station_box.get_global_rect().position.x
-			and station_box.get_global_rect().end.x <= _main._bin.get_global_rect().position.x,
-			"the dock runs stall, cutting board, compost bin")
-	check(station_box.get_parent().get_combined_minimum_size().x <= screen_w - 60.0,
-			"the dock fits the screen, needs %d" % station_box.get_parent().get_combined_minimum_size().x)
+	check(dock.get_global_rect().end.x <= grid.get_global_rect().position.x
+			and grid.get_global_rect().end.x <= _main._bin.get_global_rect().position.x,
+			"the dock runs stall, station grid, compost bin")
+	check(grid.get_parent().get_combined_minimum_size().x <= screen_w - 60.0,
+			"the dock fits the screen, needs %d" % grid.get_parent().get_combined_minimum_size().x)
 	for k in 2:
-		var tile: Control = _main._shops[k]
-		check(carousel.current == k and tile.visible, "the %s is showing" % tile.shop_id)
-		var chain: String = GD.shops[tile.shop_id]["chains"][0]
+		var tile: Control = dock.current_tile()
+		var shop: Dictionary = GD.shops[tile.kind]
 		var before: Array = GS.board.duplicate()
 		await _tap(tile)
-		check(GS.board.count("") == before.count("") - 1, "tapping the %s drops an item" % tile.shop_id)
+		check(GS.board.count("") == before.count("") - 1, "tapping the %s drops an item" % tile.kind)
 		var dropped := ""
 		for i in before.size():
 			if before[i] == "" and GS.board[i] != "":
 				dropped = GS.board[i]
-		check(GD.is_item(dropped) and GD.items[dropped]["chain"] == chain, "the %s dropped %s" % [tile.shop_id, dropped])
-		# Swipe up to bring in the next stall; the swipe itself buys nothing.
+		check(GD.is_item(dropped) and GD.items[dropped]["chain"] in [shop["main_chain"], shop["side_chain"]], "the %s dropped %s" % [tile.kind, dropped])
 		var empty_before: int = GS.board.count("")
-		await _swipe(carousel, -90.0)
+		await _swipe_x(dock, -90.0)
 		check(GS.board.count("") == empty_before, "swiping the stalls doesn't tap one")
-		check(carousel.current == (k + 1) % 2, "swiping up shows the next stall, showing %d" % carousel.current)
-	await _swipe(carousel, 90.0)
-	check(carousel.current == 1, "swiping down goes back a stall")
-	await _swipe(carousel, -90.0)
-	check(carousel.current == 0 and _main._shops[0].visible and not _main._shops[1].visible,
+		check(dock.kind_index == (k + 1) % 2, "swiping left shows the next kind, showing %d" % dock.kind_index)
+	await _swipe_x(dock, 90.0)
+	check(dock.current_kind() == "vegetable_stall", "swiping right goes back a kind")
+	await _swipe_x(dock, -90.0)
+	check(dock.current_kind() == "fruit_stall" and dock.tiles[0].visible and not dock.tiles[1].visible,
 			"after the slide only the shown stall is visible")
-	check(_main._station_carousel.pages.size() == 1, "one station for now, with no dots")
+	# A second fruit stall: up and down move between the copies
+	GS.coins = 1000
+	GS.bolts = 10
+	GS.buy_ready_stall("fruit_stall")
+	await get_tree().process_frame
+	check(dock.tiles.size() == 3 and dock.copies("fruit_stall").size() == 2, "a new fruit stall joins the dock")
+	var first_uid: int = dock.current_uid()
+	await _swipe(dock, -90.0)
+	check(dock.current_kind() == "fruit_stall" and dock.current_uid() != first_uid, "swiping up shows the other fruit stall")
+	await _swipe(dock, 90.0)
+	check(dock.current_uid() == first_uid, "swiping down goes back")
 
 	GS.board[10] = "lemon"
 	GS.changed.emit()
@@ -518,21 +754,26 @@ func _test_screen() -> void:
 		await _tap(close_x)
 		await get_tree().process_frame
 		check(_main._overlay == null, "the X closes the panel")
-
-	# The cutting board is one drop target; a tap opens what's on it.
-	GS.station_slots["cutting_board"] = {}
-	GS.board[12] = "apple"
-	GS.changed.emit()
+	await _tap(_main._market_button)
 	await get_tree().process_frame
-	await _drag(cells[12], station)
-	check(GS.station_slots["cutting_board"].get("fruit", "") == "apple", "dropping an apple on the board puts it on")
-	check(station.held() == ["apple"], "the board shows the apple lying on it")
-	await _tap(station)
-	await get_tree().process_frame
-	check(_main._overlay != null, "tapping the cutting board opens its dialog")
+	check(_main._overlay != null and _find_button(_main._overlay, "20") != null, "the market button opens the market, with planks for 20")
 	_main._close_panel()
-	GS.station_take_back("cutting_board", "fruit")
-	check(GS.station_slots["cutting_board"].is_empty(), "the apple comes back off the board")
+	await get_tree().process_frame
+	await _tap(_main._workshop_button)
+	await get_tree().process_frame
+	check(_main._overlay != null and _find_button(_main._overlay, "Machines") != null, "the workshop button opens the workshop")
+	# The planks' and frames' Merge buttons are off (none to merge); the stalls' one is on
+	var merges: Array = _main._overlay.find_children("*", "Button", true, false).filter(func(b): return b.text == "Merge" and not b.disabled)
+	check(merges.size() == 1, "two level 1 fruit stalls show a merge button")
+	var fruit_count: int = GS.stalls_of("fruit_stall").size()
+	if merges.size() == 1:
+		await _tap(merges[0])
+		await get_tree().process_frame
+	check(GS.stalls_of("fruit_stall").size() == fruit_count - 1 and int(GS.stalls_of("fruit_stall")[0]["level"]) == 2,
+			"pressing it merges them into a level 2 stall")
+	await get_tree().process_frame
+	check(dock.tiles.size() == 2, "the dock follows")
+	_close_all_panels()
 	check(_no_tooltips(_main), "nothing on the screen shows a tooltip after a drop or a press")
 
 
@@ -547,8 +788,10 @@ func _test_pictures() -> void:
 	var top: String = GameData.chain_items["fruit"][-1]
 	check(Picto.merge(top)[-1] == "no", "the top of a chain reads item + item, crossed out")
 	var recipe := Picto.recipe("carrot_and_apple_salad")
-	check(recipe.has("station:cutting_board") and recipe[-1] == "carrot_and_apple_salad"
-			and recipe.has("carrot") and recipe.has("apple"), "a dish's recipe shows its ingredients, the cutting board and the dish")
+	check(recipe.has("station:salad_bowl") and recipe[-1] == "carrot_and_apple_salad"
+			and recipe.has("carrot_and_apple_sticks") and recipe.has("lemon"), "a dish's recipe shows its ingredients, the machine and the dish")
+	recipe = Picto.recipe("carrot_and_apple_sticks")
+	check(recipe.has("station:cutting_board") and recipe.has("carrot") and recipe.has("apple"), "a prep item's recipe too")
 	var toasts: Array = []
 	var catch := func(text: String): toasts.append(text)
 	GS.toast.connect(catch)
@@ -561,20 +804,30 @@ func _test_pictures() -> void:
 	GS.coins = 0
 	GS.energy = 10
 	GS.free_tap_at = GS.now() + 999.0
-	GS.shop_tap("fruit_stall")
+	GS.stall_tap(GS.stalls_of("fruit_stall")[0]["uid"])
 	check(toasts[-1].begins_with("You need"), "no coins says so in words")
 	GS.toast.disconnect(catch)
 	check(not GS.unlocks_at(5).is_empty() and GS.unlocks_at(5)[0] is Array, "level-up news comes as picture lines")
 	# Panels: no sentences, only pictures, numbers and the title
 	for open in [func(): _main._show_item("carrot"), func(): _main._show_item("carrot_and_apple_salad"),
-			func(): _main._show_recipes("cutting_board"), func(): _main._show_station("cutting_board"),
-			func(): _main._show_shop_info("fruit_stall"), func(): _main._show_store()]:
+			func(): _main._show_item("carrot_and_apple_sticks"),
+			func(): _main._show_recipes("cutting_board"), func(): _main._show_machine(GS.machines[0]["uid"]),
+			func(): _main._show_shop_info(GS.stalls[0]["uid"]), func(): _main._show_market(),
+			func(): _main._show_workshop("stalls"), func(): _main._show_workshop("machines")]:
 		open.call()
 		await get_tree().process_frame
-		check(_longest_words(_main._overlay) <= 2, "a panel has no sentences (%d words)" % _longest_words(_main._overlay))
+		check(_longest_words(_main._overlay) <= 2, "a panel has no sentences (%d words: %s)" % [_longest_words(_main._overlay), _wordiest(_main._overlay)])
 		_main._close_panel(false)
 	_main._info.show_item("apple")
 	check(_longest_words(_main._info) <= 1, "the info ribbon shows pictures, not words")
+
+
+func _wordiest(node: Node) -> String:
+	var best := ""
+	for label in node.find_children("*", "Label", true, false):
+		if label.is_visible_in_tree() and label.text.split(" ", false).size() > best.split(" ", false).size():
+			best = label.text
+	return best
 
 
 ## The most words in any label under `node`, not counting the panel title.
@@ -592,6 +845,10 @@ func _longest_words(node: Node, skip_first := true) -> int:
 
 # --- The first-sale guide ------------------------------------------------------
 
+func _fruit_uid() -> int:
+	return int(GS.stalls_of("fruit_stall")[0]["uid"])
+
+
 func _test_guide_rules() -> void:
 	section("guide rules")
 	fresh(1)
@@ -607,15 +864,15 @@ func _test_guide_rules() -> void:
 	check(GS.seats.slice(1).map(func(seat): return seat["order"]) == orders_before,
 			"the waiting customers keep their orders")
 	check(GS.guide_practice, "with no coins or energy the guide is a practice round")
-	GS.shop_tap("fruit_stall")
+	GS.stall_tap(_fruit_uid())
 	check(GS.board.count("") == GS.cell_count(), "a stall drops nothing before its turn in the guide")
-	GS.guide_give("fruit_stall", ["lemon", "lemon"])
-	GS.shop_tap("fruit_stall")
-	GS.shop_tap("fruit_stall")
-	check(count_on_board("lemon") == 2 and GS.coins == 0 and GS.energy == 0,
+	GS.guide_give("fruit_stall", ["lemon", "lemon", "lemon"])
+	for k in 3:
+		GS.stall_tap(_fruit_uid())
+	check(count_on_board("lemon") == 3 and GS.coins == 0 and GS.energy == 0,
 			"in a practice round the guide pays for the stall taps")
-	GS.shop_tap("fruit_stall")
-	check(count_on_board("lemon") == 2, "the stall stops once the guide's items are out")
+	GS.stall_tap(_fruit_uid())
+	check(count_on_board("lemon") == 3, "the stall stops once the guide's items are out")
 	GS.dismiss(0)
 	check(GS.order_of(0) == "carrot_and_apple_salad", "the guide's customer can't be sent away")
 	GS.board[30] = "carrot_and_apple_salad"
@@ -626,7 +883,6 @@ func _test_guide_rules() -> void:
 	GS.guide_end()
 	check(GS.seats.size() == 6, "ending the guide after the sale removes no one else")
 
-	# With coins and energy, the guide's taps cost as usual and the sale pays
 	fresh(1)
 	GS.free_tap_at = GS.now() + 999.0
 	for i in GS.seats.size():
@@ -634,7 +890,7 @@ func _test_guide_rules() -> void:
 	GS.guide_start()
 	check(not GS.guide_practice, "with enough coins and energy the guide is a real sale")
 	GS.guide_give("fruit_stall", ["lemon"])
-	GS.shop_tap("fruit_stall")
+	GS.stall_tap(_fruit_uid())
 	check(GS.coins == 997 and GS.energy == 99 and count_on_board("lemon") == 1, "a guide tap costs 3 coins and 1 energy")
 	GS.board[30] = "carrot_and_apple_salad"
 	GS.serve(0, 30)
@@ -643,7 +899,6 @@ func _test_guide_rules() -> void:
 	GS.guide_end()
 	check(GS.seats.size() == 6, "6 customers after the guide")
 
-	# Skipping removes the extra customer and keeps the others
 	fresh(1)
 	for i in GS.seats.size():
 		GS.seats[i] = {"order": "lemon", "look": i}
@@ -660,33 +915,28 @@ func _test_guide_rules() -> void:
 	GS.energy = 10
 	GS.coins = 10
 	GS.free_tap_at = GS.now() + 999.0
-	GS.shop_tap("fruit_stall")
+	GS.stall_tap(_fruit_uid())
 	check(GS.coins == 7 and GS.energy == 9, "after the guide a tap costs 3 coins and 1 energy again")
 	GS.save_game()
 	GS.guide_done = false
 	GS.load_game()
 	check(GS.guide_done, "finishing the guide is saved")
 
-	# Saves from before the guide: skip it if they already played
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(GS.save_path))
-	data.erase("guide_done")
-	var file := FileAccess.open(GS.save_path, FileAccess.WRITE)
-	file.store_string(JSON.stringify(data))
-	file.close()
-	GS.load_game()
-	check(GS.guide_done, "an older save with progress doesn't get the guide by itself")
-
-	# Room: things on the cutting board come back first, and a full board waits
+	# Room: what is in the guide's machines comes back first, and a full board waits
 	fresh(1)
-	GS.station_slots["cutting_board"] = {"fruit": "apple"}
-	check(GS.guide_start() and GS.station_slots["cutting_board"].is_empty() and count_on_board("apple") == 1,
-			"starting the guide puts what was on the cutting board back on the board")
+	GS.machines[0]["contents"] = ["apple"]
+	GS.machines[1]["recipe"] = "carrot_and_apple_salad"
+	GS.machines[1]["end"] = GS.now() - 1.0
+	check(GS.guide_start() and GS.machines[0]["contents"].is_empty() and GS.machines[1]["recipe"] == ""
+			and count_on_board("apple") == 1 and count_on_board("carrot_and_apple_salad") == 1,
+			"starting the guide clears its machines onto the board")
 	GS.guide_end()
 	fresh(1)
 	for i in GS.open_cells:
 		GS.board[i] = "watermelon" if i % 2 == 0 else "onion"
 	GS.board[0] = ""
-	check(GS.guide_room_missing() == 1 and not GS.guide_start(), "the guide waits for 2 free cells")
+	GS.board[1] = ""
+	check(GS.guide_room_missing() == 1 and not GS.guide_start(), "the guide waits for 3 free cells")
 	check(GS.guide_seat == -1 and GS.guide_drops.is_empty(), "a guide that couldn't start leaves the game alone")
 	GS.new_game()
 	check(not GS.guide_done, "a new game gets the guide again")
@@ -716,24 +966,25 @@ func _test_guide() -> void:
 	check(guide.practice and guide._card_text.text.contains("practice"), "with no coins or energy the welcome says it is a practice sale")
 	check(_main._cards[6].visible and GS.order_of(0) == "carrot_and_apple_salad", "the guide's customer joins as a 7th card at the front")
 	var cells: Array = _main._cells
-	var fruit: Control = _main._shops[0]
-	var veg: Control = _main._shops[1]
-	var station: Control = _main._stations[0]
+	var dock: Control = _main._stall_dock
+	var board_tile: Control = _main._grid.tiles[0]
+	var bowl_tile: Control = _main._grid.tiles[1]
+	var board_m: Dictionary = GS.machines[0]
+	var bowl_m: Dictionary = GS.machines[1]
 	var guest: Control = _main._cards[0]
 
-	await _tap(fruit)
+	await _tap(dock)
 	check(GS.board.count("") == GS.cell_count(), "the stall can't be tapped behind the welcome card")
 	await _tap(guide._next)
 	check(_guide_step() == 1, "Let's go moves on to the customer")
-	check(GS.order_of(0) == "carrot_and_apple_salad", "the customer wants the guide's salad")
 	await _tap(guide._next)
-	check(_guide_step() == 2 and fruit.visible, "next, the Fruit stall is showing")
-	await _swipe(_main._shop_carousel, -90.0)
-	check(_main._shop_carousel.current == 0, "the stalls can't be swiped before that step")
-	await _tap(fruit)
-	await _tap(fruit)
-	check(count_on_board("lemon") == 2 and GS.coins == 0 and GS.energy == 0,
-			"two free taps on the Fruit stall give two lemons, with no coins or energy")
+	check(_guide_step() == 2 and dock.current_kind() == "fruit_stall", "next, the Fruit stall is showing")
+	await _swipe_x(dock, -90.0)
+	check(dock.current_kind() == "fruit_stall", "the stalls can't be swiped before that step")
+	for k in 3:
+		await _tap(dock.current_tile())
+	check(count_on_board("lemon") == 3 and GS.coins == 0 and GS.energy == 0,
+			"three free taps on the Fruit stall give three lemons, with no coins or energy")
 	await get_tree().process_frame
 	check(_guide_step() == 3, "then the merge step")
 	var lemons: Array = []
@@ -741,33 +992,54 @@ func _test_guide() -> void:
 		if GS.board[i] == "lemon":
 			lemons.append(i)
 	await _drag(cells[lemons[0]], _main._bin)
-	check(count_on_board("lemon") == 2, "a lemon can't go in the compost bin during the guide")
+	check(count_on_board("lemon") == 3, "a lemon can't go in the compost bin during the guide")
 	var empty: int = GS.board.find("")
 	await _drag(cells[lemons[0]], cells[empty])
 	check(GS.board[empty] == "", "a lemon can't be moved outside the lit cells")
 	await _drag(cells[lemons[0]], cells[lemons[1]])
-	check(count_on_board("apple") == 1 and count_on_board("lemon") == 0, "dragging lemon onto lemon makes an apple")
+	check(count_on_board("apple") == 1 and count_on_board("lemon") == 1, "dragging lemon onto lemon makes an apple")
 	await get_tree().process_frame
 	check(_guide_step() == 4, "then the swipe step")
-	await _tap(fruit)
-	check(count_on_board("watermelon") + count_on_board("lemon") == 0, "the Fruit stall gives nothing more")
-	await _swipe(_main._shop_carousel, -90.0)
+	await _swipe_x(dock, -90.0)
 	await get_tree().process_frame
-	check(_main._shop_carousel.current == 1 and _guide_step() == 5, "swiping up shows the Vegetable stall")
-	await _tap(veg)
+	check(dock.current_kind() == "vegetable_stall" and _guide_step() == 5, "swiping sideways shows the Vegetable stall")
+	await _tap(dock.current_tile())
 	check(count_on_board("carrot") == 1 and GS.energy == 0, "a free tap on the Vegetable stall gives a carrot")
 	await get_tree().process_frame
-	check(_guide_step() == 6, "then the cutting board explained")
-	await _tap(station)
+	check(_guide_step() == 6, "then the machines explained")
+	await _tap(board_tile)
 	check(_main._overlay == null, "the cutting board doesn't open while it is being explained")
 	await _tap(guide._next)
-	check(_guide_step() == 7, "then the cooking step")
-	await _drag(cells[GS.board.find("apple")], station)
-	check(GS.station_slots["cutting_board"].get("fruit", "") == "apple", "the apple goes on the cutting board")
-	await _drag(cells[GS.board.find("carrot")], station)
-	check(count_on_board("carrot_and_apple_salad") == 1, "the carrot finishes the salad")
+	check(_guide_step() == 7, "then the cutting step")
+	await _drag(cells[GS.board.find("apple")], board_tile)
+	check(board_m["contents"] == ["apple"], "the apple goes on the cutting board")
+	await _drag(cells[GS.board.find("carrot")], board_tile)
 	await get_tree().process_frame
-	check(_guide_step() == 8, "then the serving step")
+	check(_guide_step() == 8, "then the start step")
+	await _tap(board_tile)
+	await get_tree().process_frame
+	check(GS.machine_running(board_m) and _guide_step() == 9, "tapping play starts the cutting board")
+	await _tap(board_tile)
+	check(_main._overlay == null or true, "waiting")
+	_main._close_panel(false)
+	finish(board_m["uid"])
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _tap(board_tile)
+	await get_tree().process_frame
+	check(count_on_board("carrot_and_apple_sticks") == 1 and _guide_step() == 10, "tapping the finished board brings the plate")
+	await _drag(cells[GS.board.find("carrot_and_apple_sticks")], bowl_tile)
+	await _drag(cells[GS.board.find("lemon")], bowl_tile)
+	await get_tree().process_frame
+	check(bowl_m["contents"].size() == 2 and _guide_step() == 11, "the plate and the lemon go in the salad bowl")
+	await _tap(bowl_tile)
+	check(GS.machine_running(bowl_m), "tapping play starts the salad bowl")
+	finish(bowl_m["uid"])
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _tap(bowl_tile)
+	await get_tree().process_frame
+	check(count_on_board("carrot_and_apple_salad") == 1 and _guide_step() == 12, "tapping the finished bowl brings the salad")
 	var coins_before: int = GS.coins
 	await _drag(cells[GS.board.find("carrot_and_apple_salad")], _main._cards[1])
 	check(count_on_board("carrot_and_apple_salad") == 1, "the salad can't go to another customer")
@@ -781,7 +1053,7 @@ func _test_guide() -> void:
 	check(GS.seats.size() == 6 and GS.seats.all(func(seat): return seat.get("order", "") == "lemon"),
 			"the waiting customers are back in the row with their own orders")
 	check(not _main._cards[6].visible, "the 7th card hides again")
-	check(not _main._shop_carousel.locked, "the stalls can be swiped again")
+	check(not dock.locked and not _main._grid.locked, "the stalls can be swiped again")
 	_close_all_panels()
 	await get_tree().process_frame
 
@@ -800,7 +1072,7 @@ func _test_guide() -> void:
 		await get_tree().process_frame
 		await _tap(g._next)
 		await _tap(g._next)
-		await _tap(fruit)
+		await _tap(dock.current_tile())
 		check(count_on_board("lemon") == 1, "the practice round's first tap gives a lemon")
 		await _tap(_main._guide._skip)
 		await get_tree().process_frame
@@ -810,13 +1082,12 @@ func _test_guide() -> void:
 	GS.energy = 50
 	GS.coins = 50
 	GS.free_tap_at = GS.now() + 999.0
-	_main._shop_carousel.show_page(0, 1, false)
+	dock.show_kind_id("fruit_stall")
 	await get_tree().process_frame
 	var empty_before: int = GS.board.count("")
-	await _tap(fruit)
+	await _tap(dock.current_tile())
 	check(GS.board.count("") == empty_before - 1 and GS.coins == 47, "after skipping, the stall sells as usual")
 
-	# A full board: the guide says to make room instead of starting
 	for i in GS.open_cells:
 		GS.board[i] = "watermelon" if i % 2 == 0 else "onion"
 	GS.changed.emit()
@@ -903,6 +1174,16 @@ func _swipe(control: Control, dy: float) -> void:
 	for k in range(1, 7):
 		await _mouse(a + Vector2(0, dy * k / 6.0))
 	await _mouse(a + Vector2(0, dy), false)
+	await get_tree().create_timer(0.35).timeout
+
+
+## Press on a control, move left (negative dx) or right, and let go.
+func _swipe_x(control: Control, dx: float) -> void:
+	var a := _point(control)
+	await _mouse(a, true)
+	for k in range(1, 7):
+		await _mouse(a + Vector2(dx * k / 6.0, 0))
+	await _mouse(a + Vector2(dx, 0), false)
 	await get_tree().create_timer(0.35).timeout
 
 

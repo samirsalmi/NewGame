@@ -1,5 +1,5 @@
 {
-  "note": "Rules for the first playable version that are not in the economy sheet yet. All values are starting values to tune in playtests.",
+  "note": "Game rules that are not in the economy sheet's settings yet, and the sheet's Stalls and parts and Machines numbers. All values are starting values to tune in playtests.",
   "start_coins": 100,
   "start_energy": 100,
   "board_columns": 7,
@@ -41,11 +41,72 @@
   ],
   "compost_dish_points": 40,
   "compost_bag_price": 20,
-  "v1_shops": [
+  "start_stalls": [
     "fruit_stall",
     "vegetable_stall"
   ],
-  "v1_stations": [
-    "cutting_board"
-  ]
+  "start_machines": [
+    "cutting_board",
+    "salad_bowl"
+  ],
+  "stall_stock": 10,
+  "stall_levels": [
+    {
+      "main_tiers": 2,
+      "side_tiers": 1,
+      "refill": 30
+    },
+    {
+      "main_tiers": 3,
+      "side_tiers": 2,
+      "refill": 30
+    },
+    {
+      "main_tiers": 3,
+      "side_tiers": 2,
+      "refill": 20
+    },
+    {
+      "main_tiers": 99,
+      "side_tiers": 2,
+      "refill": 20
+    },
+    {
+      "main_tiers": 99,
+      "side_tiers": 2,
+      "refill": 12
+    }
+  ],
+  "drop_weights": [
+    50,
+    30,
+    13,
+    5,
+    2,
+    1
+  ],
+  "side_chain_share": 0.25,
+  "plank_price": 20,
+  "plank_price_step": 2,
+  "frame_bolts": 3,
+  "ready_stall_bolts": 5,
+  "part_price_step": 0.25,
+  "bolts_per_level_base": 5,
+  "bolts_per_level": 0.5,
+  "machine_speed": [
+    1.0,
+    1.4,
+    1.75,
+    2.1,
+    2.5
+  ],
+  "grid_columns": 5,
+  "grid_rows": 2,
+  "grid_page_prices": [
+    0,
+    2000,
+    10000,
+    40000
+  ],
+  "compost_prep_points": 20
 }

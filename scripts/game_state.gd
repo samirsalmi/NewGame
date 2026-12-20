@@ -3,40 +3,53 @@ extends Node
 ## The UI only reads this and calls its actions; it never edits state itself.
 
 signal changed                                  # anything changed, redraw
+signal layout_changed                           # stalls or machines were added, merged or moved
 signal toast(text: String)                      # short message for the player
 signal merged(index: int)                       # a merge happened in this cell
 signal item_added(index: int)                   # a new item landed in this cell
 signal served(seat: int, coins: int, xp: int)   # a customer paid
-signal leveled_up(level: int, unlocks: Array, gift_coins: int, gift_energy: int)
+signal leveled_up(level: int, unlocks: Array, gift_coins: int, gift_energy: int, gift_bolts: int)
 signal composted(bags_made: int)                # an item went into the compost bin
 signal compost_sold(bags: int, coins: int)      # bags of compost sold
 signal seat_left(seat: int)                      # a customer left; the ones after moved one seat left
+signal built(what: String)                      # the workshop made a part, a stall or a machine
 
 const SAVE_PATH := "user://save.json"
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
 
 var coins := 0
 var energy := 0
 var energy_clock := 0.0          # unix time the next energy point counts from
+var bolts := 0                   # the upgrade coin, earned by levelling up
 var xp := 0
 var level := 1
-var board: Array = []            # one item or dish id per cell, "" when empty
+var board: Array = []            # one item, prep item or dish id per cell, "" when empty
 var open_cells := 0              # cells 0 .. open_cells - 1 are open
-var shop_levels: Dictionary = {} # shop id -> shop level
-var owned_shops: Array = []
-var owned_stations: Array = []
-var station_slots: Dictionary = {}  # station id -> {chain id: item id}
+# Every stall the player owns: {"uid", "kind", "level", "stock", "clock"}. All
+# of them are in the dock: swipe sideways for the kind, up or down for copies.
+# clock is the unix time the next item back counts from.
+var stalls: Array = []
+# Every machine: {"uid", "kind", "level", "slot" (page * 10 + place, or -1 when
+# spare in the workshop), "contents": [ids], "recipe": "" or what it cooks,
+# "end": unix time the job is done}. A machine with a recipe whose end has
+# passed holds a finished result to collect.
+var machines: Array = []
+var parts: Dictionary = {}       # workshop part id -> how many the player has
+var pages := 1                   # station grid pages owned
+var planks_bought := 0           # every plank ever bought (each costs a little more)
+var parts_bought: Dictionary = {}  # machine kind -> first parts ever bought
+var next_uid := 1
 var seats: Array = []            # per seat: {"order": id, "look": int} or {"arrive_at": unix time}
-var free_tap_at := 0.0           # unix time the next free shop tap is ready
+var free_tap_at := 0.0           # unix time the next free stall tap is ready
 var packs_bought := 0            # energy packs bought today
 var packs_day := ""
 var compost_fill := 0            # the compost bin's bar, 0 .. compost_capacity()
 var compost_bags := 0            # full bags waiting to be sold (used on the farm later)
 var guide_done := false          # the first-sale guide was finished or skipped
 
-# While the first-sale guide runs (not saved): what each stall drops next, for
-# free (an empty list means that stall is kept for later in the guide), and the
-# seat whose customer belongs to the guide and can't be sent away.
+# While the first-sale guide runs (not saved): what each stall kind drops
+# next, for free (an empty list means that stall is kept for later in the
+# guide), and the seat whose customer belongs to the guide and can't be sent away.
 var guide_drops: Dictionary = {}
 var guide_seat := -1
 # A practice round: the player was short of coins or energy, so the guide pays
@@ -46,6 +59,7 @@ var guide_practice := false
 var rng := RandomNumberGenerator.new()
 var save_path := SAVE_PATH
 var _save_pending := false
+var _layout_dirty := false
 
 
 func _ready() -> void:
@@ -79,20 +93,24 @@ func new_game() -> void:
 	coins = int(rule("start_coins", 100))
 	energy = int(rule("start_energy", 100))
 	energy_clock = now()
+	bolts = 0
 	xp = 0
 	level = 1
 	board = []
 	board.resize(cell_count())
 	board.fill("")
 	open_cells = int(rule("start_open_cells", 49))
-	owned_shops = rule("v1_shops", ["fruit_stall", "vegetable_stall"]).duplicate()
-	owned_stations = rule("v1_stations", ["cutting_board"]).duplicate()
-	shop_levels = {}
-	for shop in owned_shops:
-		shop_levels[shop] = 1
-	station_slots = {}
-	for station in owned_stations:
-		station_slots[station] = {}
+	stalls = []
+	machines = []
+	parts = {}
+	pages = 1
+	planks_bought = 0
+	parts_bought = {}
+	next_uid = 1
+	for kind in rule("start_stalls", ["fruit_stall", "vegetable_stall"]):
+		_add_stall(kind, 1)
+	for kind in rule("start_machines", ["cutting_board", "salad_bowl"]):
+		_add_machine(kind, 1)
 	seats = []
 	free_tap_at = 0.0
 	packs_bought = 0
@@ -103,31 +121,9 @@ func new_game() -> void:
 	guide_drops = {}
 	guide_seat = -1
 	_fill_seats()
+	_layout_dirty = false
+	layout_changed.emit()
 	save_game()
-
-
-## Saves from before the stalls split had one Greengrocer selling fruit and
-## vegetables. It becomes the two stalls, at the Greengrocer's level; shops the
-## data no longer knows are dropped, and v1 shops are always owned.
-func _migrate_shops() -> void:
-	var shops: Array = []
-	for shop in owned_shops:
-		var ids: Array = ["fruit_stall", "vegetable_stall"] if shop == "greengrocer" else [shop]
-		for id in ids:
-			if GameData.shops.has(id) and not shops.has(id):
-				shops.append(id)
-				if not shop_levels.has(id):
-					shop_levels[id] = int(shop_levels.get(shop, 1))
-	for id in rule("v1_shops", []):
-		if GameData.shops.has(id) and not shops.has(id):
-			shops.append(id)
-	for id in shop_levels.keys():
-		if not shops.has(id):
-			shop_levels.erase(id)
-	for id in shops:
-		if not shop_levels.has(id):
-			shop_levels[id] = 1
-	owned_shops = shops
 
 
 func save_game() -> void:
@@ -135,11 +131,11 @@ func save_game() -> void:
 	var data := {
 		"version": SAVE_VERSION,
 		"saved_at": now(),
-		"coins": coins, "energy": energy, "energy_clock": energy_clock,
+		"coins": coins, "energy": energy, "energy_clock": energy_clock, "bolts": bolts,
 		"xp": xp, "level": level,
 		"board": board, "open_cells": open_cells,
-		"shop_levels": shop_levels, "owned_shops": owned_shops,
-		"owned_stations": owned_stations, "station_slots": station_slots,
+		"stalls": stalls, "machines": machines, "parts": parts, "pages": pages,
+		"planks_bought": planks_bought, "parts_bought": parts_bought, "next_uid": next_uid,
 		"seats": seats, "free_tap_at": free_tap_at,
 		"packs_bought": packs_bought, "packs_day": packs_day,
 		"compost_fill": compost_fill, "compost_bags": compost_bags,
@@ -152,46 +148,141 @@ func save_game() -> void:
 	file.store_string(JSON.stringify(data))
 
 
-## Reads the save. A save from a newer version, or a broken one, starts a new
-## game rather than crash. Later versions migrate older saves here.
+## Reads the save. A broken save, or one from a newer version, starts a new
+## game rather than crash. A version 1 save (one cutting board, a stall level
+## per kind, the old food list) is brought over by _from_version_1.
 func load_game() -> bool:
 	if not FileAccess.file_exists(save_path):
 		return false
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_path))
-	if not parsed is Dictionary or int(parsed.get("version", 0)) != SAVE_VERSION:
+	if not parsed is Dictionary:
+		return false
+	var version := int(parsed.get("version", 0))
+	if version == 1:
+		_from_version_1(parsed)
+		return true
+	if version != SAVE_VERSION:
 		return false
 	var data: Dictionary = parsed
 	coins = int(data["coins"])
 	energy = int(data["energy"])
 	energy_clock = float(data["energy_clock"])
+	bolts = int(data.get("bolts", 0))
 	xp = int(data["xp"])
 	level = int(data["level"])
-	board = data["board"]
-	board.resize(cell_count())
-	for i in board.size():
-		board[i] = "" if board[i] == null else str(board[i])
-	open_cells = int(data["open_cells"])
-	shop_levels = {}
-	for shop in data["shop_levels"]:
-		shop_levels[shop] = int(data["shop_levels"][shop])
-	owned_shops = data["owned_shops"]
-	_migrate_shops()
-	owned_stations = data["owned_stations"]
-	station_slots = data["station_slots"]
-	for station in owned_stations:
-		if not station_slots.has(station):
-			station_slots[station] = {}
+	_load_board(data)
+	stalls = []
+	for s in data.get("stalls", []):
+		if GameData.shops.has(str(s.get("kind", ""))):
+			stalls.append({"uid": int(s["uid"]), "kind": str(s["kind"]), "level": int(s["level"]),
+					"stock": int(s["stock"]), "clock": float(s["clock"])})
+	machines = []
+	for m in data.get("machines", []):
+		if GameData.machines.has(str(m.get("kind", ""))):
+			var contents: Array = []
+			for id in m.get("contents", []):
+				if _known(str(id)):
+					contents.append(str(id))
+			var recipe := str(m.get("recipe", ""))
+			machines.append({"uid": int(m["uid"]), "kind": str(m["kind"]), "level": int(m["level"]),
+					"slot": int(m["slot"]), "contents": contents,
+					"recipe": recipe if GameData.is_recipe(recipe) else "", "end": float(m.get("end", 0))})
+	parts = {}
+	for id in data.get("parts", {}):
+		if GameData.parts.has(id) and int(data["parts"][id]) > 0:
+			parts[id] = int(data["parts"][id])
+	pages = maxi(1, int(data.get("pages", 1)))
+	planks_bought = int(data.get("planks_bought", 0))
+	parts_bought = {}
+	for id in data.get("parts_bought", {}):
+		parts_bought[id] = int(data["parts_bought"][id])
+	next_uid = int(data.get("next_uid", 1))
+	for list in [stalls, machines]:
+		for x in list:
+			next_uid = maxi(next_uid, int(x["uid"]) + 1)
 	# A guide customer saved mid-guide leaves; the guide adds a new one if it runs again.
-	seats = data["seats"].filter(func(seat): return not seat.get("guide", false))
+	seats = data["seats"].filter(func(seat): return not seat.get("guide", false) and _known(str(seat.get("order", "watermelon"))))
 	free_tap_at = float(data["free_tap_at"])
 	packs_bought = int(data["packs_bought"])
 	packs_day = str(data["packs_day"])
-	compost_fill = int(data.get("compost_fill", 0))  # saves from before the bin have none
+	compost_fill = int(data.get("compost_fill", 0))
 	compost_bags = int(data.get("compost_bags", 0))
-	# Saves from before the guide: a player who has already started playing
-	# doesn't need it (it can be replayed from the menu).
-	guide_done = bool(data.get("guide_done", level > 1 or xp > 0 or board.any(func(id): return id != "")))
+	guide_done = bool(data.get("guide_done", true))
+	_ensure_start_kit()
+	_layout_dirty = false
+	layout_changed.emit()
 	return true
+
+
+func _known(id: String) -> bool:
+	return GameData.is_item(id) or GameData.is_recipe(id)
+
+
+func _load_board(data: Dictionary) -> void:
+	board = data["board"]
+	board.resize(cell_count())
+	for i in board.size():
+		var id := "" if board[i] == null else str(board[i])
+		board[i] = id if _known(id) else ""
+	open_cells = int(data["open_cells"])
+
+
+## Old dish ids that became new dishes with the new food list.
+const RENAMED := {"cabbage_and_lemon_slaw": "lemon_slaw", "fresh_tomato_salsa": "tomato_salsa"}
+
+
+## A save from before stalls and machines: coins, level, XP, the board and
+## the compost bin carry over (food the new list dropped leaves the board),
+## the stalls become one of each kind at the old stall level, and the player
+## gets the starting cutting board and salad bowl, and the bolts their level
+## would have earned. What was on the cutting board goes back to the board.
+func _from_version_1(data: Dictionary) -> void:
+	new_game()
+	coins = int(data.get("coins", coins))
+	energy = int(data.get("energy", energy))
+	energy_clock = float(data.get("energy_clock", energy_clock))
+	xp = int(data.get("xp", 0))
+	level = int(data.get("level", 1))
+	var old_board: Array = data.get("board", [])
+	for i in old_board.size():
+		if old_board[i] != null and RENAMED.has(str(old_board[i])):
+			old_board[i] = RENAMED[str(old_board[i])]
+	_load_board(data)
+	var old_levels: Dictionary = data.get("shop_levels", {})
+	for s in stalls:
+		var old := int(old_levels.get(s["kind"], old_levels.get("greengrocer", 1)))
+		s["level"] = clampi(old, 1, GameData.max_stall_level())
+	for kind in GameData.shop_order:
+		if int(GameData.shops[kind]["unlock_level"]) <= level and not owns_stall_kind(kind):
+			_add_stall(kind, 1)
+	for station in data.get("station_slots", {}):
+		for chain in data["station_slots"][station]:
+			var id := str(data["station_slots"][station][chain])
+			var cell := nearest_empty(_drop_point())
+			if _known(id) and cell >= 0:
+				board[cell] = id
+	seats = []
+	_fill_seats()
+	free_tap_at = float(data.get("free_tap_at", 0.0))
+	compost_fill = int(data.get("compost_fill", 0))
+	compost_bags = int(data.get("compost_bags", 0))
+	guide_done = bool(data.get("guide_done", true))
+	bolts = 0
+	for l in range(2, level + 1):
+		bolts += GameData.bolts_for_level(l)
+	_layout_dirty = false
+	layout_changed.emit()
+
+
+## Every player has at least one stall of each starting kind and a starting
+## cutting board and salad bowl.
+func _ensure_start_kit() -> void:
+	for kind in rule("start_stalls", []):
+		if not owns_stall_kind(kind):
+			_add_stall(kind, 1)
+	for kind in rule("start_machines", []):
+		if machines_of(kind).is_empty():
+			_add_machine(kind, 1)
 
 
 func request_save() -> void:
@@ -201,13 +292,15 @@ func request_save() -> void:
 
 
 func _changed() -> void:
-	_finish_waiting_dishes()
+	if _layout_dirty:
+		_layout_dirty = false
+		layout_changed.emit()
 	changed.emit()
 	request_save()
 
 
-## Runs every second and on start: refills energy (also for time spent away)
-## and seats customers whose wait is over.
+## Runs every second and on start: refills energy and stall stock (also for
+## time spent away) and seats customers whose wait is over.
 func catch_up() -> void:
 	var dirty := false
 	var interval := float(GameData.settings.get("minutes_per_energy", 2)) * 60.0
@@ -220,6 +313,9 @@ func catch_up() -> void:
 		if gained > 0:
 			energy = mini(cap, energy + gained)
 			energy_clock = t if energy >= cap else energy_clock + gained * interval
+			dirty = true
+	for s in stalls:
+		if _refill(s, t):
 			dirty = true
 	if _today() != packs_day:
 		packs_day = _today()
@@ -262,6 +358,14 @@ func is_open(index: int) -> bool:
 	return index >= 0 and index < open_cells
 
 
+func empty_cells() -> int:
+	var n := 0
+	for i in open_cells:
+		if board[i] == "":
+			n += 1
+	return n
+
+
 ## The empty open cell closest to a point given in cell units (column, row).
 func nearest_empty(target: Vector2) -> int:
 	var best := -1
@@ -276,7 +380,7 @@ func nearest_empty(target: Vector2) -> int:
 
 
 func _drop_point() -> Vector2:
-	# Shops and stations sit below the board, so new things land low and central.
+	# Stalls and machines sit below the board, so new things land low and central.
 	return Vector2((columns() - 1) / 2.0, rows())
 
 
@@ -296,16 +400,20 @@ func move_item(from: int, to: int) -> void:
 		merged.emit(to)
 	else:
 		if a == b:
-			toast.emit("%s is at the top of its chain." % GameData.display_name(a)
-					if GameData.is_item(a) else "Dishes don't merge. Serve it to a customer.")
+			if GameData.is_item(a):
+				toast.emit("%s is at the top of its chain." % GameData.display_name(a))
+			elif GameData.is_prep(a):
+				toast.emit("Prep items don't merge. Cook them into a dish.")
+			else:
+				toast.emit("Dishes don't merge. Serve it to a customer.")
 		board[to] = a
 		board[from] = b
 	_changed()
 
 
 ## Organize button: gathers the board's items into reading order, matching
-## items side by side (each chain together, highest tier first, dishes last),
-## so pairs to merge are easy to spot. Nothing is merged or lost.
+## items side by side (each chain together, highest tier first, then prep
+## items, dishes last), so pairs to merge are easy to spot. Nothing is merged or lost.
 func organize() -> void:
 	var things: Array = []
 	var spots: Array = []
@@ -318,11 +426,11 @@ func organize() -> void:
 		toast.emit("The board is empty.")
 		return
 	things.sort_custom(func(a: String, b: String) -> bool:
-		var dish_a := GameData.is_dish(a)
-		var dish_b := GameData.is_dish(b)
-		if dish_a != dish_b:
-			return dish_b  # items before dishes
-		if dish_a:
+		var rank_a := 2 if GameData.is_dish(a) else (1 if GameData.is_prep(a) else 0)
+		var rank_b := 2 if GameData.is_dish(b) else (1 if GameData.is_prep(b) else 0)
+		if rank_a != rank_b:
+			return rank_a < rank_b
+		if rank_a > 0:
 			return a < b
 		var chain_a: String = GameData.items[a]["chain"]
 		var chain_b: String = GameData.items[b]["chain"]
@@ -357,33 +465,114 @@ func buy_cell() -> void:
 	_changed()
 
 
-## Counts every item and dish the player has on the board or in stations.
+## Counts every item, prep item and dish the player has on the board or in machines.
 func holdings() -> Dictionary:
 	var counts := {}
 	for i in open_cells:
 		if board[i] != "":
 			counts[board[i]] = counts.get(board[i], 0) + 1
-	for station in station_slots:
-		for chain in station_slots[station]:
-			var id: String = station_slots[station][chain]
+	for m in machines:
+		if m["recipe"] != "":
+			if machine_done(m):
+				counts[m["recipe"]] = counts.get(m["recipe"], 0) + 1
+			continue
+		for id in m["contents"]:
 			counts[id] = counts.get(id, 0) + 1
 	return counts
 
 
-# --- Shops -----------------------------------------------------------------
+# --- Stalls ------------------------------------------------------------------
+
+func _add_stall(kind: String, stall_level: int) -> Dictionary:
+	var s := {"uid": next_uid, "kind": kind, "level": stall_level, "stock": stall_stock_cap(), "clock": now()}
+	next_uid += 1
+	# Keep each kind's copies together, in the kinds' unlock order.
+	var at := stalls.size()
+	var order: int = GameData.shop_order.find(kind)
+	for i in stalls.size():
+		if GameData.shop_order.find(stalls[i]["kind"]) > order:
+			at = i
+			break
+	stalls.insert(at, s)
+	_layout_dirty = true
+	return s
+
+
+func stall(uid: int) -> Dictionary:
+	for s in stalls:
+		if int(s["uid"]) == uid:
+			return s
+	return {}
+
+
+func stalls_of(kind: String) -> Array:
+	return stalls.filter(func(s): return s["kind"] == kind)
+
+
+func owns_stall_kind(kind: String) -> bool:
+	return not stalls_of(kind).is_empty()
+
+
+## The stall kinds the player owns, in unlock order.
+func stall_kinds() -> Array:
+	var kinds: Array = []
+	for s in stalls:
+		if not kinds.has(s["kind"]):
+			kinds.append(s["kind"])
+	return kinds
+
+
+func stall_kind_unlocked(kind: String) -> bool:
+	return level >= int(GameData.shops[kind]["unlock_level"])
+
+
+func stall_stock_cap() -> int:
+	return int(rule("stall_stock", 10))
+
+
+## Brings items back to a stall for the time passed. True if any came back.
+func _refill(s: Dictionary, t: float) -> bool:
+	var cap := stall_stock_cap()
+	if int(s["stock"]) >= cap:
+		s["clock"] = t
+		return false
+	var interval := GameData.stall_refill_seconds(int(s["level"]))
+	var gained := int(floor((t - float(s["clock"])) / interval))
+	if gained <= 0:
+		return false
+	s["stock"] = mini(cap, int(s["stock"]) + gained)
+	s["clock"] = t if int(s["stock"]) >= cap else float(s["clock"]) + gained * interval
+	return true
+
+
+## Seconds until the stall's next item comes back (0 when it is full).
+func stall_wait(s: Dictionary) -> int:
+	if int(s["stock"]) >= stall_stock_cap():
+		return 0
+	return maxi(0, int(ceil(float(s["clock"]) + GameData.stall_refill_seconds(int(s["level"])) - now())))
+
 
 func free_tap_ready() -> bool:
 	return now() >= free_tap_at
 
 
-func shop_tap(shop_id: String) -> void:
-	if not owned_shops.has(shop_id):
+## Tap a stall: one random item from what its level has unlocked, for its
+## coins and 1 energy (or free once every few hours). It takes one item from
+## the stall's stock, which comes back over time.
+func stall_tap(uid: int) -> void:
+	var s := stall(uid)
+	if s.is_empty():
 		return
-	if guide_drops.has(shop_id):
-		_guide_tap(shop_id)
+	var kind: String = s["kind"]
+	_refill(s, now())
+	if guide_drops.has(kind):
+		_guide_tap(s)
+		return
+	if int(s["stock"]) <= 0:
+		toast.emit("Sold out. One comes back in %s." % time_text(stall_wait(s)))
 		return
 	var free := free_tap_ready()
-	var price := 0 if free else GameData.shop_tap_price(shop_id)
+	var price := 0 if free else GameData.shop_tap_price(kind)
 	var cell := nearest_empty(_drop_point())
 	if cell < 0:
 		toast.emit("The board is full. Merge or serve to make room.")
@@ -398,15 +587,22 @@ func shop_tap(shop_id: String) -> void:
 	coins -= price
 	if free:
 		free_tap_at = now() + float(rule("free_tap_hours", 4)) * 3600.0
-	board[cell] = GameData.roll_drop(shop_id, int(shop_levels.get(shop_id, 1)), rng)
+	_take_stock(s)
+	board[cell] = GameData.roll_drop(kind, int(s["level"]), rng)
 	item_added.emit(cell)
 	_changed()
 
 
-## A stall tap during the guide: drops the guide's next item for free, or
-## says to follow the guide when this stall's turn hasn't come.
-func _guide_tap(shop_id: String) -> void:
-	var queue: Array = guide_drops[shop_id]
+func _take_stock(s: Dictionary) -> void:
+	if int(s["stock"]) >= stall_stock_cap():
+		s["clock"] = now()
+	s["stock"] = int(s["stock"]) - 1
+
+
+## A stall tap during the guide: drops the guide's next item, or says to
+## follow the guide when this stall's turn hasn't come.
+func _guide_tap(s: Dictionary) -> void:
+	var queue: Array = guide_drops[s["kind"]]
 	if queue.is_empty():
 		toast.emit("Follow the guide for now.")
 		return
@@ -417,7 +613,7 @@ func _guide_tap(shop_id: String) -> void:
 	if not guide_practice:
 		# A real purchase, like any other tap (the free tap counts too).
 		var free := free_tap_ready()
-		var price := 0 if free else GameData.shop_tap_price(shop_id)
+		var price := 0 if free else GameData.shop_tap_price(s["kind"])
 		if energy < 1 or coins < price:
 			toast.emit("You need %d coins and 1 energy." % price)
 			return
@@ -425,32 +621,502 @@ func _guide_tap(shop_id: String) -> void:
 		coins -= price
 		if free:
 			free_tap_at = now() + float(rule("free_tap_hours", 4)) * 3600.0
+	if int(s["stock"]) > 0:
+		_take_stock(s)
 	board[cell] = queue.pop_front()
 	item_added.emit(cell)
 	_changed()
 
 
+# --- Machines ------------------------------------------------------------------
+
+func _add_machine(kind: String, machine_level: int) -> Dictionary:
+	var m := {"uid": next_uid, "kind": kind, "level": machine_level, "slot": first_free_slot(),
+			"contents": [], "recipe": "", "end": 0.0}
+	next_uid += 1
+	machines.append(m)
+	_layout_dirty = true
+	return m
+
+
+func machine(uid: int) -> Dictionary:
+	for m in machines:
+		if int(m["uid"]) == uid:
+			return m
+	return {}
+
+
+func machines_of(kind: String) -> Array:
+	return machines.filter(func(m): return m["kind"] == kind)
+
+
+func machine_kind_unlocked(kind: String) -> bool:
+	return level >= int(GameData.machines[kind]["unlock_level"])
+
+
+func slots_per_page() -> int:
+	return int(rule("grid_columns", 5)) * int(rule("grid_rows", 2))
+
+
+func machine_at(slot: int) -> Dictionary:
+	for m in machines:
+		if int(m["slot"]) == slot:
+			return m
+	return {}
+
+
+func first_free_slot() -> int:
+	for slot in pages * slots_per_page():
+		if machine_at(slot).is_empty():
+			return slot
+	return -1
+
+
+func machine_running(m: Dictionary) -> bool:
+	return m["recipe"] != "" and now() < float(m["end"])
+
+
+func machine_done(m: Dictionary) -> bool:
+	return m["recipe"] != "" and now() >= float(m["end"])
+
+
+func machine_seconds_left(m: Dictionary) -> int:
+	return maxi(0, int(ceil(float(m["end"]) - now()))) if m["recipe"] != "" else 0
+
+
+## Whether the player level has unlocked a recipe.
+func recipe_unlocked(recipe: Dictionary) -> bool:
+	return level >= int(recipe["unlock_level"])
+
+
+## Whether some machine the player owns can make a recipe now: its kind, at
+## the machine level the recipe needs, with the player level reached.
+func can_make(recipe: Dictionary) -> bool:
+	if not recipe_unlocked(recipe):
+		return false
+	for m in machines_of(recipe["machine"]):
+		if int(m["level"]) >= int(recipe["machine_level"]):
+			return true
+	return false
+
+
+## True if every item of `part` is in `whole` (counting repeats).
+static func _covers(whole: Array, part: Array) -> bool:
+	var left := whole.duplicate()
+	for x in part:
+		var i := left.find(x)
+		if i < 0:
+			return false
+		left.remove_at(i)
+	return true
+
+
+static func _same(a: Array, b: Array) -> bool:
+	return a.size() == b.size() and _covers(a, b)
+
+
+## The recipe a machine's contents make right now, or {} if they make none it can start.
+func machine_ready_recipe(m: Dictionary) -> Dictionary:
+	if m.is_empty() or m["recipe"] != "" or m["contents"].is_empty():
+		return {}
+	for recipe in GameData.recipes_for(m["kind"]):
+		if _same(recipe["ingredients"], m["contents"]) and recipe_unlocked(recipe) \
+				and int(m["level"]) >= int(recipe["machine_level"]):
+			return recipe
+	return {}
+
+
+## Drop a board item into a machine in the station grid. It is taken only if
+## it is a step towards a recipe this machine can make.
+func machine_drop(uid: int, from: int) -> void:
+	var m := machine(uid)
+	if m.is_empty() or not is_open(from) or board[from] == "" or int(m["slot"]) < 0:
+		return
+	var id: String = board[from]
+	var name := str(GameData.machines[m["kind"]]["name"]).to_lower()
+	if machine_running(m):
+		toast.emit("The %s is busy." % name)
+		return
+	if machine_done(m):
+		toast.emit("Collect what the %s made first." % name)
+		return
+	if GameData.is_dish(id):
+		toast.emit("This dish is ready. Serve it to a customer.")
+		return
+	var combo: Array = m["contents"].duplicate()
+	combo.append(id)
+	var ok := false
+	var locked_level := 0
+	var machine_needed := 0
+	for recipe in GameData.recipes_for(m["kind"]):
+		if not _covers(recipe["ingredients"], combo):
+			continue
+		if not recipe_unlocked(recipe):
+			if locked_level == 0 or int(recipe["unlock_level"]) < locked_level:
+				locked_level = int(recipe["unlock_level"])
+			continue
+		if int(m["level"]) < int(recipe["machine_level"]):
+			if machine_needed == 0 or int(recipe["machine_level"]) < machine_needed:
+				machine_needed = int(recipe["machine_level"])
+			continue
+		ok = true
+	if not ok:
+		if machine_needed > 0:
+			toast.emit("That recipe needs a level %d %s." % [machine_needed, name])
+		elif locked_level > 0:
+			toast.emit("That recipe unlocks at level %d." % locked_level)
+		elif m["contents"].is_empty():
+			toast.emit("The %s doesn't use %s." % [name, GameData.display_name(id).to_lower()])
+		else:
+			toast.emit("No recipe uses %s." % _names(combo))
+		return
+	board[from] = ""
+	m["contents"].append(id)
+	_changed()
+
+
+## Tap the play button: the machine starts cooking what is in it.
+func machine_start(uid: int) -> void:
+	var m := machine(uid)
+	var recipe := machine_ready_recipe(m)
+	if recipe.is_empty():
+		return
+	m["recipe"] = recipe["id"]
+	m["end"] = now() + GameData.recipe_seconds(recipe["id"], int(m["level"]))
+	_changed()
+
+
+## Stops a running job; its ingredients stay in the machine.
+func machine_stop(uid: int) -> void:
+	var m := machine(uid)
+	if m.is_empty() or not machine_running(m):
+		return
+	m["recipe"] = ""
+	m["end"] = 0.0
+	_changed()
+
+
+## Tap a finished machine: what it made goes to the nearest empty board cell.
+func machine_collect(uid: int) -> void:
+	var m := machine(uid)
+	if m.is_empty() or not machine_done(m):
+		return
+	var cell := nearest_empty(_drop_point())
+	if cell < 0:
+		toast.emit("The board is full. Merge or serve to make room.")
+		return
+	board[cell] = m["recipe"]
+	m["recipe"] = ""
+	m["end"] = 0.0
+	m["contents"] = []
+	item_added.emit(cell)
+	_changed()
+
+
+## Takes an ingredient back out of an idle machine onto the board.
+func machine_take_back(uid: int, index: int) -> void:
+	var m := machine(uid)
+	if m.is_empty() or m["recipe"] != "" or index < 0 or index >= m["contents"].size():
+		return
+	var cell := nearest_empty(_drop_point())
+	if cell < 0:
+		toast.emit("The board is full. Merge or serve to make room.")
+		return
+	board[cell] = m["contents"][index]
+	m["contents"].remove_at(index)
+	item_added.emit(cell)
+	_changed()
+
+
+## Moves a machine to another slot of the station grid, swapping with the
+## machine there. A working machine keeps its timer.
+func move_machine(uid: int, slot: int) -> void:
+	var m := machine(uid)
+	if m.is_empty() or slot < 0 or slot >= pages * slots_per_page() or int(m["slot"]) == slot:
+		return
+	var other := machine_at(slot)
+	if not other.is_empty():
+		other["slot"] = m["slot"]
+	m["slot"] = slot
+	_layout_dirty = true
+	_changed()
+
+
+## Puts a spare machine from the workshop into the first empty grid slot.
+func place_machine(uid: int) -> void:
+	var m := machine(uid)
+	if m.is_empty() or int(m["slot"]) >= 0:
+		return
+	var slot := first_free_slot()
+	if slot < 0:
+		toast.emit("The station grid is full. Buy another page in the market.")
+		return
+	m["slot"] = slot
+	_layout_dirty = true
+	_changed()
+
+
+func _place_spares() -> void:
+	for m in machines:
+		if int(m["slot"]) < 0:
+			var slot := first_free_slot()
+			if slot < 0:
+				return
+			m["slot"] = slot
+			_layout_dirty = true
+
+
+func _names(ids: Array) -> String:
+	var names: Array = []
+	for id in ids:
+		names.append(GameData.display_name(id).to_lower())
+	return " and ".join(PackedStringArray(names))
+
+
+# --- The workshop: parts, building and merging ------------------------------
+
+func part_count(id: String) -> int:
+	return int(parts.get(id, 0))
+
+
+func _give_part(id: String, n := 1) -> void:
+	parts[id] = part_count(id) + n
+	if parts[id] <= 0:
+		parts.erase(id)
+
+
+## Merge two of a part into the next one: planks into a stall frame, a
+## machine's first part into its second, two second parts into the machine.
+## (Two stall frames make a stall: see build_stall.)
+func merge_parts(id: String) -> void:
+	if part_count(id) < 2 or id == GameData.FRAME:
+		return
+	var makes := GameData.part_makes(id)
+	_give_part(id, -2)
+	if makes.begins_with("machine:"):
+		var kind := makes.trim_prefix("machine:")
+		var m := _add_machine(kind, 1)
+		if int(m["slot"]) < 0:
+			toast.emit("Your station grid is full, so it waits in the workshop.")
+		built.emit(kind)
+	else:
+		_give_part(makes)
+		built.emit(makes)
+	_changed()
+
+
+## Two stall frames make a level 1 stall of an unlocked kind. It joins its
+## kind's copies in the dock, full of stock.
+func build_stall(kind: String) -> void:
+	if part_count(GameData.FRAME) < 2 or not GameData.shops.has(kind) or not stall_kind_unlocked(kind):
+		return
+	_give_part(GameData.FRAME, -2)
+	_add_stall(kind, 1)
+	built.emit(kind)
+	_changed()
+
+
+## Two stalls of the same kind and level make one of the next level, in the
+## second one's place in the dock, full of stock.
+func merge_stalls(uid_a: int, uid_b: int) -> void:
+	var a := stall(uid_a)
+	var b := stall(uid_b)
+	if a.is_empty() or b.is_empty() or uid_a == uid_b or a["kind"] != b["kind"] \
+			or int(a["level"]) != int(b["level"]) or int(a["level"]) >= GameData.max_stall_level():
+		return
+	stalls.erase(a)
+	b["level"] = int(b["level"]) + 1
+	b["stock"] = stall_stock_cap()
+	b["clock"] = now()
+	_layout_dirty = true
+	built.emit(b["kind"])
+	_changed()
+
+
+## Two stalls that can merge: [uid, uid] for a kind and level, or [] if none.
+func stall_pair(kind: String, stall_level: int) -> Array:
+	var same: Array = stalls.filter(func(s): return s["kind"] == kind and int(s["level"]) == stall_level)
+	if same.size() < 2 or stall_level >= GameData.max_stall_level():
+		return []
+	return [int(same[0]["uid"]), int(same[1]["uid"])]
+
+
+## Whether a machine can go into a merge: not working and not holding a
+## finished result.
+func machine_mergeable(m: Dictionary) -> bool:
+	return m["recipe"] == ""
+
+
+## Two idle machines of a kind and level that can merge, or [].
+func machine_pair(kind: String, machine_level: int) -> Array:
+	if machine_level >= GameData.max_machine_level():
+		return []
+	var same: Array = machines.filter(func(m): return m["kind"] == kind and int(m["level"]) == machine_level and machine_mergeable(m))
+	if same.size() < 2:
+		return []
+	# The one that stays (the second) is one with a grid slot, if there is one.
+	same.sort_custom(func(x, y): return int(x["slot"]) < 0 and int(y["slot"]) >= 0)
+	return [int(same[0]["uid"]), int(same[-1]["uid"])]
+
+
+## Ingredients two machines hold that would go back to the board in a merge.
+func merge_leftovers(uid_a: int, uid_b: int) -> Array:
+	var list: Array = []
+	for uid in [uid_a, uid_b]:
+		list.append_array(machine(uid).get("contents", []))
+	return list
+
+
+## Two idle machines of the same kind and level make one of the next level,
+## faster. What they held goes back onto the board; with no room there the
+## player chooses: `compost_leftovers` puts it in the compost bin instead.
+## Returns false (and changes nothing) when the board has no room for it.
+func merge_machines(uid_a: int, uid_b: int, compost_leftovers := false) -> bool:
+	var a := machine(uid_a)
+	var b := machine(uid_b)
+	if a.is_empty() or b.is_empty() or uid_a == uid_b or a["kind"] != b["kind"] \
+			or int(a["level"]) != int(b["level"]) or int(a["level"]) >= GameData.max_machine_level() \
+			or not machine_mergeable(a) or not machine_mergeable(b):
+		return false
+	var leftovers := merge_leftovers(uid_a, uid_b)
+	if not compost_leftovers and leftovers.size() > empty_cells():
+		return false
+	for id in leftovers:
+		if compost_leftovers:
+			_compost_id(id)
+		else:
+			var cell := nearest_empty(_drop_point())
+			board[cell] = id
+			item_added.emit(cell)
+	machines.erase(a)
+	b["level"] = int(b["level"]) + 1
+	b["contents"] = []
+	if int(b["slot"]) < 0 and int(a["slot"]) >= 0:
+		b["slot"] = a["slot"]
+	_layout_dirty = true
+	built.emit(b["kind"])
+	_changed()
+	return true
+
+
+# --- The market ----------------------------------------------------------------
+
+func plank_price() -> int:
+	return int(rule("plank_price", 20)) + int(rule("plank_price_step", 2)) * planks_bought
+
+
+## A machine's first part: a quarter of the machine's price, 25% more for each
+## machine's worth (4 parts) bought before.
+func part_price(kind: String) -> int:
+	var base := int(GameData.machines[kind]["parts"][0]["coins"])
+	var worth := int(parts_bought.get(kind, 0)) / 4
+	return int(round(base * (1.0 + float(rule("part_price_step", 0.25)) * worth)))
+
+
+func page_price() -> int:
+	var prices: Array = rule("grid_page_prices", [0, 2000, 10000, 40000])
+	return int(prices[pages]) if pages < prices.size() else -1
+
+
+func _pay_coins(price: int) -> bool:
+	if coins < price:
+		toast.emit("You need %d coins." % price)
+		return false
+	coins -= price
+	return true
+
+
+func _pay_bolts(price: int) -> bool:
+	if bolts < price:
+		toast.emit("You need %d bolts. You earn bolts by levelling up." % price)
+		return false
+	bolts -= price
+	return true
+
+
+func buy_plank() -> void:
+	if _pay_coins(plank_price()):
+		planks_bought += 1
+		_give_part(GameData.PLANKS)
+		_changed()
+
+
+func buy_part(kind: String) -> void:
+	if not machine_kind_unlocked(kind):
+		return
+	if _pay_coins(part_price(kind)):
+		parts_bought[kind] = int(parts_bought.get(kind, 0)) + 1
+		_give_part(GameData.machine_part(kind, 1))
+		_changed()
+
+
+func buy_frame() -> void:
+	if _pay_bolts(int(rule("frame_bolts", 3))):
+		_give_part(GameData.FRAME)
+		_changed()
+
+
+func buy_second_part(kind: String) -> void:
+	if machine_kind_unlocked(kind) and _pay_bolts(int(GameData.machines[kind]["parts"][1]["bolts"])):
+		_give_part(GameData.machine_part(kind, 2))
+		_changed()
+
+
+func buy_ready_stall(kind: String) -> void:
+	if stall_kind_unlocked(kind) and _pay_bolts(int(rule("ready_stall_bolts", 5))):
+		_add_stall(kind, 1)
+		built.emit(kind)
+		_changed()
+
+
+func buy_ready_machine(kind: String) -> void:
+	if machine_kind_unlocked(kind) and _pay_bolts(int(GameData.machines[kind]["ready_bolts"])):
+		var m := _add_machine(kind, 1)
+		if int(m["slot"]) < 0:
+			toast.emit("Your station grid is full, so it waits in the workshop.")
+		built.emit(kind)
+		_changed()
+
+
+func buy_page() -> void:
+	var price := page_price()
+	if price < 0:
+		return
+	if _pay_coins(price):
+		pages += 1
+		_place_spares()
+		_layout_dirty = true
+		toast.emit("A new station page! Swipe the grid up or down.")
+		_changed()
+
+
 # --- The first-sale guide ----------------------------------------------------
 
-## Free cells the guide needs: two lemons at once, then an apple and a carrot.
-const GUIDE_ROOM := 2
+## Free cells the guide needs: three lemons at once, then an apple and a carrot.
+const GUIDE_ROOM := 3
+## Stall taps the guide makes: three at the Fruit stall, one at the Vegetable stall.
+const GUIDE_TAPS := {"fruit_stall": 3, "vegetable_stall": 1}
+const GUIDE_MACHINES := ["cutting_board", "salad_bowl"]
 
 
 ## How many more empty cells the board needs before the guide can start
-## (things on a station come back to the board first). 0 means it can start.
+## (things in the guide's machines come back to the board first). 0 means it can start.
 func guide_room_missing() -> int:
 	var need := GUIDE_ROOM
-	for station in station_slots:
-		need += station_slots[station].size()
-	var empty := 0
-	for i in open_cells:
-		if board[i] == "":
-			empty += 1
-	return maxi(0, need - empty)
+	for kind in GUIDE_MACHINES:
+		var m := guide_machine(kind)
+		if not m.is_empty():
+			need += m["contents"].size() if not machine_done(m) else 1
+	return maxi(0, need - empty_cells())
 
 
-## Stall taps the guide makes: two at the Fruit stall, one at the Vegetable stall.
-const GUIDE_TAPS := {"fruit_stall": 2, "vegetable_stall": 1}
+## The machine of a kind the guide uses: the one in the lowest grid slot.
+func guide_machine(kind: String) -> Dictionary:
+	var best := {}
+	for m in machines_of(kind):
+		if int(m["slot"]) >= 0 and (best.is_empty() or int(m["slot"]) < int(best["slot"])):
+			best = m
+	return best
 
 
 ## What the guide's stall taps cost: [coins, energy].
@@ -463,17 +1129,26 @@ func guide_cost() -> Array:
 	return [price, taps]
 
 
-## Gets the board ready for the guide: anything on a station goes back to the
-## board, an extra guide customer who wants the salad joins at the front of
+## Gets the game ready for the guide: the guide's machines are cleared
+## (a running job stops, a finished result and any ingredients go to the
+## board), an extra guide customer who wants the salad joins at the front of
 ## the row (the waiting customers keep their orders) and stalls drop only what
 ## the guide hands out. A player short of coins or energy gets a practice
 ## round. False if the board has no room.
 func guide_start(dish := "carrot_and_apple_salad") -> bool:
+	for kind in GUIDE_MACHINES:
+		if guide_machine(kind).is_empty():
+			return false
 	if guide_room_missing() > 0:
 		return false
-	for station in station_slots:
-		for chain in station_slots[station].keys():
-			station_take_back(station, chain)
+	for kind in GUIDE_MACHINES:
+		var m := guide_machine(kind)
+		if machine_running(m):
+			machine_stop(m["uid"])
+		if machine_done(m):
+			machine_collect(m["uid"])
+		while not m["contents"].is_empty():
+			machine_take_back(m["uid"], 0)
 	seats = seats.filter(func(seat): return not seat.get("guide", false))
 	_fill_seats()
 	seats.insert(0, {"order": dish, "look": rng.randi_range(0, 999), "guide": true})
@@ -481,15 +1156,15 @@ func guide_start(dish := "carrot_and_apple_salad") -> bool:
 	var cost := guide_cost()
 	guide_practice = coins < int(cost[0]) or energy < int(cost[1])
 	guide_drops = {}
-	for shop in owned_shops:
-		guide_drops[shop] = []
+	for kind in stall_kinds():
+		guide_drops[kind] = []
 	_changed()
 	return true
 
 
-## The guide hands the next free items to a stall.
-func guide_give(shop_id: String, items: Array) -> void:
-	guide_drops[shop_id] = items.duplicate()
+## The guide hands the next items to a stall kind.
+func guide_give(kind: String, list: Array) -> void:
+	guide_drops[kind] = list.duplicate()
 
 
 ## The guide finished or was skipped: back to normal play.
@@ -506,119 +1181,6 @@ func guide_end() -> void:
 	guide_practice = false
 	guide_done = true
 	_changed()
-
-
-# --- Stations --------------------------------------------------------------
-
-func recipe_unlocked(dish: Dictionary) -> bool:
-	return owned_stations.has(dish["station"]) and level >= int(dish["unlock_level"])
-
-
-func _same_items(a: Array, b: Array) -> bool:
-	if a.size() != b.size():
-		return false
-	for x in a:
-		if not b.has(x):
-			return false
-	return true
-
-
-func _contains_all(whole: Array, part: Array) -> bool:
-	for x in part:
-		if not whole.has(x):
-			return false
-	return true
-
-
-## Drop a board item into a station. It is taken only if it is a step towards
-## an unlocked recipe; a finished recipe turns into its dish on the board.
-func station_drop(station_id: String, from: int) -> void:
-	if not is_open(from) or board[from] == "" or not station_slots.has(station_id):
-		return
-	var id: String = board[from]
-	if GameData.is_dish(id):
-		toast.emit("This dish is ready. Serve it to a customer.")
-		return
-	var slots: Dictionary = station_slots[station_id]
-	var chain: String = GameData.items[id]["chain"]
-	if slots.has(chain):
-		toast.emit("The %s already has a %s." % [str(GameData.stations[station_id]["name"]).to_lower(), GameData.display_name(slots[chain]).to_lower()])
-		return
-	var combo: Array = slots.values()
-	combo.append(id)
-	var partial := false
-	var locked_level := 0
-	var found: Dictionary = {}
-	for dish in GameData.recipes_for_station(station_id):
-		var ingredients: Array = dish["ingredients"]
-		if not _contains_all(ingredients, combo):
-			continue
-		if not recipe_unlocked(dish):
-			if locked_level == 0 or int(dish["unlock_level"]) < locked_level:
-				locked_level = int(dish["unlock_level"])
-			continue
-		if _same_items(ingredients, combo):
-			found = dish
-		else:
-			partial = true
-	if found.is_empty() and not partial:
-		if locked_level > 0:
-			toast.emit("That recipe unlocks at level %d." % locked_level)
-		else:
-			toast.emit("No recipe uses %s." % _names(combo))
-		return
-	board[from] = ""
-	slots[chain] = id
-	if not found.is_empty():
-		_cook(station_id, found)
-	_changed()
-
-
-func _cook(station_id: String, dish: Dictionary) -> void:
-	var cell := nearest_empty(_drop_point())
-	if cell < 0:
-		toast.emit("The board is full. Merge or serve to make room.")
-		return
-	station_slots[station_id] = {}
-	board[cell] = dish["id"]
-	item_added.emit(cell)
-
-
-## Tap a filled station slot to put the ingredient back on the board.
-func station_take_back(station_id: String, chain: String) -> void:
-	var slots: Dictionary = station_slots.get(station_id, {})
-	if not slots.has(chain):
-		return
-	var cell := nearest_empty(_drop_point())
-	if cell < 0:
-		toast.emit("The board is full. Merge or serve to make room.")
-		return
-	board[cell] = slots[chain]
-	slots.erase(chain)
-	item_added.emit(cell)
-	_changed()
-
-
-## Called after a board cell frees up: a full recipe waiting in a station
-## (because the board was full) is finished now.
-func _finish_waiting_dishes() -> void:
-	if nearest_empty(_drop_point()) < 0:
-		return
-	for station in station_slots:
-		var combo: Array = station_slots[station].values()
-		if combo.is_empty():
-			continue
-		for dish in GameData.recipes_for_station(station):
-			if recipe_unlocked(dish) and _same_items(dish["ingredients"], combo):
-				_cook(station, dish)
-				break
-
-
-func _names(ids: Array) -> String:
-	var names: Array = []
-	for id in ids:
-		names.append(GameData.display_name(id).to_lower())
-	return " and ".join(PackedStringArray(names))
 
 
 # --- Customers -------------------------------------------------------------
@@ -668,30 +1230,43 @@ func wanted_ids() -> Dictionary:
 	return wanted
 
 
+## The dishes the player can make now, with the machines they own.
 func available_dishes() -> Array:
 	var list: Array = []
 	for id in GameData.dishes:
-		if recipe_unlocked(GameData.dishes[id]):
+		if can_make(GameData.dishes[id]) and _ingredients_makeable(GameData.dishes[id]):
 			list.append(id)
 	return list
 
 
-## True if the order can be filled from what the player holds, or with one
-## more merge.
-func fillable(order: String, counts: Dictionary) -> bool:
-	if GameData.is_item(order):
-		var below := GameData.prev_item(order)
-		return counts.get(order, 0) > 0 or (below != "" and counts.get(below, 0) >= 2)
-	var merges_needed := 0
-	for ingredient in GameData.dishes[order]["ingredients"]:
-		if counts.get(ingredient, 0) > 0:
-			continue
-		var below := GameData.prev_item(ingredient)
-		if below != "" and counts.get(below, 0) >= 2:
-			merges_needed += 1
-		else:
+## Every prep item a dish needs can be made with the player's machines too.
+func _ingredients_makeable(recipe: Dictionary) -> bool:
+	for id in recipe["ingredients"]:
+		if GameData.is_prep(id) and not can_make(GameData.prep[id]):
 			return false
-	return merges_needed <= 1
+	return true
+
+
+## True if the order can be filled from what the player holds, or with one
+## more merge. A prep item a dish needs counts if it is held, or if what it is
+## made from is.
+func fillable(order: String, counts: Dictionary) -> bool:
+	return _merges_needed(order, counts, 0) <= 1
+
+
+## How many merges it takes to have `id` from what is held (99: can't).
+func _merges_needed(id: String, counts: Dictionary, depth: int) -> int:
+	if counts.get(id, 0) > 0:
+		return 0
+	if GameData.is_item(id):
+		var below := GameData.prev_item(id)
+		return 1 if below != "" and counts.get(below, 0) >= 2 else 99
+	if depth > 1 or not GameData.is_recipe(id):
+		return 99
+	var total := 0
+	for ingredient in GameData.entry(id)["ingredients"]:
+		total += _merges_needed(ingredient, counts, depth + 1)
+	return mini(total, 99)
 
 
 ## Picks what a new customer asks for. Early on that is mostly chain items;
@@ -701,8 +1276,8 @@ func _new_order(seat: int) -> String:
 	var item_choices: Array = []
 	var item_weights: Array = []
 	var min_tier := int(rule("order_min_tier", 2))
-	for shop in owned_shops:
-		for chain in GameData.shops[shop]["chains"]:
+	for kind in stall_kinds():
+		for chain in GameData.shops[kind]["chains"]:
 			var top := mini(GameData.max_tier(chain), min_tier + 1 + level / 2)
 			for t in range(min_tier, top + 1):
 				item_choices.append(GameData.chain_items[chain][t - 1])
@@ -728,7 +1303,7 @@ func _new_order(seat: int) -> String:
 			dish_choices = dish_fill
 		else:
 			# Nothing on the board helps yet: ask for a tier-2 item, which two
-			# shop taps and one merge can make.
+			# stall taps and one merge can make.
 			var easy: Array = []
 			for k in item_choices.size():
 				if GameData.tier(item_choices[k]) == min_tier:
@@ -769,6 +1344,17 @@ func serve(seat: int, from: int) -> void:
 	_changed()
 
 
+## Tap the X on a customer to send them away; someone new comes in shortly.
+func dismiss(seat: int) -> void:
+	if order_of(seat) == "":
+		return
+	if seat == guide_seat:
+		toast.emit("This customer is part of the guide.")
+		return
+	_empty_seat(seat)
+	_changed()
+
+
 # --- Compost bin --------------------------------------------------------------
 # Items on the board are never sold. Ones the player doesn't need go into the
 # compost bin; each fills its bar, higher tiers more. A full bar makes a bag of
@@ -778,10 +1364,12 @@ func compost_capacity() -> int:
 	return int(rule("compost_capacity", 100))
 
 
-## How much of the bar one item or dish fills.
+## How much of the bar one item, prep item or dish fills.
 func compost_points(id: String) -> int:
 	if GameData.is_dish(id):
 		return int(rule("compost_dish_points", 40))
+	if GameData.is_prep(id):
+		return int(rule("compost_prep_points", 20))
 	var by_tier: Array = rule("compost_points_by_tier", [5, 10, 20, 35, 55, 80, 100])
 	var t := clampi(GameData.tier(id), 1, by_tier.size())
 	return int(by_tier[t - 1])
@@ -795,17 +1383,22 @@ func compost_bag_price() -> int:
 func compost(from: int) -> void:
 	if not is_open(from) or board[from] == "":
 		return
-	compost_fill += compost_points(board[from])
+	var made := _compost_id(board[from])
 	board[from] = ""
+	composted.emit(made)
+	if made > 0:
+		toast.emit(("A bag of compost is ready!" if made == 1 else "%d bags of compost are ready!" % made) + " Tap the bin to sell.")
+	_changed()
+
+
+func _compost_id(id: String) -> int:
+	compost_fill += compost_points(id)
 	var made := 0
 	while compost_fill >= compost_capacity():
 		compost_fill -= compost_capacity()
 		compost_bags += 1
 		made += 1
-	composted.emit(made)
-	if made > 0:
-		toast.emit(("A bag of compost is ready!" if made == 1 else "%d bags of compost are ready!" % made) + " Tap the bin to sell.")
-	_changed()
+	return made
 
 
 ## Tap the bin: sells every waiting bag of compost.
@@ -821,17 +1414,6 @@ func sell_compost() -> void:
 	_changed()
 
 
-## Tap the X on a customer to send them away; someone new comes in shortly.
-func dismiss(seat: int) -> void:
-	if order_of(seat) == "":
-		return
-	if seat == guide_seat:
-		toast.emit("This customer is part of the guide.")
-		return
-	_empty_seat(seat)
-	_changed()
-
-
 # --- Levels ----------------------------------------------------------------
 
 func _add_xp(amount: int) -> void:
@@ -841,9 +1423,18 @@ func _add_xp(amount: int) -> void:
 		level += 1
 		var gift_energy := int(rule("level_gift_energy", 20))
 		var gift_coins := int(rule("level_gift_coins_per_level", 10)) * level
+		var gift_bolts := GameData.bolts_for_level(level)
 		energy += gift_energy
 		coins += gift_coins
-		leveled_up.emit(level, unlocks_at(level), gift_coins, gift_energy)
+		bolts += gift_bolts
+		# A new kind of stall comes with its first stall; a new machine with its first part.
+		for kind in GameData.shop_order:
+			if int(GameData.shops[kind]["unlock_level"]) == level and not owns_stall_kind(kind):
+				_add_stall(kind, 1)
+		for kind in GameData.machine_order:
+			if int(GameData.machines[kind]["unlock_level"]) == level:
+				_give_part(GameData.machine_part(kind, 1))
+		leveled_up.emit(level, unlocks_at(level), gift_coins, gift_energy, gift_bolts)
 	_fill_seats()
 
 
@@ -851,10 +1442,16 @@ func _add_xp(amount: int) -> void:
 ## the level-up panel.
 func unlocks_at(at_level: int) -> Array:
 	var lines: Array = []
-	for id in GameData.dishes:
-		var dish: Dictionary = GameData.dishes[id]
-		if int(dish["unlock_level"]) == at_level and owned_stations.has(dish["station"]):
-			lines.append(["star"] + _plus(dish["ingredients"]) + ["=", id])
+	for kind in GameData.shop_order:
+		if int(GameData.shops[kind]["unlock_level"]) == at_level:
+			lines.append(["star", "stall:" + kind, "t:+1"])
+	for kind in GameData.machine_order:
+		if int(GameData.machines[kind]["unlock_level"]) == at_level:
+			lines.append(["star", "station:" + kind, "=", GameData.machine_part(kind, 1), "t:+1"])
+	for kind in GameData.machine_order:
+		for recipe in GameData.recipes_for(kind):
+			if int(recipe["unlock_level"]) == at_level and not machines_of(kind).is_empty():
+				lines.append(["star"] + _plus(recipe["ingredients"]) + [">", "station:" + kind, ">", recipe["id"]])
 	if GameData.seats_at_level(at_level) > GameData.seats_at_level(at_level - 1):
 		lines.append(["guest", "t:+1"])
 	if at_level == int(rule("cells_for_sale_level", 5)):
@@ -884,6 +1481,15 @@ func buy_energy_pack() -> void:
 func reset() -> void:
 	new_game()
 	changed.emit()
+
+
+## "1:05", "45s", "2h 10m": a short time for a countdown.
+static func time_text(seconds: int) -> String:
+	if seconds >= 3600:
+		return "%dh %02dm" % [seconds / 3600, (seconds % 3600) / 60]
+	if seconds >= 60:
+		return "%d:%02d" % [seconds / 60, seconds % 60]
+	return "%ds" % seconds
 
 
 ## The ids with a "+" between each, for a picture hint.

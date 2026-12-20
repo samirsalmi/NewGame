@@ -1,22 +1,30 @@
 extends Node
 ## Autoload "GameData": reads data/*.json once and answers questions about
-## items, chains, shops, stations and dishes. Holds no player progress.
+## items, chains, stalls, machines, prep items and dishes. Holds no player
+## progress. The food lists come from tools/build_data.py.
 
 const DATA_DIR := "res://data/"
 const ART_DIR := "res://assets/"
+const PLANKS := "planks"
+const FRAME := "stall_frame"
 
-var items: Dictionary = {}        # item id -> item entry
+var items: Dictionary = {}        # item id -> item entry (raw ingredients on chains)
 var chains: Dictionary = {}       # chain id -> chain entry
-var shops: Dictionary = {}        # shop id -> shop entry
-var stations: Dictionary = {}     # station id -> station entry
+var shops: Dictionary = {}        # stall kind id -> stall entry
+var machines: Dictionary = {}     # machine kind id -> machine entry
+var prep: Dictionary = {}         # prep item id -> entry (made by a machine, feeds another)
 var dishes: Dictionary = {}       # dish id -> dish entry
+var parts: Dictionary = {}        # workshop part id -> {"id", "name", "sprite", "machine" or "", "step" 1 or 2}
 var settings: Dictionary = {}     # economy settings (data/settings.json)
-var rules: Dictionary = {}        # first-version rules (data/rules.json)
+var rules: Dictionary = {}        # game rules (data/rules.json)
 var xp_table: Array = []          # XP to go from level n to n + 1, index n - 1
 var chain_items: Dictionary = {}  # chain id -> Array of item ids, lowest tier first
+var shop_order: Array = []        # stall kinds in unlock order
+var machine_order: Array = []     # machine kinds in unlock order
 
 var _textures: Dictionary = {}
 var _has_art: Dictionary = {}
+var _recipes: Dictionary = {}     # machine kind -> Array of prep and dish entries
 
 
 func _init() -> void:
@@ -26,8 +34,19 @@ func _init() -> void:
 		chains[entry["id"]] = entry
 	for entry in _load_list("shops"):
 		shops[entry["id"]] = entry
-	for entry in _load_list("stations"):
-		stations[entry["id"]] = entry
+		shop_order.append(entry["id"])
+	for entry in _load_list("machines"):
+		machines[entry["id"]] = entry
+		machine_order.append(entry["id"])
+		for k in entry["parts"].size():
+			var part: Dictionary = entry["parts"][k].duplicate()
+			part["machine"] = entry["id"]
+			part["step"] = k + 1
+			parts[part["id"]] = part
+	parts[PLANKS] = {"id": PLANKS, "name": "Wood planks", "sprite": "parts/planks.png", "machine": "", "step": 1}
+	parts[FRAME] = {"id": FRAME, "name": "Stall frame", "sprite": "parts/stall_frame.png", "machine": "", "step": 2}
+	for entry in _load_list("prep"):
+		prep[entry["id"]] = entry
 	for entry in _load_list("dishes"):
 		dishes[entry["id"]] = entry
 	settings = _load_json("settings")
@@ -41,6 +60,16 @@ func _init() -> void:
 		chain_items[chain].append(id)
 	for chain in chain_items:
 		chain_items[chain].sort_custom(func(a, b): return int(items[a]["tier"]) < int(items[b]["tier"]))
+	for id in machines:
+		_recipes[id] = []
+	for list in [prep, dishes]:
+		for id in list:
+			_recipes[list[id]["machine"]].append(list[id])
+	for id in _recipes:
+		_recipes[id].sort_custom(func(a, b):
+			if int(a["unlock_level"]) != int(b["unlock_level"]):
+				return int(a["unlock_level"]) < int(b["unlock_level"])
+			return str(a["id"]) < str(b["id"]))
 
 
 func _load_json(file_name: String) -> Variant:
@@ -61,21 +90,33 @@ func _load_list(file_name: String) -> Array:
 	return parsed if parsed is Array else []
 
 
-# --- Items and dishes ------------------------------------------------------
+func rule(key: String, fallback: Variant = 0) -> Variant:
+	return rules.get(key, fallback)
+
+
+# --- Items, prep items and dishes --------------------------------------------
 
 func is_dish(id: String) -> bool:
 	return dishes.has(id)
+
+
+func is_prep(id: String) -> bool:
+	return prep.has(id)
 
 
 func is_item(id: String) -> bool:
 	return items.has(id)
 
 
+## Something a machine makes: a prep item or a dish.
+func is_recipe(id: String) -> bool:
+	return prep.has(id) or dishes.has(id)
+
+
 func entry(id: String) -> Dictionary:
-	if items.has(id):
-		return items[id]
-	if dishes.has(id):
-		return dishes[id]
+	for list in [items, dishes, prep, shops, machines, parts]:
+		if list.has(id):
+			return list[id]
 	return {}
 
 
@@ -91,7 +132,7 @@ func max_tier(chain: String) -> int:
 	return chain_items.get(chain, []).size()
 
 
-## The item one tier up the same chain, or "" for a top-tier item or a dish.
+## The item one tier up the same chain, or "" for a top-tier item, a prep item or a dish.
 func next_item(id: String) -> String:
 	if not items.has(id):
 		return ""
@@ -100,7 +141,7 @@ func next_item(id: String) -> String:
 	return list[i + 1] if i >= 0 and i + 1 < list.size() else ""
 
 
-## The item one tier down the same chain, or "" for tier 1 or a dish.
+## The item one tier down the same chain, or "" for tier 1 or anything else.
 func prev_item(id: String) -> String:
 	if not items.has(id):
 		return ""
@@ -113,6 +154,13 @@ func can_merge(id: String) -> bool:
 	return next_item(id) != ""
 
 
+## What something is worth in coins: an item's or prep item's value, a dish's price.
+func value(id: String) -> float:
+	if dishes.has(id):
+		return float(dishes[id]["price"])
+	return float(entry(id).get("value", 0.0))
+
+
 ## What a customer pays: 150% of an item's value, or a dish's listed price.
 func order_price(id: String) -> int:
 	if dishes.has(id):
@@ -122,59 +170,96 @@ func order_price(id: String) -> int:
 	return 0
 
 
-func recipes_for_station(station_id: String) -> Array:
+## The prep items and dishes a machine kind makes, lowest player level first.
+func recipes_for(machine_kind: String) -> Array:
+	return _recipes.get(machine_kind, [])
+
+
+## The prep items and dishes that use an ingredient.
+func used_in(id: String) -> Array:
 	var list: Array = []
-	for id in dishes:
-		if dishes[id]["station"] == station_id:
-			list.append(dishes[id])
-	list.sort_custom(func(a, b): return int(a["unlock_level"]) < int(b["unlock_level"]))
+	for kind in machine_order:
+		for recipe in _recipes[kind]:
+			if recipe["ingredients"].has(id):
+				list.append(recipe["id"])
 	return list
 
 
-## The chains a station's recipes draw from, in the order they first appear.
-func station_chains(station_id: String) -> Array:
-	var list: Array = []
-	for dish in recipes_for_station(station_id):
-		for ingredient in dish["ingredients"]:
-			if items.has(ingredient):
-				var chain: String = items[ingredient]["chain"]
-				if not list.has(chain):
-					list.append(chain)
-	return list
+## A recipe's time at a machine level, in seconds.
+func recipe_seconds(recipe_id: String, machine_level: int) -> int:
+	var r := entry(recipe_id)
+	var speeds: Array = rule("machine_speed", [1.0])
+	var speed := float(speeds[clampi(machine_level - 1, 0, speeds.size() - 1)])
+	return maxi(1, int(round(float(r.get("seconds", 10)) / speed)))
 
 
-# --- Shops -----------------------------------------------------------------
+func max_machine_level() -> int:
+	return rule("machine_speed", [1.0]).size()
 
-## Drop chances for tiers 1 to 5 at a shop level, with the top two tiers of a
-## chain moved down to the highest tier that can drop.
-func drop_odds(chain: String, shop_level: int) -> Array:
-	var table: Array = settings.get("drop_odds_by_shop_level", [[1.0]])
-	var odds: Array = table[clampi(shop_level - 1, 0, table.size() - 1)].duplicate()
-	var highest_drop := maxi(1, max_tier(chain) - 2)
-	for t in range(odds.size() - 1, highest_drop - 1, -1):
-		if t >= highest_drop:
-			odds[highest_drop - 1] = float(odds[highest_drop - 1]) + float(odds[t])
-			odds[t] = 0.0
+
+# --- Stalls --------------------------------------------------------------------
+
+func stall_level_row(stall_level: int) -> Dictionary:
+	var table: Array = rule("stall_levels", [{"main_tiers": 2, "side_tiers": 1, "refill": 30}])
+	return table[clampi(stall_level - 1, 0, table.size() - 1)]
+
+
+func max_stall_level() -> int:
+	return rule("stall_levels", [1]).size()
+
+
+func stall_refill_seconds(stall_level: int) -> float:
+	return float(stall_level_row(stall_level).get("refill", 30))
+
+
+## The highest tier of a chain a stall drops: its level's limit, and never the
+## top two tiers of the chain.
+func stall_top_tier(chain: String, stall_level: int, side: bool) -> int:
+	var row := stall_level_row(stall_level)
+	var limit := int(row["side_tiers" if side else "main_tiers"])
+	return clampi(mini(limit, max_tier(chain) - 2), 1, max_tier(chain))
+
+
+## Drop chances for every tier of a chain at a stall level, as shares of that
+## chain's drops (0 for tiers it can't drop).
+func drop_odds(chain: String, stall_level: int, side := false) -> Array:
+	var weights: Array = rule("drop_weights", [50, 30, 13, 5, 2, 1])
+	var top := stall_top_tier(chain, stall_level, side)
+	var odds: Array = []
+	var total := 0.0
+	for t in max_tier(chain):
+		var w := float(weights[t]) if t < top and t < weights.size() else 0.0
+		odds.append(w)
+		total += w
+	for t in odds.size():
+		odds[t] = odds[t] / total if total > 0.0 else 0.0
 	return odds
 
 
-## Coins per shop tap: the average value of what the shop drops at level 1,
-## rounded up (3 coins at the fruit and vegetable stalls).
-func shop_tap_price(shop_id: String) -> int:
-	var shop: Dictionary = shops[shop_id]
+func side_share() -> float:
+	return float(rule("side_chain_share", 0.25))
+
+
+## Coins per stall tap: the average value of what a level 1 stall of this kind
+## drops, rounded up (3 coins at the fruit and vegetable stalls). Higher stall
+## levels never change it.
+func shop_tap_price(kind: String) -> int:
+	var shop: Dictionary = shops[kind]
 	var total := 0.0
-	for chain in shop["chains"]:
-		var odds := drop_odds(chain, 1)
+	for side in [false, true]:
+		var chain: String = shop["side_chain" if side else "main_chain"]
+		var odds := drop_odds(chain, 1, side)
+		var share := side_share() if side else 1.0 - side_share()
 		for t in odds.size():
-			if t < max_tier(chain):
-				total += float(odds[t]) * float(items[chain_items[chain][t]]["value"])
-	return int(ceil(total / float(shop["chains"].size())))
+			total += share * float(odds[t]) * float(items[chain_items[chain][t]]["value"])
+	return maxi(1, int(ceil(total - 0.0001)))
 
 
-func roll_drop(shop_id: String, shop_level: int, rng: RandomNumberGenerator) -> String:
-	var shop_chains: Array = shops[shop_id]["chains"]
-	var chain: String = shop_chains[rng.randi_range(0, shop_chains.size() - 1)]
-	var odds := drop_odds(chain, shop_level)
+func roll_drop(kind: String, stall_level: int, rng: RandomNumberGenerator) -> String:
+	var shop: Dictionary = shops[kind]
+	var side := rng.randf() < side_share()
+	var chain: String = shop["side_chain" if side else "main_chain"]
+	var odds := drop_odds(chain, stall_level, side)
 	var roll := rng.randf()
 	var sum := 0.0
 	for t in odds.size():
@@ -184,12 +269,37 @@ func roll_drop(shop_id: String, shop_level: int, rng: RandomNumberGenerator) -> 
 	return chain_items[chain][0]
 
 
+# --- Workshop parts ------------------------------------------------------------
+
+## The part a machine kind is built from at a step (1 or 2).
+func machine_part(kind: String, step: int) -> String:
+	return str(machines[kind]["parts"][step - 1]["id"])
+
+
+## What two of a part merge into: the next part, a machine ("machine:<kind>"),
+## or "stall" for two stall frames.
+func part_makes(part_id: String) -> String:
+	var part: Dictionary = parts[part_id]
+	if part_id == PLANKS:
+		return FRAME
+	if part_id == FRAME:
+		return "stall"
+	if int(part["step"]) == 1:
+		return machine_part(part["machine"], 2)
+	return "machine:" + str(part["machine"])
+
+
 # --- Levels ----------------------------------------------------------------
 
 func xp_to_next(level: int) -> int:
 	if xp_table.is_empty():
 		return 100
-	return int(xp_table[clampi(level - 1, 0, xp_table.size() - 1)])
+	if level - 1 < xp_table.size():
+		return int(xp_table[level - 1])
+	# Past the table: keep growing by the table's last step.
+	var last := int(xp_table[-1])
+	var step := last - int(xp_table[-2]) if xp_table.size() > 1 else 10
+	return last + step * (level - xp_table.size())
 
 
 func seats_at_level(level: int) -> int:
@@ -200,16 +310,17 @@ func seats_at_level(level: int) -> int:
 	return seats
 
 
+## Bolts earned for reaching a level: 5 plus half the level (10 at level 10).
+func bolts_for_level(level: int) -> int:
+	return int(floor(float(rule("bolts_per_level_base", 5)) + float(rule("bolts_per_level", 0.5)) * level))
+
+
 # --- Art -------------------------------------------------------------------
 
 func sprite_path(id: String) -> String:
 	var e := entry(id)
 	if e.has("sprite"):
 		return ART_DIR + str(e["sprite"])
-	if shops.has(id):
-		return ART_DIR + str(shops[id]["sprite"])
-	if stations.has(id):
-		return ART_DIR + str(stations[id]["sprite"])
 	return ""
 
 
@@ -218,8 +329,8 @@ func has_art(id: String) -> bool:
 	return _has_art.get(id, false)
 
 
-## The sprite for an item, dish, shop or station. Missing art gets a coloured
-## circle so nothing waits for pictures; Cell shows the name on top of it.
+## The sprite for an item, prep item, dish, stall, machine or part. Missing art
+## gets a coloured circle so nothing waits for pictures; Cell shows the name on top of it.
 func texture(id: String) -> Texture2D:
 	if _textures.has(id):
 		return _textures[id]

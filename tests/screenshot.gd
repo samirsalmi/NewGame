@@ -17,13 +17,22 @@ func _ready() -> void:
 	GS.coins = 240
 	GS.energy = 86
 	GS.board.fill("")
-	var sample := ["onion", "carrot", "apple", "lemon", "onion", "tomato", "carrot_and_apple_salad"]
+	var sample := ["onion", "carrot", "apple", "lemon", "potato", "parsley", "carrot_and_apple_salad", "carrot_and_apple_sticks"]
 	for k in sample.size():
 		GS.board[k * 3 + 8] = sample[k]
 	GS.board[1] = "onion"
 	GS.board[2] = "onion"
 	GS.compost_fill = 35
-	GS.station_slots["cutting_board"] = {"fruit": "apple"}
+	GS.machines[0]["contents"] = ["apple"]
+	GS.machines[1]["contents"] = ["carrot_and_apple_sticks", "lemon"]
+	GS.bolts = 14
+	GS.parts = {"planks": 3, "stall_frame": 2, "wood_round": 1}
+	GS._add_machine("juicer", 1)
+	GS.machines[2]["recipe"] = "apple_juice"
+	GS.machines[2]["end"] = GS.now() + 3
+	GS._add_stall("fruit_stall", 2)
+	GS.stalls[0]["stock"] = 0
+	GS.layout_changed.emit()
 	GS.guide_done = true
 	var guide_step := -1   # --guide=N: a new game, with the first-sale guide at step N
 	for arg in OS.get_cmdline_user_args():
@@ -48,9 +57,11 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--panel="):
 			match arg.trim_prefix("--panel="):
-				"store": main._show_store()
-				"station": main._show_station("cutting_board")
-				"recipes": main._show_recipes("cutting_board")
+				"store", "market": main._show_market()
+				"station": main._show_machine(GS.machines[1]["uid"])
+				"recipes": main._show_recipes("salad_bowl")
+				"workshop": main._show_workshop("stalls")
+				"machines": main._show_workshop("machines")
 				"menu": main._show_menu()
 				"item": main._show_item("carrot")
 				"dish": main._show_item("carrot_and_apple_salad")
@@ -59,8 +70,8 @@ func _ready() -> void:
 				"thumb":
 					Engine.time_scale = 0.03   # slow it down, so the picture catches the thumb
 					main._thumbs_up(main._cards[0].order_centre())
-				"shop": main._show_shop_info("fruit_stall")
-				"level": main._on_leveled_up(5, GS.unlocks_at(5), 50, 20)
+				"shop": main._show_shop_info(GS.stalls[1]["uid"])
+				"level": main._on_leveled_up(5, GS.unlocks_at(5), 50, 20, 7)
 			for k in 30:
 				await get_tree().process_frame
 	await RenderingServer.frame_post_draw
@@ -74,18 +85,33 @@ func _ready() -> void:
 func _guide_to(main: Control, GS: Node, target: int) -> void:
 	var guide: Control = main._guide
 	while is_instance_valid(guide) and guide.step < target and guide.step >= 0:
+		var board: Dictionary = GS.guide_machine("cutting_board")
+		var bowl: Dictionary = GS.guide_machine("salad_bowl")
 		match guide.step:
 			0, 1, 6: guide.next()
-			2: GS.shop_tap("fruit_stall")
+			2: GS.stall_tap(GS.stalls_of("fruit_stall")[0]["uid"])
 			3:
 				var a: int = GS.board.find("lemon")
 				GS.move_item(a, GS.board.find("lemon", a + 1))
-			4: main._shop_carousel.show_page(1, 1, false)
-			5: GS.shop_tap("vegetable_stall")
+			4: main._stall_dock.show_kind_id("vegetable_stall")
+			5: GS.stall_tap(GS.stalls_of("vegetable_stall")[0]["uid"])
 			7:
-				GS.station_drop("cutting_board", GS.board.find("apple"))
-				GS.station_drop("cutting_board", GS.board.find("carrot"))
-			8: GS.serve(0, GS.board.find("carrot_and_apple_salad"))
+				GS.machine_drop(board["uid"], GS.board.find("apple"))
+				GS.machine_drop(board["uid"], GS.board.find("carrot"))
+			8: GS.machine_start(board["uid"])
+			9:
+				board["end"] = GS.now() - 1
+				GS.machine_collect(board["uid"])
+			10:
+				GS.machine_drop(bowl["uid"], GS.board.find("carrot_and_apple_sticks"))
+				GS.machine_drop(bowl["uid"], GS.board.find("lemon"))
+			11:
+				if bowl["recipe"] == "":
+					GS.machine_start(bowl["uid"])
+				else:
+					bowl["end"] = GS.now() - 1
+					GS.machine_collect(bowl["uid"])
+			12: GS.serve(0, GS.board.find("carrot_and_apple_salad"))
 		for k in 3:
 			await get_tree().process_frame
 	for k in 40:

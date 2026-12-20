@@ -8,13 +8,16 @@ extends RefCounted
 ##   "no", "check", "lock"      red X, green tick, padlock
 ##   "tap", "clock", "grid"     finger tap, clock, a full board
 ##   "star", "play"
-##   "coin:N", "energy:N"       the icon with a number ("coin:39", "energy:+20")
+##   "coin:N", "energy:N", "bolt:N"  the icon with a number ("coin:39", "energy:+20")
 ##   "level:N"                  the blue level shield with N on it
-##   "station:<id>"             a cooking station's picture ("station:cutting_board")
-##   "stall:<id>"               a stall, with the first item it sells on a badge
+##   "station:<kind>"           a machine's picture ("station:cutting_board")
+##   "machine:<kind>:<level>"   a machine with its level on a small shield
+##   "stall:<kind>"             a stall's picture (the first item it sells on a badge)
+##   "stalllevel:<kind>:<level>" a stall with its level on a small shield
+##   a part id ("planks")        a workshop part's picture
 ##   "have:<id>", "need:<id>"   an ingredient you have (tick) or still need (faded)
 ##   "dim:<id>"                 a faded picture
-##   "guest", "bin", "tile", "book", "menu"   other game pictures
+##   "guest", "bin", "tile", "book", "menu", "market", "workshop"   other game pictures
 ##   "t:<text>"                 a few characters of text (numbers, "4h", "x2")
 ## Use it with preload("res://scripts/picto.gd").
 
@@ -25,8 +28,8 @@ const GlyphScript := preload("res://scripts/glyph.gd")
 const INK := Color("4a2c1a")
 const SYMBOLS := {"+": "plus", "=": "equals", ">": "arrow", "up": "up", "down": "down", "back": "back",
 		"no": "no", "check": "check", "lock": "lock", "tap": "tap", "clock": "clock", "grid": "grid",
-		"star": "star", "play": "play", "coin": "coin", "energy": "energy"}
-const PICTURES := {"bin": "compost_full", "book": "recipe_book", "menu": "button_menu",
+		"star": "star", "play": "play", "coin": "coin", "energy": "energy", "bolt": "bolt"}
+const PICTURES := {"bin": "compost_full", "book": "recipe_book", "menu": "button_menu", "market": "button_market", "workshop": "button_workshop",
 		"tile": "tile_stone", "station_art:cutting_board": "station_board"}
 const STALL_ART := "shop_stall"
 
@@ -65,7 +68,7 @@ static func make(token: String, side := 72.0, colour := INK, outlined := false) 
 	var kind := token.get_slice(":", 0)
 	var rest := token.substr(kind.length() + 1) if token.contains(":") else ""
 	match kind:
-		"coin", "energy":
+		"coin", "energy", "bolt":
 			return _with_number(GlyphScript.new(kind, side * 0.7), rest, side, colour, outlined)
 		"t":
 			return _number(rest, side, colour, outlined)
@@ -76,6 +79,11 @@ static func make(token: String, side := 72.0, colour := INK, outlined := false) 
 			return _art(Juice.texture(PICTURES[art]) if PICTURES.has(art) else GameData.texture(rest), side * 1.15, side)
 		"stall":
 			return stall(rest, side)
+		"machine":
+			var m_kind := rest.get_slice(":", 0)
+			return with_level(make("station:" + m_kind, side, colour), rest.get_slice(":", 1), side)
+		"stalllevel":
+			return with_level(stall(rest.get_slice(":", 0), side), rest.get_slice(":", 1), side)
 		"have", "need", "dim":
 			var pic := _art(GameData.texture(rest), side, side)
 			if kind != "have":
@@ -91,11 +99,21 @@ static func make(token: String, side := 72.0, colour := INK, outlined := false) 
 		var tex: Texture2D = Juice.texture(PICTURES[token])
 		var wide := 1.0 if tex == null else clampf(tex.get_width() / float(tex.get_height()), 0.6, 1.6)
 		return _art(tex, side * wide, side)
-	if GameData.is_item(token) or GameData.is_dish(token):
+	if GameData.parts.has(token):
+		return _art(GameData.texture(token), side, side)
+	if GameData.is_item(token) or GameData.is_recipe(token):
 		var pic := _art(GameData.texture(token), side, side)
 		pic.material = Juice.shine_material()
 		return pic
 	return _number(token, side, colour, outlined)
+
+
+## A picture with a small level shield on its bottom-right corner.
+static func with_level(pic: Control, number: String, side := 72.0) -> Control:
+	var shield := level_shield(number, side * 0.48)
+	shield.position = Vector2(pic.custom_minimum_size.x - side * 0.36, side * 0.56)
+	pic.add_child(shield)
+	return pic
 
 
 ## The blue level shield with a number on it.
@@ -114,9 +132,9 @@ static func level_shield(number: String, side := 72.0) -> Control:
 ## A stall's picture with a round badge of the first item it sells, so the
 ## Fruit and Vegetable stalls (same art) can be told apart.
 static func stall(shop_id: String, side := 72.0) -> Control:
-	var pic := _art(Juice.texture(STALL_ART), side * 1.05, side)
+	var pic := _art(GameData.texture(shop_id), side * 1.05, side)
 	var chains: Array = GameData.shops.get(shop_id, {}).get("chains", [])
-	if not chains.is_empty() and GameData.chain_items.has(chains[0]):
+	if shop_id in ["fruit_stall", "vegetable_stall"] and GameData.chain_items.has(chains[0]):
 		var disc := Panel.new()
 		var d := side * 0.46
 		disc.size = Vector2(d, d)
@@ -166,10 +184,10 @@ static func _with_number(icon: Control, number: String, side: float, colour: Col
 	return pair
 
 
-## The recipe of a dish as pictures: ingredients, the station, the dish.
-## With `marks`, each ingredient shows whether you have it now.
+## The recipe of a prep item or dish as pictures: ingredients, the machine,
+## the result. With `marks`, each ingredient shows whether you have it now.
 static func recipe(dish_id: String, marks := false, with_station := true) -> Array:
-	var dish: Dictionary = GameData.dishes[dish_id]
+	var dish: Dictionary = GameData.entry(dish_id)
 	var counts: Dictionary = GameState.holdings() if marks else {}
 	var tokens: Array = []
 	for ingredient in dish["ingredients"]:
@@ -180,7 +198,7 @@ static func recipe(dish_id: String, marks := false, with_station := true) -> Arr
 		else:
 			tokens.append(ingredient)
 	if with_station:
-		tokens.append_array([">", "station:" + str(dish["station"]), ">"])
+		tokens.append_array([">", "station:" + str(dish["machine"]), ">"])
 	else:
 		tokens.append("=")
 	tokens.append(dish_id)
@@ -203,7 +221,7 @@ static func fit_side(tokens: Array, width: float, largest := 92.0) -> float:
 		var t := str(token)
 		if t in ["+", "=", ">", "up", "down", "back"]:
 			units += 0.55
-		elif t.begins_with("station:") or t.begins_with("coin:") or t.begins_with("energy:"):
+		elif t.begins_with("station:") or t.begins_with("machine:") or t.begins_with("coin:") or t.begins_with("energy:") or t.begins_with("bolt:"):
 			units += 1.5
 		else:
 			units += 1.0

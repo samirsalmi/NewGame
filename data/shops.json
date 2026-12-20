@@ -5,9 +5,12 @@
     "short_name": "Fruit",
     "unlock_level": 1,
     "chains": [
-      "fruit"
+      "fruit",
+      "nuts"
     ],
-    "sprite": "shops/greengrocer.png"
+    "main_chain": "fruit",
+    "side_chain": "nuts",
+    "sprite": "ui/juice/shop_stall.png"
   },
   {
     "id": "vegetable_stall",
@@ -15,68 +18,76 @@
     "short_name": "Vegetables",
     "unlock_level": 1,
     "chains": [
-      "vegetables"
+      "vegetables",
+      "herbs"
     ],
-    "sprite": "shops/greengrocer.png"
-  },
-  {
-    "id": "caf_cart",
-    "name": "Café cart",
-    "unlock_level": 40,
-    "chains": [
-      "coffee",
-      "tea"
-    ],
-    "sprite": "shops/caf_cart.png"
-  },
-  {
-    "id": "grain_store",
-    "name": "Grain store",
-    "unlock_level": 50,
-    "chains": [
-      "cereals",
-      "legumes_and_nuts"
-    ],
-    "sprite": "shops/grain_store.png"
-  },
-  {
-    "id": "herb_stall",
-    "name": "Herb stall",
-    "unlock_level": 20,
-    "chains": [
-      "fresh_herbs",
-      "spices_and_pantry"
-    ],
-    "sprite": "shops/herb_stall.png"
+    "main_chain": "vegetables",
+    "side_chain": "herbs",
+    "sprite": "ui/juice/shop_stall.png"
   },
   {
     "id": "dairy",
     "name": "Dairy",
-    "unlock_level": 60,
+    "short_name": "Dairy",
+    "unlock_level": 10,
     "chains": [
-      "milk",
-      "cheese"
+      "milk_and_cheese",
+      "eggs"
     ],
+    "main_chain": "milk_and_cheese",
+    "side_chain": "eggs",
     "sprite": "shops/dairy.png"
+  },
+  {
+    "id": "grocer",
+    "name": "Grocer",
+    "short_name": "Grocer",
+    "unlock_level": 20,
+    "chains": [
+      "pantry",
+      "spices"
+    ],
+    "main_chain": "pantry",
+    "side_chain": "spices",
+    "sprite": "shops/grocer.png"
+  },
+  {
+    "id": "cafe",
+    "name": "Café supplier",
+    "short_name": "Café",
+    "unlock_level": 30,
+    "chains": [
+      "coffee",
+      "tea"
+    ],
+    "main_chain": "coffee",
+    "side_chain": "tea",
+    "sprite": "shops/cafe.png"
   },
   {
     "id": "butcher",
     "name": "Butcher",
-    "unlock_level": 70,
+    "short_name": "Butcher",
+    "unlock_level": 50,
     "chains": [
-      "poultry",
-      "red_meat"
+      "red_meat",
+      "poultry"
     ],
+    "main_chain": "red_meat",
+    "side_chain": "poultry",
     "sprite": "shops/butcher.png"
   },
   {
     "id": "fishmonger",
     "name": "Fishmonger",
-    "unlock_level": 90,
+    "short_name": "Fish",
+    "unlock_level": 70,
     "chains": [
       "fish",
       "seafood"
     ],
+    "main_chain": "fish",
+    "side_chain": "seafood",
     "sprite": "shops/fishmonger.png"
   }
 ]

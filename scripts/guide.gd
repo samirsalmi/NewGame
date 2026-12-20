@@ -1,7 +1,8 @@
 extends Control
 ## The first-sale guide: walks a new player through one whole sale. They buy
-## from the Fruit stall, merge, swipe to the Vegetable stall, put the apple and
-## carrot on the cutting board and serve the salad to the first customer.
+## from the Fruit stall, merge, swipe sideways to the Vegetable stall, cut the
+## apple and carrot on the cutting board, make the salad in the salad bowl
+## with a lemon and serve it to the first customer.
 ##
 ## It lies over the game screen. Everything is dimmed except the places the
 ## current step is about, which are lit up and are the only places that take a
@@ -20,8 +21,11 @@ const Juice := preload("res://scripts/juice.gd")
 const Picto := preload("res://scripts/picto.gd")
 
 const DISH := "carrot_and_apple_salad"
+const STICKS := "carrot_and_apple_sticks"
 const FRUIT := "fruit_stall"
 const VEG := "vegetable_stall"
+const BOARD := "cutting_board"
+const BOWL := "salad_bowl"
 const BROWN := Color("4a2c1a")
 const HONEY := Color("c98a4b")
 const SOFT := Color("8a6a4f")
@@ -115,38 +119,40 @@ func _build_steps() -> void:
 		},
 		{
 			"title": "Buy fruit",
-			"text": "Tap the Fruit stall twice. Each tap costs %d coins and 1 energy." % GameData.shop_tap_price(FRUIT),
-			"practice_text": "Tap the Fruit stall twice. The guide pays for these taps.",
+			"text": "Tap the Fruit stall three times. Each tap costs %d coins and 1 energy." % GameData.shop_tap_price(FRUIT),
+			"practice_text": "Tap the Fruit stall three times. The guide pays for these taps.",
 			"start": func():
 				_show_stall(FRUIT)
-				GameState.guide_give(FRUIT, ["lemon", "lemon"]),
+				GameState.guide_give(FRUIT, ["lemon", "lemon", "lemon"]),
 			"update": func():
-				if _stall_queue(FRUIT) == 1:
+				if _stall_queue(FRUIT) == 2:
+					_set_text("Two more taps!")
+				elif _stall_queue(FRUIT) == 1:
 					_set_text("One more tap!"),
-			"holes": func(): return [_hole(main._shop_carousel, true)],
+			"holes": func(): return [_hole(main._stall_dock, true)],
 			"hint": "tap",
-			"hint_at": func(): return [_centre(main._shop_carousel)],
+			"hint_at": func(): return [_centre(main._stall_dock)],
 			"done": func(): return _stall_queue(FRUIT) == 0,
 		},
 		{
 			"title": "Merge",
-			"text": "Drag one lemon onto the other to make an apple.",
+			"text": "Drag one lemon onto another to make an apple.",
 			"holes": func(): return _cell_holes(["lemon"]),
 			"hint": "drag",
 			"hint_at": func():
 				var cells := _guide_cells_with(["lemon"])
 				return [_cell_centre(cells[0]), _cell_centre(cells[1])] if cells.size() >= 2 else [],
-			"ghost": "lemon",
+			"ghost": ["lemon"],
 			"done": func(): return not _guide_cells_with(["apple"]).is_empty(),
 		},
 		{
 			"title": "Next stall",
-			"text": "Swipe the stall up to see the Vegetable stall.",
-			"start": func(): main._shop_carousel.locked = false,
-			"holes": func(): return [_hole(main._shop_carousel, true)],
+			"text": "Swipe the stall sideways to see the Vegetable stall.",
+			"start": func(): main._stall_dock.locked = false,
+			"holes": func(): return [_hole(main._stall_dock, true)],
 			"hint": "swipe",
-			"hint_at": func(): return [_centre(main._shop_carousel)],
-			"done": func(): return _showing_stall() == VEG,
+			"hint_at": func(): return [_centre(main._stall_dock)],
+			"done": func(): return main._stall_dock.current_kind() == VEG,
 		},
 		{
 			"title": "Buy vegetables",
@@ -154,36 +160,89 @@ func _build_steps() -> void:
 			"start": func():
 				_show_stall(VEG)
 				GameState.guide_give(VEG, ["carrot"]),
-			"holes": func(): return [_hole(main._shop_carousel, true)],
+			"holes": func(): return [_hole(main._stall_dock, true)],
 			"hint": "tap",
-			"hint_at": func(): return [_centre(main._shop_carousel)],
+			"hint_at": func(): return [_centre(main._stall_dock)],
 			"done": func(): return _stall_queue(VEG) == 0,
 		},
 		{
-			"title": "The cutting board",
-			"text": "Put ingredients on the cutting board to cook a dish. Tap it any time to see the recipes.",
-			"pictures": [["apple", "+", "carrot", "=", DISH]],
-			"holes": func(): return [_hole(main._station_carousel, false)],
+			"title": "Machines",
+			"text": "Machines cook for you. The cutting board cuts the apple and carrot, then the salad bowl makes the salad.",
+			"pictures": [["apple", "+", "carrot", ">", "station:" + BOARD, ">", STICKS],
+					[STICKS, "+", "lemon", ">", "station:" + BOWL, ">", DISH]],
+			"holes": func(): return [_hole(_tile(BOARD), false), _hole(_tile(BOWL), false)],
 			"next": "Next",
 		},
 		{
-			"title": "Make the salad",
+			"title": "Cut",
 			"text": "Drag the apple and the carrot onto the cutting board.",
 			"update": func():
-				var held: Dictionary = GameState.station_slots.get("cutting_board", {})
-				if held.values().has("apple"):
+				var held: Array = _machine(BOARD).get("contents", [])
+				if held.has("apple") and not held.has("carrot"):
 					_set_text("Now the carrot.")
-				elif held.values().has("carrot"):
+				elif held.has("carrot") and not held.has("apple"):
 					_set_text("Now the apple."),
 			"holes": func():
 				var list := _cell_holes(["apple", "carrot"])
-				list.append(_hole(main._station_carousel, true))
+				list.append(_hole(_tile(BOARD), true))
 				return list,
 			"hint": "drag",
 			"hint_at": func():
 				var cells := _guide_cells_with(["apple", "carrot"])
-				return [_cell_centre(cells[0]), _centre(main._station_carousel)] if not cells.is_empty() else [],
-			"ghost": "",   # whichever ingredient is still on the board
+				return [_cell_centre(cells[0]), _centre(_tile(BOARD))] if not cells.is_empty() else [],
+			"ghost": ["apple", "carrot"],
+			"done": func(): return _machine(BOARD).get("contents", []).size() >= 2,
+		},
+		{
+			"title": "Start it",
+			"text": "Tap the cutting board's green play button to start.",
+			"holes": func(): return [_hole(_tile(BOARD), true)],
+			"hint": "tap",
+			"hint_at": func(): return [_centre(_tile(BOARD))],
+			"done": func(): return _machine(BOARD).get("recipe", "") != "",
+		},
+		{
+			"title": "Wait a moment",
+			"text": "Each machine works on its own timer. This takes a few seconds.",
+			"update": func():
+				if GameState.machine_done(_machine(BOARD)):
+					_set_text("Ready! Tap the cutting board to collect the plate."),
+			"holes": func(): return [_hole(_tile(BOARD), true)],
+			"hint": "tap",
+			"hint_at": func(): return [_centre(_tile(BOARD))] if GameState.machine_done(_machine(BOARD)) else [],
+			"done": func(): return not _guide_cells_with([STICKS]).is_empty(),
+		},
+		{
+			"title": "Make the salad",
+			"text": "Drag the plate and the lemon onto the salad bowl.",
+			"update": func():
+				var held: Array = _machine(BOWL).get("contents", [])
+				if held.has(STICKS) and not held.has("lemon"):
+					_set_text("Now the lemon.")
+				elif held.has("lemon") and not held.has(STICKS):
+					_set_text("Now the plate."),
+			"holes": func():
+				var list := _cell_holes([STICKS, "lemon"])
+				list.append(_hole(_tile(BOWL), true))
+				return list,
+			"hint": "drag",
+			"hint_at": func():
+				var cells := _guide_cells_with([STICKS, "lemon"])
+				return [_cell_centre(cells[0]), _centre(_tile(BOWL))] if not cells.is_empty() else [],
+			"ghost": [STICKS, "lemon"],
+			"done": func(): return _machine(BOWL).get("contents", []).size() >= 2,
+		},
+		{
+			"title": "Start it",
+			"text": "Tap the salad bowl's play button. Then tap it again when the salad is ready.",
+			"update": func():
+				if GameState.machine_done(_machine(BOWL)):
+					_set_text("Ready! Tap the salad bowl to collect the salad."),
+			"holes": func(): return [_hole(_tile(BOWL), true)],
+			"hint": "tap",
+			"hint_at": func():
+				var m := _machine(BOWL)
+				return [] if GameState.machine_running(m) else [_centre(_tile(BOWL))],
 			"done": func(): return not _guide_cells_with([DISH]).is_empty(),
 		},
 		{
@@ -197,7 +256,7 @@ func _build_steps() -> void:
 			"hint_at": func():
 				var cells := _guide_cells_with([DISH])
 				return [_cell_centre(cells[0]), _centre(_card_of_guest())] if not cells.is_empty() else [],
-			"ghost": DISH,
+			"ghost": [DISH],
 			"done": func(): return _served,
 		},
 	]
@@ -209,7 +268,8 @@ func _go(index: int) -> void:
 		_finish(true)
 		return
 	var s: Dictionary = steps[step]
-	main._shop_carousel.locked = true
+	main._stall_dock.locked = true
+	main._grid.locked = true
 	if s.has("start"):
 		s["start"].call()
 	_card_title.text = s["title"]
@@ -284,7 +344,8 @@ func _finish(completed: bool) -> void:
 	if step < 0:
 		return
 	step = -1
-	main._shop_carousel.locked = false
+	main._stall_dock.locked = false
+	main._grid.locked = false
 	if practice and not completed:
 		_take_back_practice_items()
 	GameState.guide_end()
@@ -295,12 +356,15 @@ func _finish(completed: bool) -> void:
 ## A skipped practice round: what the guide paid for leaves the board and the
 ## cutting board, so it gives nothing.
 func _take_back_practice_items() -> void:
-	var ids := ["lemon", "apple", "carrot", DISH]
+	var ids := ["lemon", "apple", "carrot", STICKS, DISH]
 	for index in _guide_cells:
 		if index < GameState.board.size() and ids.has(GameState.board[index]):
 			GameState.board[index] = ""
-	for station in GameState.station_slots:
-		GameState.station_slots[station] = {}   # it was emptied when the guide started
+	for kind in [BOARD, BOWL]:
+		var m := _machine(kind)   # it was emptied when the guide started
+		if not m.is_empty():
+			m["contents"] = []
+			m["recipe"] = ""
 
 
 func _on_item_added(index: int) -> void:
@@ -361,21 +425,22 @@ func _stall_queue(shop: String) -> int:
 	return GameState.guide_drops.get(shop, []).size()
 
 
-func _stall_page(shop: String) -> int:
-	for k in main._shops.size():
-		if main._shops[k].shop_id == shop:
-			return k
-	return 0
-
-
-func _showing_stall() -> String:
-	var carousel: Control = main._shop_carousel
-	return main._shops[carousel.current].shop_id if carousel.current < main._shops.size() else ""
-
-
 func _show_stall(shop: String) -> void:
-	if _showing_stall() != shop:
-		main._shop_carousel.show_page(_stall_page(shop), 1, false)
+	if main._stall_dock.current_kind() != shop:
+		main._stall_dock.show_kind_id(shop)
+
+
+## The machine of a kind the guide uses, and its tile in the station grid.
+func _machine(kind: String) -> Dictionary:
+	return GameState.guide_machine(kind)
+
+
+func _tile(kind: String) -> Control:
+	var m := _machine(kind)
+	if m.is_empty():
+		return null
+	main._grid.show_machine(int(m["uid"]))
+	return main._grid.tile_of(int(m["uid"]))
 
 
 # --- Drawing -------------------------------------------------------------------
@@ -434,10 +499,8 @@ func _update_hint(s: Dictionary) -> void:
 	_hint_from = at[0]
 	_hint_to = at[1] if at.size() > 1 else at[0]
 	if _hint == "drag":
-		var id: String = s.get("ghost", "")
-		if id == "":
-			var cells := _guide_cells_with(["apple", "carrot"])
-			id = GameState.board[cells[0]] if not cells.is_empty() else ""
+		var cells := _guide_cells_with(s.get("ghost", []))
+		var id: String = GameState.board[cells[0]] if not cells.is_empty() else ""
 		if id != "":
 			_ghost.texture = GameData.texture(id)
 			_ghost.visible = true
@@ -477,11 +540,11 @@ func _draw_deco() -> void:
 			_draw_touch(at, _fade())
 		"swipe":
 			var t := fmod(_time, 1.4) / 1.4
-			var at := _hint_from + Vector2(0, 60.0 - 140.0 * ease(t, -2.0))
+			var at := _hint_from + Vector2(60.0 - 140.0 * ease(t, -2.0), 0)
 			var a := clampf(t / 0.2, 0.0, 1.0) * clampf((1.0 - t) / 0.2, 0.0, 1.0)
 			_draw_touch(at, a)
 			for k in 3:
-				_draw_chevron(_hint_from + Vector2(0, -40.0 - 34.0 * k), a * (1.0 - k * 0.25))
+				_draw_chevron(_hint_from + Vector2(-40.0 - 34.0 * k, -90.0), a * (1.0 - k * 0.25))
 
 
 func _hole_half_height() -> float:
@@ -520,8 +583,9 @@ func _draw_touch(at: Vector2, alpha: float) -> void:
 	_deco.draw_arc(at, 28.0, 0.0, TAU, 40, Color(BROWN, 0.6 * alpha), 4.0, true)
 
 
+## A gold chevron pointing left: swipe this way.
 func _draw_chevron(at: Vector2, alpha: float) -> void:
-	var line := PackedVector2Array([at + Vector2(-26, 14), at, at + Vector2(26, 14)])
+	var line := PackedVector2Array([at + Vector2(14, -26), at, at + Vector2(14, 26)])
 	_deco.draw_polyline(line, Color(BROWN, 0.5 * alpha), 14.0, true)
 	_deco.draw_polyline(line, Color(GOLD, alpha), 9.0, true)
 

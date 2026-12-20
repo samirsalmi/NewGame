@@ -1,0 +1,242 @@
+[
+  {
+    "id": "cutting_board",
+    "name": "Cutting board",
+    "unlock_level": 1,
+    "price": 100,
+    "pace": 1.0,
+    "shortest": 0,
+    "parts": [
+      {
+        "id": "wood_round",
+        "name": "Wood round",
+        "coins": 25,
+        "sprite": "parts/wood_round.png"
+      },
+      {
+        "id": "rough_board",
+        "name": "Rough board",
+        "bolts": 2,
+        "sprite": "parts/rough_board.png"
+      }
+    ],
+    "ready_bolts": 4,
+    "sprite": "stations/cutting_board.png"
+  },
+  {
+    "id": "salad_bowl",
+    "name": "Salad bowl",
+    "unlock_level": 1,
+    "price": 100,
+    "pace": 1.0,
+    "shortest": 10,
+    "parts": [
+      {
+        "id": "wood_block",
+        "name": "Wood block",
+        "coins": 25,
+        "sprite": "parts/wood_block.png"
+      },
+      {
+        "id": "bowl_blank",
+        "name": "Bowl blank",
+        "bolts": 2,
+        "sprite": "parts/bowl_blank.png"
+      }
+    ],
+    "ready_bolts": 4,
+    "sprite": "machines/salad_bowl.png"
+  },
+  {
+    "id": "juicer",
+    "name": "Juicer",
+    "unlock_level": 5,
+    "price": 500,
+    "pace": 0.8,
+    "shortest": 5,
+    "parts": [
+      {
+        "id": "gears",
+        "name": "Gears",
+        "coins": 125,
+        "sprite": "parts/gears.png"
+      },
+      {
+        "id": "motor_base",
+        "name": "Motor base",
+        "bolts": 3,
+        "sprite": "parts/motor_base.png"
+      }
+    ],
+    "ready_bolts": 6,
+    "sprite": "machines/juicer.png"
+  },
+  {
+    "id": "stove",
+    "name": "Stove",
+    "unlock_level": 10,
+    "price": 1500,
+    "pace": 1.2,
+    "shortest": 20,
+    "parts": [
+      {
+        "id": "iron_plate",
+        "name": "Iron plate",
+        "coins": 375,
+        "sprite": "parts/iron_plate.png"
+      },
+      {
+        "id": "burner_ring",
+        "name": "Burner ring",
+        "bolts": 4,
+        "sprite": "parts/burner_ring.png"
+      }
+    ],
+    "ready_bolts": 8,
+    "sprite": "machines/stove.png"
+  },
+  {
+    "id": "mixing_bowl",
+    "name": "Mixing bowl",
+    "unlock_level": 20,
+    "price": 3000,
+    "pace": 1.0,
+    "shortest": 0,
+    "parts": [
+      {
+        "id": "clay_lump",
+        "name": "Clay lump",
+        "coins": 750,
+        "sprite": "parts/clay_lump.png"
+      },
+      {
+        "id": "glazed_bowl",
+        "name": "Glazed bowl",
+        "bolts": 5,
+        "sprite": "parts/glazed_bowl.png"
+      }
+    ],
+    "ready_bolts": 10,
+    "sprite": "machines/mixing_bowl.png"
+  },
+  {
+    "id": "oven",
+    "name": "Oven",
+    "unlock_level": 25,
+    "price": 5000,
+    "pace": 2.0,
+    "shortest": 120,
+    "parts": [
+      {
+        "id": "bricks",
+        "name": "Bricks",
+        "coins": 1250,
+        "sprite": "parts/bricks.png"
+      },
+      {
+        "id": "brick_dome",
+        "name": "Brick dome",
+        "bolts": 6,
+        "sprite": "parts/brick_dome.png"
+      }
+    ],
+    "ready_bolts": 12,
+    "sprite": "stations/oven.png"
+  },
+  {
+    "id": "coffee_machine",
+    "name": "Coffee machine",
+    "unlock_level": 30,
+    "price": 6000,
+    "pace": 0.6,
+    "shortest": 5,
+    "parts": [
+      {
+        "id": "steel_sheet",
+        "name": "Steel sheet",
+        "coins": 1500,
+        "sprite": "parts/steel_sheet.png"
+      },
+      {
+        "id": "boiler",
+        "name": "Boiler",
+        "bolts": 7,
+        "sprite": "parts/boiler.png"
+      }
+    ],
+    "ready_bolts": 14,
+    "sprite": "machines/coffee_machine.png"
+  },
+  {
+    "id": "fryer",
+    "name": "Fryer",
+    "unlock_level": 40,
+    "price": 10000,
+    "pace": 0.8,
+    "shortest": 15,
+    "parts": [
+      {
+        "id": "wire_basket",
+        "name": "Wire basket",
+        "coins": 2500,
+        "sprite": "parts/wire_basket.png"
+      },
+      {
+        "id": "fryer_tank",
+        "name": "Fryer tank",
+        "bolts": 8,
+        "sprite": "parts/fryer_tank.png"
+      }
+    ],
+    "ready_bolts": 16,
+    "sprite": "machines/fryer.png"
+  },
+  {
+    "id": "grill",
+    "name": "Grill",
+    "unlock_level": 50,
+    "price": 15000,
+    "pace": 1.2,
+    "shortest": 60,
+    "parts": [
+      {
+        "id": "iron_bars",
+        "name": "Iron bars",
+        "coins": 3750,
+        "sprite": "parts/iron_bars.png"
+      },
+      {
+        "id": "grill_grate",
+        "name": "Grill grate",
+        "bolts": 10,
+        "sprite": "parts/grill_grate.png"
+      }
+    ],
+    "ready_bolts": 20,
+    "sprite": "machines/grill.png"
+  },
+  {
+    "id": "ice_cream_maker",
+    "name": "Ice cream maker",
+    "unlock_level": 60,
+    "price": 20000,
+    "pace": 1.5,
+    "shortest": 60,
+    "parts": [
+      {
+        "id": "ice_cubes",
+        "name": "Ice cubes",
+        "coins": 5000,
+        "sprite": "parts/ice_cubes.png"
+      },
+      {
+        "id": "churn_tub",
+        "name": "Churn tub",
+        "bolts": 12,
+        "sprite": "parts/churn_tub.png"
+      }
+    ],
+    "ready_bolts": 24,
+    "sprite": "machines/ice_cream_maker.png"
+  }
+]

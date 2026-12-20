@@ -1,0 +1,80 @@
+{
+ "grid": [
+  6,
+  4
+ ],
+ "items": [
+  {
+   "dest": "prep/burger_mix.png"
+  },
+  {
+   "dest": "prep/ice_cream_base.png"
+  },
+  {
+   "dest": "dishes/fruit_salad.png"
+  },
+  {
+   "dest": "dishes/caprese_salad.png"
+  },
+  {
+   "dest": "dishes/apple_juice.png"
+  },
+  {
+   "dest": "dishes/apple_and_carrot_juice.png"
+  },
+  {
+   "dest": "dishes/orange_juice.png"
+  },
+  {
+   "dest": "dishes/banana_milkshake.png"
+  },
+  {
+   "dest": "dishes/lemonade.png"
+  },
+  {
+   "dest": "dishes/strawberry_smoothie.png"
+  },
+  {
+   "dest": "dishes/mango_lassi.png"
+  },
+  {
+   "dest": "dishes/raspberry_and_mango_smoothie.png"
+  },
+  {
+   "dest": "dishes/omelette.png"
+  },
+  {
+   "dest": "dishes/pumpkin_soup.png"
+  },
+  {
+   "dest": "dishes/mashed_potatoes.png"
+  },
+  {
+   "dest": "dishes/pancakes.png"
+  },
+  {
+   "dest": "dishes/pasta_pomodoro.png"
+  },
+  {
+   "dest": "dishes/mac_and_cheese.png"
+  },
+  {
+   "dest": "dishes/saffron_risotto.png"
+  },
+  {
+   "dest": "dishes/chicken_soup.png"
+  },
+  {
+   "dest": "dishes/beef_stew.png"
+  },
+  {
+   "dest": "dishes/scallops_in_garlic_cream.png"
+  },
+  {
+   "dest": "dishes/seafood_paella.png"
+  },
+  {
+   "dest": "dishes/espresso.png"
+  }
+ ]
+}

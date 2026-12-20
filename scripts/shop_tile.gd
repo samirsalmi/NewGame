@@ -1,62 +1,86 @@
 extends PanelContainer
-## A shop under the board. Tap to buy a random item; long press for its info.
-## A round badge with the first item of the shop's chain tells stalls that
-## share a picture apart (an apple-style badge for fruit, an onion for vegetables).
+## One stall under the board. Tap to buy a random item; long press for its
+## info. Its level sits on a small shield, its stock on a cream tag (how many
+## items are left before it needs time to refill), and when it is sold out the
+## price pill turns into a clock with the time until the next item comes back.
+## A round badge with the first item of the main chain tells the Fruit and
+## Vegetable stalls apart, since they share a picture.
 
-signal info_requested(shop_id: String)
+signal info_requested(uid: int)
 
 const UiKit := preload("res://scripts/ui_kit.gd")
 const GlyphScript := preload("res://scripts/glyph.gd")
 const Juice := preload("res://scripts/juice.gd")
-## Generated art that replaces a shop's sheet picture, when there is some.
-const STALL_ART := {"fruit_stall": "shop_stall", "vegetable_stall": "shop_stall"}
+const Picto := preload("res://scripts/picto.gd")
+const SHARED_ART := ["fruit_stall", "vegetable_stall"]
 const LONG_PRESS := 0.5
 
-var shop_id := ""
+var uid := -1
+var kind := ""
 var _price: Label
 var _price_pill: PanelContainer
 var _coin: Control
 var _energy: Control
 var _energy_cost: Label
+var _clock: Control
 var _free_mark: Control      # a tap finger on the green pill: this tap costs nothing
 var _free_style: StyleBox
 var _paid_style: StyleBox
+var _wait_style: StyleBox
 var _picture: TextureRect
+var _stock: Label
+var _level: Control
 var _pressed_at := -1.0
 var _time := 0.0
 var _badge: Control
 
 
-func setup(id: String) -> void:
-	shop_id = id
-	custom_minimum_size = Vector2(236, 300)
+func setup(stall_uid: int) -> void:
+	uid = stall_uid
+	kind = GameState.stall(uid).get("kind", "fruit_stall")
+	custom_minimum_size = Vector2(206, 276)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var style := UiKit.art_box("panel", 12, 10)
-	add_theme_stylebox_override("panel", style)
+	add_theme_stylebox_override("panel", UiKit.art_box("panel", 12, 10))
 
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 2)
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(stack)
 	_picture = TextureRect.new()
-	_picture.texture = Juice.texture(STALL_ART[id]) if STALL_ART.has(id) else GameData.texture(id)
-	_picture.custom_minimum_size = Vector2(170, 210)
+	_picture.texture = GameData.texture(kind)
+	_picture.custom_minimum_size = Vector2(170, 190)
 	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(_picture)
-	var chain_badge := _chain_badge(id)
-	_picture.add_child(chain_badge)
-	_picture.resized.connect(func(): chain_badge.position = _picture.size - chain_badge.size + Vector2(6, 4))
-	_badge = Juice.Badge.new(50.0)
+	if kind in SHARED_ART:
+		var chain_badge := _chain_badge()
+		_picture.add_child(chain_badge)
+		_picture.resized.connect(func(): chain_badge.position = _picture.size - chain_badge.size + Vector2(6, 4))
+	_level = Picto.level_shield("1", 62.0)
+	_picture.add_child(_level)
+	_level.position = Vector2(-6, -8)
+	# How many items are left: a cream tag on the top-right corner
+	var tag := PanelContainer.new()
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tag_style := UiKit.box(Color("fff4dc"), 16, 0, 3, Color("c98a4b"))
+	UiKit.margins(tag_style, 8, 0)
+	tag.add_theme_stylebox_override("panel", tag_style)
+	_stock = UiKit.label("10", 24, Color("4a2c1a"))
+	_stock.add_theme_font_override("font", UiKit.FONT_BOLD)
+	tag.add_child(_stock)
+	_picture.add_child(tag)
+	_picture.resized.connect(func(): tag.position = Vector2(_picture.size.x - tag.get_combined_minimum_size().x + 4, -6))
+	_badge = Juice.Badge.new(46.0)
 	_picture.add_child(_badge)
-	_picture.resized.connect(func(): _badge.place(Vector2(_picture.size.x - 30, -18)))
+	_picture.resized.connect(func(): _badge.place(Vector2(_picture.size.x / 2.0, -16)))
 
 	_price_pill = PanelContainer.new()
 	_price_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_price_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_free_style = _pill_style("green")
 	_paid_style = _pill_style("blue")
+	_wait_style = _pill_style("red")
 	stack.add_child(_price_pill)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
@@ -64,36 +88,48 @@ func setup(id: String) -> void:
 	_price_pill.add_child(row)
 	_coin = GlyphScript.new("coin", 30.0)
 	row.add_child(_coin)
-	_price = UiKit.label("", 26, Color.WHITE, true)
-	_price.add_theme_color_override("font_outline_color", Color(0, 0.1, 0.2, 0.35))
-	_price.add_theme_constant_override("outline_size", 6)
+	_price = _white_label("")
 	row.add_child(_price)
 	_energy = GlyphScript.new("energy", 30.0)
 	row.add_child(_energy)
-	_energy_cost = UiKit.label("1", 26, Color.WHITE, true)
-	_energy_cost.add_theme_color_override("font_outline_color", Color(0, 0.1, 0.2, 0.35))
-	_energy_cost.add_theme_constant_override("outline_size", 6)
+	_energy_cost = _white_label("1")
 	row.add_child(_energy_cost)
+	_clock = GlyphScript.new("clock", 32.0)
+	row.add_child(_clock)
 	_free_mark = GlyphScript.new("tap", 40.0)
 	row.add_child(_free_mark)
 	refresh()
 
 
+func _white_label(text: String) -> Label:
+	var label := UiKit.label(text, 26, Color.WHITE, true)
+	label.add_theme_color_override("font_outline_color", Color(0, 0.1, 0.2, 0.35))
+	label.add_theme_constant_override("outline_size", 6)
+	return label
+
+
 func refresh() -> void:
-	var free := GameState.free_tap_ready()
-	_coin.visible = not free
-	_price.visible = not free
-	_energy.visible = not free
-	_energy_cost.visible = not free
+	var s := GameState.stall(uid)
+	if s.is_empty():
+		return
+	var sold_out := int(s["stock"]) <= 0 and not GameState.guide_drops.has(kind)
+	var free := GameState.free_tap_ready() and not sold_out
+	_coin.visible = not free and not sold_out
+	_energy.visible = not free and not sold_out
+	_energy_cost.visible = not free and not sold_out
+	_clock.visible = sold_out
 	_free_mark.visible = free
-	_price_pill.add_theme_stylebox_override("panel", _free_style if free else _paid_style)
+	_price.visible = not free
+	_price_pill.add_theme_stylebox_override("panel", _wait_style if sold_out else (_free_style if free else _paid_style))
+	_price.text = GameState.time_text(GameState.stall_wait(s)) if sold_out else str(GameData.shop_tap_price(kind))
 	_badge.set_text("!" if free else "")
-	_price.text = str(GameData.shop_tap_price(shop_id))
+	_stock.text = "%d/%d" % [int(s["stock"]), GameState.stall_stock_cap()]
+	_level.get_child(0).text = str(int(s["level"]))
+	_picture.modulate = Color(0.75, 0.75, 0.75) if sold_out else Color.WHITE
 
 
-## A white disc with a gold rim holding the first item of the shop's chain.
-func _chain_badge(id: String) -> Control:
-	var chains: Array = GameData.shops[id]["chains"]
+## A white disc with a gold rim holding the first item of the main chain.
+func _chain_badge() -> Control:
 	var disc := Panel.new()
 	disc.size = Vector2(70, 70)
 	disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -106,15 +142,15 @@ func _chain_badge(id: String) -> Control:
 	style.shadow_size = 4
 	style.shadow_offset = Vector2(0, 2)
 	disc.add_theme_stylebox_override("panel", style)
-	if not chains.is_empty() and GameData.chain_items.has(chains[0]):
-		var icon := TextureRect.new()
-		icon.texture = GameData.texture(GameData.chain_items[chains[0]][0])
-		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		icon.position = Vector2(9, 9)
-		icon.size = Vector2(52, 52)
-		disc.add_child(icon)
+	var chain: String = GameData.shops[kind]["main_chain"]
+	var icon := TextureRect.new()
+	icon.texture = GameData.texture(GameData.chain_items[chain][0])
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.position = Vector2(9, 9)
+	icon.size = Vector2(52, 52)
+	disc.add_child(icon)
 	return disc
 
 
@@ -134,7 +170,7 @@ func _process(delta: float) -> void:
 	# The stall breathes while its free tap is waiting, to invite a tap.
 	_time += delta
 	_picture.pivot_offset = _picture.size / 2.0
-	if GameState.free_tap_ready():
+	if _free_mark.visible:
 		_picture.scale = Vector2.ONE * (1.0 + 0.035 * sin(_time * 4.0))
 	else:
 		_picture.scale = Vector2.ONE
@@ -148,10 +184,10 @@ func _gui_input(event: InputEvent) -> void:
 			var held := GameState.now() - _pressed_at
 			_pressed_at = -1.0
 			if held >= LONG_PRESS:
-				info_requested.emit(shop_id)
+				info_requested.emit(uid)
 			else:
 				pivot_offset = size / 2.0
 				scale = Vector2(0.92, 0.92)
 				create_tween().tween_property(self, "scale", Vector2.ONE, 0.2) \
 						.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-				GameState.shop_tap(shop_id)
+				GameState.stall_tap(uid)

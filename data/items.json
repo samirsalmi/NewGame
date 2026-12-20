@@ -64,6 +64,38 @@
     "sprite": "items/fruit/t8_raspberries.png"
   },
   {
+    "id": "peanuts",
+    "name": "Peanuts",
+    "chain": "nuts",
+    "tier": 1,
+    "value": 3.0,
+    "sprite": "items/nuts/peanuts.png"
+  },
+  {
+    "id": "almonds",
+    "name": "Almonds",
+    "chain": "nuts",
+    "tier": 2,
+    "value": 6.3,
+    "sprite": "items/nuts/almonds.png"
+  },
+  {
+    "id": "walnuts",
+    "name": "Walnuts",
+    "chain": "nuts",
+    "tier": 3,
+    "value": 13.23,
+    "sprite": "items/nuts/walnuts.png"
+  },
+  {
+    "id": "pistachios",
+    "name": "Pistachios",
+    "chain": "nuts",
+    "tier": 4,
+    "value": 27.78,
+    "sprite": "items/nuts/pistachios.png"
+  },
+  {
     "id": "onion",
     "name": "Onion",
     "chain": "vegetables",
@@ -72,52 +104,52 @@
     "sprite": "items/vegetables/t1_onion.png"
   },
   {
-    "id": "carrot",
-    "name": "Carrot",
+    "id": "potato",
+    "name": "Potato",
     "chain": "vegetables",
     "tier": 2,
     "value": 4.2,
+    "sprite": "items/vegetables/potato.png"
+  },
+  {
+    "id": "carrot",
+    "name": "Carrot",
+    "chain": "vegetables",
+    "tier": 3,
+    "value": 8.82,
     "sprite": "items/vegetables/t2_carrot.png"
+  },
+  {
+    "id": "tomato",
+    "name": "Tomato",
+    "chain": "vegetables",
+    "tier": 4,
+    "value": 18.52,
+    "sprite": "items/vegetables/t5_tomato.png"
   },
   {
     "id": "cabbage",
     "name": "Cabbage",
     "chain": "vegetables",
-    "tier": 3,
-    "value": 8.82,
+    "tier": 5,
+    "value": 38.9,
     "sprite": "items/vegetables/t3_cabbage.png"
   },
   {
     "id": "pumpkin",
     "name": "Pumpkin",
     "chain": "vegetables",
-    "tier": 4,
-    "value": 18.52,
+    "tier": 6,
+    "value": 81.68,
     "sprite": "items/vegetables/t4_pumpkin.png"
-  },
-  {
-    "id": "tomato",
-    "name": "Tomato",
-    "chain": "vegetables",
-    "tier": 5,
-    "value": 38.9,
-    "sprite": "items/vegetables/t5_tomato.png"
   },
   {
     "id": "bell_pepper",
     "name": "Bell pepper",
     "chain": "vegetables",
-    "tier": 6,
-    "value": 81.68,
-    "sprite": "items/vegetables/t6_bell_pepper.png"
-  },
-  {
-    "id": "broccoli",
-    "name": "Broccoli",
-    "chain": "vegetables",
     "tier": 7,
     "value": 171.53,
-    "sprite": "items/vegetables/t7_broccoli.png"
+    "sprite": "items/vegetables/t6_bell_pepper.png"
   },
   {
     "id": "asparagus",
@@ -128,540 +160,428 @@
     "sprite": "items/vegetables/t8_asparagus.png"
   },
   {
+    "id": "parsley",
+    "name": "Parsley",
+    "chain": "herbs",
+    "tier": 1,
+    "value": 3.0,
+    "sprite": "items/herbs/parsley.png"
+  },
+  {
+    "id": "mint",
+    "name": "Mint",
+    "chain": "herbs",
+    "tier": 2,
+    "value": 6.3,
+    "sprite": "items/herbs/mint.png"
+  },
+  {
+    "id": "basil",
+    "name": "Basil",
+    "chain": "herbs",
+    "tier": 3,
+    "value": 13.23,
+    "sprite": "items/herbs/basil.png"
+  },
+  {
+    "id": "rosemary",
+    "name": "Rosemary",
+    "chain": "herbs",
+    "tier": 4,
+    "value": 27.78,
+    "sprite": "items/herbs/rosemary.png"
+  },
+  {
+    "id": "milk",
+    "name": "Milk",
+    "chain": "milk_and_cheese",
+    "tier": 1,
+    "value": 3.0,
+    "sprite": "items/milk/t1_milk.png"
+  },
+  {
+    "id": "yogurt",
+    "name": "Yogurt",
+    "chain": "milk_and_cheese",
+    "tier": 2,
+    "value": 6.3,
+    "sprite": "items/milk_and_cheese/yogurt.png"
+  },
+  {
+    "id": "cream",
+    "name": "Cream",
+    "chain": "milk_and_cheese",
+    "tier": 3,
+    "value": 13.23,
+    "sprite": "items/milk/t3_cream.png"
+  },
+  {
+    "id": "butter",
+    "name": "Butter",
+    "chain": "milk_and_cheese",
+    "tier": 4,
+    "value": 27.78,
+    "sprite": "items/milk/t4_butter.png"
+  },
+  {
+    "id": "cheddar",
+    "name": "Cheddar",
+    "chain": "milk_and_cheese",
+    "tier": 5,
+    "value": 58.34,
+    "sprite": "items/milk_and_cheese/cheddar.png"
+  },
+  {
+    "id": "mozzarella",
+    "name": "Mozzarella",
+    "chain": "milk_and_cheese",
+    "tier": 6,
+    "value": 122.52,
+    "sprite": "items/milk_and_cheese/mozzarella.png"
+  },
+  {
+    "id": "parmesan_wedge",
+    "name": "Parmesan wedge",
+    "chain": "milk_and_cheese",
+    "tier": 7,
+    "value": 257.3,
+    "sprite": "items/milk_and_cheese/parmesan_wedge.png"
+  },
+  {
+    "id": "egg",
+    "name": "Egg",
+    "chain": "eggs",
+    "tier": 1,
+    "value": 3.0,
+    "sprite": "items/poultry/t1_egg.png"
+  },
+  {
+    "id": "egg_box",
+    "name": "Egg box",
+    "chain": "eggs",
+    "tier": 2,
+    "value": 6.3,
+    "sprite": "items/eggs/egg_box.png"
+  },
+  {
+    "id": "egg_crate",
+    "name": "Egg crate",
+    "chain": "eggs",
+    "tier": 3,
+    "value": 13.23,
+    "sprite": "items/eggs/egg_crate.png"
+  },
+  {
+    "id": "salt",
+    "name": "Salt",
+    "chain": "pantry",
+    "tier": 1,
+    "value": 3.0,
+    "sprite": "items/pantry/salt.png"
+  },
+  {
+    "id": "flour",
+    "name": "Flour",
+    "chain": "pantry",
+    "tier": 2,
+    "value": 6.3,
+    "sprite": "items/pantry/flour.png"
+  },
+  {
+    "id": "sugar",
+    "name": "Sugar",
+    "chain": "pantry",
+    "tier": 3,
+    "value": 13.23,
+    "sprite": "items/pantry/sugar.png"
+  },
+  {
+    "id": "rice",
+    "name": "Rice",
+    "chain": "pantry",
+    "tier": 4,
+    "value": 27.78,
+    "sprite": "items/pantry/rice.png"
+  },
+  {
+    "id": "pasta",
+    "name": "Pasta",
+    "chain": "pantry",
+    "tier": 5,
+    "value": 58.34,
+    "sprite": "items/pantry/pasta.png"
+  },
+  {
+    "id": "olive_oil",
+    "name": "Olive oil",
+    "chain": "pantry",
+    "tier": 6,
+    "value": 122.52,
+    "sprite": "items/pantry/olive_oil.png"
+  },
+  {
+    "id": "honey",
+    "name": "Honey",
+    "chain": "pantry",
+    "tier": 7,
+    "value": 257.3,
+    "sprite": "items/spices_and_pantry/t6_honey.png"
+  },
+  {
+    "id": "garlic",
+    "name": "Garlic",
+    "chain": "spices",
+    "tier": 1,
+    "value": 5.0,
+    "sprite": "items/spices/garlic.png"
+  },
+  {
+    "id": "black_pepper",
+    "name": "Black pepper",
+    "chain": "spices",
+    "tier": 2,
+    "value": 10.5,
+    "sprite": "items/spices/black_pepper.png"
+  },
+  {
+    "id": "cinnamon",
+    "name": "Cinnamon",
+    "chain": "spices",
+    "tier": 3,
+    "value": 22.05,
+    "sprite": "items/spices/cinnamon.png"
+  },
+  {
+    "id": "vanilla",
+    "name": "Vanilla",
+    "chain": "spices",
+    "tier": 4,
+    "value": 46.31,
+    "sprite": "items/spices/vanilla.png"
+  },
+  {
+    "id": "saffron",
+    "name": "Saffron",
+    "chain": "spices",
+    "tier": 5,
+    "value": 97.24,
+    "sprite": "items/spices/saffron.png"
+  },
+  {
     "id": "coffee_beans",
     "name": "Coffee beans",
     "chain": "coffee",
     "tier": 1,
-    "value": 4.0,
-    "sprite": "items/coffee/t1_coffee_beans.png"
+    "value": 10.0,
+    "sprite": "items/coffee/coffee_beans.png"
+  },
+  {
+    "id": "cocoa_powder",
+    "name": "Cocoa powder",
+    "chain": "coffee",
+    "tier": 2,
+    "value": 21.0,
+    "sprite": "items/coffee/cocoa_powder.png"
   },
   {
     "id": "bag_of_beans",
     "name": "Bag of beans",
     "chain": "coffee",
-    "tier": 2,
-    "value": 8.4,
-    "sprite": "items/coffee/t2_bag_of_beans.png"
+    "tier": 3,
+    "value": 44.1,
+    "sprite": "items/coffee/bag_of_beans.png"
   },
   {
     "id": "ground_coffee",
     "name": "Ground coffee",
     "chain": "coffee",
-    "tier": 3,
-    "value": 17.64,
-    "sprite": "items/coffee/t3_ground_coffee.png"
-  },
-  {
-    "id": "espresso",
-    "name": "Espresso",
-    "chain": "coffee",
     "tier": 4,
-    "value": 37.04,
-    "sprite": "items/coffee/t4_espresso.png"
+    "value": 92.61,
+    "sprite": "items/coffee/ground_coffee.png"
   },
   {
-    "id": "cup_of_coffee",
-    "name": "Cup of coffee",
+    "id": "coffee_tin",
+    "name": "Coffee tin",
     "chain": "coffee",
     "tier": 5,
-    "value": 77.79,
-    "sprite": "items/coffee/t5_cup_of_coffee.png"
-  },
-  {
-    "id": "coffee_pot",
-    "name": "Coffee pot",
-    "chain": "coffee",
-    "tier": 6,
-    "value": 163.36,
-    "sprite": "items/coffee/t6_coffee_pot.png"
+    "value": 194.48,
+    "sprite": "items/coffee/coffee_tin.png"
   },
   {
     "id": "tea_leaves",
     "name": "Tea leaves",
     "chain": "tea",
     "tier": 1,
-    "value": 6.0,
-    "sprite": "items/tea/t1_tea_leaves.png"
+    "value": 10.0,
+    "sprite": "items/tea/tea_leaves.png"
   },
   {
-    "id": "tea_bundle",
-    "name": "Tea bundle",
+    "id": "green_tea",
+    "name": "Green tea",
     "chain": "tea",
     "tier": 2,
-    "value": 12.6,
-    "sprite": "items/tea/t2_tea_bundle.png"
+    "value": 21.0,
+    "sprite": "items/tea/green_tea.png"
   },
   {
-    "id": "cup_of_tea",
-    "name": "Cup of tea",
+    "id": "black_tea",
+    "name": "Black tea",
     "chain": "tea",
     "tier": 3,
-    "value": 26.46,
-    "sprite": "items/tea/t3_cup_of_tea.png"
+    "value": 44.1,
+    "sprite": "items/tea/black_tea.png"
   },
   {
-    "id": "cup_of_herbal_tea",
-    "name": "Cup of herbal tea",
+    "id": "matcha",
+    "name": "Matcha",
     "chain": "tea",
     "tier": 4,
-    "value": 55.57,
-    "sprite": "items/tea/t4_cup_of_herbal_tea.png"
+    "value": 92.61,
+    "sprite": "items/tea/matcha.png"
   },
   {
-    "id": "teapot",
-    "name": "Teapot",
-    "chain": "tea",
-    "tier": 5,
-    "value": 116.69,
-    "sprite": "items/tea/t5_teapot.png"
-  },
-  {
-    "id": "wheat",
-    "name": "Wheat",
-    "chain": "cereals",
-    "tier": 1,
-    "value": 3.0,
-    "sprite": "items/cereals/t1_wheat.png"
-  },
-  {
-    "id": "corn",
-    "name": "Corn",
-    "chain": "cereals",
-    "tier": 2,
-    "value": 6.3,
-    "sprite": "items/cereals/t2_corn.png"
-  },
-  {
-    "id": "oats",
-    "name": "Oats",
-    "chain": "cereals",
-    "tier": 3,
-    "value": 13.23,
-    "sprite": "items/cereals/t3_oats.png"
-  },
-  {
-    "id": "rice",
-    "name": "Rice",
-    "chain": "cereals",
-    "tier": 4,
-    "value": 27.78,
-    "sprite": "items/cereals/t4_rice.png"
-  },
-  {
-    "id": "barley",
-    "name": "Barley",
-    "chain": "cereals",
-    "tier": 5,
-    "value": 58.34,
-    "sprite": "items/cereals/t5_barley.png"
-  },
-  {
-    "id": "quinoa",
-    "name": "Quinoa",
-    "chain": "cereals",
-    "tier": 6,
-    "value": 122.52,
-    "sprite": "items/cereals/t6_quinoa.png"
-  },
-  {
-    "id": "lentils",
-    "name": "Lentils",
-    "chain": "legumes_and_nuts",
-    "tier": 1,
-    "value": 3.0,
-    "sprite": "items/legumes_and_nuts/t1_lentils.png"
-  },
-  {
-    "id": "chickpeas",
-    "name": "Chickpeas",
-    "chain": "legumes_and_nuts",
-    "tier": 2,
-    "value": 6.3,
-    "sprite": "items/legumes_and_nuts/t2_chickpeas.png"
-  },
-  {
-    "id": "beans",
-    "name": "Beans",
-    "chain": "legumes_and_nuts",
-    "tier": 3,
-    "value": 13.23,
-    "sprite": "items/legumes_and_nuts/t3_beans.png"
-  },
-  {
-    "id": "almonds",
-    "name": "Almonds",
-    "chain": "legumes_and_nuts",
-    "tier": 4,
-    "value": 27.78,
-    "sprite": "items/legumes_and_nuts/t4_almonds.png"
-  },
-  {
-    "id": "walnuts",
-    "name": "Walnuts",
-    "chain": "legumes_and_nuts",
-    "tier": 5,
-    "value": 58.34,
-    "sprite": "items/legumes_and_nuts/t5_walnuts.png"
-  },
-  {
-    "id": "hazelnuts",
-    "name": "Hazelnuts",
-    "chain": "legumes_and_nuts",
-    "tier": 6,
-    "value": 122.52,
-    "sprite": "items/legumes_and_nuts/t6_hazelnuts.png"
-  },
-  {
-    "id": "pistachios",
-    "name": "Pistachios",
-    "chain": "legumes_and_nuts",
-    "tier": 7,
-    "value": 257.3,
-    "sprite": "items/legumes_and_nuts/t7_pistachios.png"
-  },
-  {
-    "id": "pine_nuts",
-    "name": "Pine nuts",
-    "chain": "legumes_and_nuts",
-    "tier": 8,
-    "value": 540.33,
-    "sprite": "items/legumes_and_nuts/t8_pine_nuts.png"
-  },
-  {
-    "id": "parsley",
-    "name": "Parsley",
-    "chain": "fresh_herbs",
-    "tier": 1,
-    "value": 3.0,
-    "sprite": "items/fresh_herbs/t1_parsley.png"
-  },
-  {
-    "id": "chives",
-    "name": "Chives",
-    "chain": "fresh_herbs",
-    "tier": 2,
-    "value": 6.3,
-    "sprite": "items/fresh_herbs/t2_chives.png"
-  },
-  {
-    "id": "coriander",
-    "name": "Coriander",
-    "chain": "fresh_herbs",
-    "tier": 3,
-    "value": 13.23,
-    "sprite": "items/fresh_herbs/t3_coriander.png"
-  },
-  {
-    "id": "dill",
-    "name": "Dill",
-    "chain": "fresh_herbs",
-    "tier": 4,
-    "value": 27.78,
-    "sprite": "items/fresh_herbs/t4_dill.png"
-  },
-  {
-    "id": "basil",
-    "name": "Basil",
-    "chain": "fresh_herbs",
-    "tier": 5,
-    "value": 58.34,
-    "sprite": "items/fresh_herbs/t5_basil.png"
-  },
-  {
-    "id": "rosemary",
-    "name": "Rosemary",
-    "chain": "fresh_herbs",
-    "tier": 6,
-    "value": 122.52,
-    "sprite": "items/fresh_herbs/t6_rosemary.png"
-  },
-  {
-    "id": "garlic",
-    "name": "Garlic",
-    "chain": "spices_and_pantry",
-    "tier": 1,
-    "value": 5.0,
-    "sprite": "items/spices_and_pantry/t1_garlic.png"
-  },
-  {
-    "id": "ginger",
-    "name": "Ginger",
-    "chain": "spices_and_pantry",
-    "tier": 2,
-    "value": 10.5,
-    "sprite": "items/spices_and_pantry/t2_ginger.png"
-  },
-  {
-    "id": "black_pepper",
-    "name": "Black pepper",
-    "chain": "spices_and_pantry",
-    "tier": 3,
-    "value": 22.05,
-    "sprite": "items/spices_and_pantry/t3_black_pepper.png"
-  },
-  {
-    "id": "cinnamon",
-    "name": "Cinnamon",
-    "chain": "spices_and_pantry",
-    "tier": 4,
-    "value": 46.31,
-    "sprite": "items/spices_and_pantry/t4_cinnamon.png"
-  },
-  {
-    "id": "olive_oil",
-    "name": "Olive oil",
-    "chain": "spices_and_pantry",
-    "tier": 5,
-    "value": 97.24,
-    "sprite": "items/spices_and_pantry/t5_olive_oil.png"
-  },
-  {
-    "id": "honey",
-    "name": "Honey",
-    "chain": "spices_and_pantry",
-    "tier": 6,
-    "value": 204.21,
-    "sprite": "items/spices_and_pantry/t6_honey.png"
-  },
-  {
-    "id": "vanilla",
-    "name": "Vanilla",
-    "chain": "spices_and_pantry",
-    "tier": 7,
-    "value": 428.83,
-    "sprite": "items/spices_and_pantry/t7_vanilla.png"
-  },
-  {
-    "id": "saffron",
-    "name": "Saffron",
-    "chain": "spices_and_pantry",
-    "tier": 8,
-    "value": 900.54,
-    "sprite": "items/spices_and_pantry/t8_saffron.png"
-  },
-  {
-    "id": "milk",
-    "name": "Milk",
-    "chain": "milk",
-    "tier": 1,
-    "value": 12.0,
-    "sprite": "items/milk/t1_milk.png"
-  },
-  {
-    "id": "yogurt",
-    "name": "Yogurt",
-    "chain": "milk",
-    "tier": 2,
-    "value": 25.2,
-    "sprite": "items/milk/t2_yogurt.png"
-  },
-  {
-    "id": "cream",
-    "name": "Cream",
-    "chain": "milk",
-    "tier": 3,
-    "value": 52.92,
-    "sprite": "items/milk/t3_cream.png"
-  },
-  {
-    "id": "butter",
-    "name": "Butter",
-    "chain": "milk",
-    "tier": 4,
-    "value": 111.13,
-    "sprite": "items/milk/t4_butter.png"
-  },
-  {
-    "id": "cream_cheese",
-    "name": "Cream cheese",
-    "chain": "cheese",
-    "tier": 1,
-    "value": 20.0,
-    "sprite": "items/cheese/t1_cream_cheese.png"
-  },
-  {
-    "id": "mozzarella",
-    "name": "Mozzarella",
-    "chain": "cheese",
-    "tier": 2,
-    "value": 42.0,
-    "sprite": "items/cheese/t2_mozzarella.png"
-  },
-  {
-    "id": "cheddar",
-    "name": "Cheddar",
-    "chain": "cheese",
-    "tier": 3,
-    "value": 88.2,
-    "sprite": "items/cheese/t3_cheddar.png"
-  },
-  {
-    "id": "brie",
-    "name": "Brie",
-    "chain": "cheese",
-    "tier": 4,
-    "value": 185.22,
-    "sprite": "items/cheese/t4_brie.png"
-  },
-  {
-    "id": "parmesan_wedge",
-    "name": "Parmesan wedge",
-    "chain": "cheese",
-    "tier": 5,
-    "value": 388.96,
-    "sprite": "items/cheese/t5_parmesan_wedge.png"
-  },
-  {
-    "id": "egg",
-    "name": "Egg",
-    "chain": "poultry",
+    "id": "beef_mince",
+    "name": "Beef mince",
+    "chain": "red_meat",
     "tier": 1,
     "value": 15.0,
-    "sprite": "items/poultry/t1_egg.png"
-  },
-  {
-    "id": "drumstick",
-    "name": "Drumstick",
-    "chain": "poultry",
-    "tier": 2,
-    "value": 31.5,
-    "sprite": "items/poultry/t2_drumstick.png"
-  },
-  {
-    "id": "chicken_breast",
-    "name": "Chicken breast",
-    "chain": "poultry",
-    "tier": 3,
-    "value": 66.15,
-    "sprite": "items/poultry/t3_chicken_breast.png"
-  },
-  {
-    "id": "whole_chicken",
-    "name": "Whole chicken",
-    "chain": "poultry",
-    "tier": 4,
-    "value": 138.92,
-    "sprite": "items/poultry/t4_whole_chicken.png"
-  },
-  {
-    "id": "turkey",
-    "name": "Turkey",
-    "chain": "poultry",
-    "tier": 5,
-    "value": 291.72,
-    "sprite": "items/poultry/t5_turkey.png"
-  },
-  {
-    "id": "duck",
-    "name": "Duck",
-    "chain": "poultry",
-    "tier": 6,
-    "value": 612.62,
-    "sprite": "items/poultry/t6_duck.png"
+    "sprite": "items/red_meat/beef_mince.png"
   },
   {
     "id": "beef_strips",
     "name": "Beef strips",
     "chain": "red_meat",
-    "tier": 1,
-    "value": 15.0,
-    "sprite": "items/red_meat/t1_beef_strips.png"
+    "tier": 2,
+    "value": 31.5,
+    "sprite": "items/red_meat/beef_strips.png"
   },
   {
     "id": "lamb_shoulder",
     "name": "Lamb shoulder",
     "chain": "red_meat",
-    "tier": 2,
-    "value": 31.5,
-    "sprite": "items/red_meat/t2_lamb_shoulder.png"
+    "tier": 3,
+    "value": 66.15,
+    "sprite": "items/red_meat/lamb_shoulder.png"
   },
   {
     "id": "beef_ribs",
     "name": "Beef ribs",
     "chain": "red_meat",
-    "tier": 3,
-    "value": 66.15,
-    "sprite": "items/red_meat/t3_beef_ribs.png"
+    "tier": 4,
+    "value": 138.92,
+    "sprite": "items/red_meat/beef_ribs.png"
   },
   {
     "id": "leg_of_lamb",
     "name": "Leg of lamb",
     "chain": "red_meat",
-    "tier": 4,
-    "value": 138.92,
-    "sprite": "items/red_meat/t4_leg_of_lamb.png"
+    "tier": 5,
+    "value": 291.72,
+    "sprite": "items/red_meat/leg_of_lamb.png"
   },
   {
     "id": "sirloin_steak",
     "name": "Sirloin steak",
     "chain": "red_meat",
-    "tier": 5,
-    "value": 291.72,
-    "sprite": "items/red_meat/t5_sirloin_steak.png"
+    "tier": 6,
+    "value": 612.62,
+    "sprite": "items/red_meat/sirloin_steak.png"
   },
   {
     "id": "rack_of_lamb",
     "name": "Rack of lamb",
     "chain": "red_meat",
-    "tier": 6,
-    "value": 612.62,
-    "sprite": "items/red_meat/t6_rack_of_lamb.png"
-  },
-  {
-    "id": "fillet_mignon",
-    "name": "Fillet mignon",
-    "chain": "red_meat",
     "tier": 7,
     "value": 1286.49,
-    "sprite": "items/red_meat/t7_fillet_mignon.png"
+    "sprite": "items/red_meat/rack_of_lamb.png"
+  },
+  {
+    "id": "drumstick",
+    "name": "Drumstick",
+    "chain": "poultry",
+    "tier": 1,
+    "value": 12.0,
+    "sprite": "items/poultry/drumstick.png"
+  },
+  {
+    "id": "chicken_breast",
+    "name": "Chicken breast",
+    "chain": "poultry",
+    "tier": 2,
+    "value": 25.2,
+    "sprite": "items/poultry/chicken_breast.png"
+  },
+  {
+    "id": "whole_chicken",
+    "name": "Whole chicken",
+    "chain": "poultry",
+    "tier": 3,
+    "value": 52.92,
+    "sprite": "items/poultry/whole_chicken.png"
+  },
+  {
+    "id": "turkey",
+    "name": "Turkey",
+    "chain": "poultry",
+    "tier": 4,
+    "value": 111.13,
+    "sprite": "items/poultry/turkey.png"
+  },
+  {
+    "id": "duck",
+    "name": "Duck",
+    "chain": "poultry",
+    "tier": 5,
+    "value": 233.38,
+    "sprite": "items/poultry/duck.png"
   },
   {
     "id": "sardine",
     "name": "Sardine",
     "chain": "fish",
     "tier": 1,
-    "value": 22.0,
-    "sprite": "items/fish/t1_sardine.png"
+    "value": 20.0,
+    "sprite": "items/fish/sardine.png"
   },
   {
     "id": "mackerel",
     "name": "Mackerel",
     "chain": "fish",
     "tier": 2,
-    "value": 46.2,
-    "sprite": "items/fish/t2_mackerel.png"
+    "value": 42.0,
+    "sprite": "items/fish/mackerel.png"
   },
   {
-    "id": "trout",
-    "name": "Trout",
+    "id": "cod",
+    "name": "Cod",
     "chain": "fish",
     "tier": 3,
-    "value": 97.02,
-    "sprite": "items/fish/t3_trout.png"
+    "value": 88.2,
+    "sprite": "items/fish/cod.png"
   },
   {
     "id": "sea_bass",
     "name": "Sea bass",
     "chain": "fish",
     "tier": 4,
-    "value": 203.74,
-    "sprite": "items/fish/t4_sea_bass.png"
+    "value": 185.22,
+    "sprite": "items/fish/sea_bass.png"
   },
   {
     "id": "salmon",
     "name": "Salmon",
     "chain": "fish",
     "tier": 5,
-    "value": 427.86,
-    "sprite": "items/fish/t5_salmon.png"
+    "value": 388.96,
+    "sprite": "items/fish/salmon.png"
   },
   {
     "id": "tuna_steak",
     "name": "Tuna steak",
     "chain": "fish",
     "tier": 6,
-    "value": 898.5,
-    "sprite": "items/fish/t6_tuna_steak.png"
+    "value": 816.82,
+    "sprite": "items/fish/tuna_steak.png"
   },
   {
     "id": "mussels",
@@ -669,7 +589,7 @@
     "chain": "seafood",
     "tier": 1,
     "value": 18.0,
-    "sprite": "items/seafood/t1_mussels.png"
+    "sprite": "items/seafood/mussels.png"
   },
   {
     "id": "squid",
@@ -677,46 +597,30 @@
     "chain": "seafood",
     "tier": 2,
     "value": 37.8,
-    "sprite": "items/seafood/t2_squid.png"
-  },
-  {
-    "id": "clams",
-    "name": "Clams",
-    "chain": "seafood",
-    "tier": 3,
-    "value": 79.38,
-    "sprite": "items/seafood/t3_clams.png"
+    "sprite": "items/seafood/squid.png"
   },
   {
     "id": "shrimp",
     "name": "Shrimp",
     "chain": "seafood",
-    "tier": 4,
-    "value": 166.7,
-    "sprite": "items/seafood/t4_shrimp.png"
+    "tier": 3,
+    "value": 79.38,
+    "sprite": "items/seafood/shrimp.png"
   },
   {
     "id": "scallops",
     "name": "Scallops",
     "chain": "seafood",
-    "tier": 5,
-    "value": 350.07,
-    "sprite": "items/seafood/t5_scallops.png"
-  },
-  {
-    "id": "oysters",
-    "name": "Oysters",
-    "chain": "seafood",
-    "tier": 6,
-    "value": 735.14,
-    "sprite": "items/seafood/t6_oysters.png"
+    "tier": 4,
+    "value": 166.7,
+    "sprite": "items/seafood/scallops.png"
   },
   {
     "id": "lobster",
     "name": "Lobster",
     "chain": "seafood",
-    "tier": 7,
-    "value": 1543.79,
-    "sprite": "items/seafood/t7_lobster.png"
+    "tier": 5,
+    "value": 350.07,
+    "sprite": "items/seafood/lobster.png"
   }
 ]

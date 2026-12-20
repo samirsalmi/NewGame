@@ -1,0 +1,80 @@
+{
+ "grid": [
+  6,
+  4
+ ],
+ "items": [
+  {
+   "dest": "dishes/cheeseburger.png"
+  },
+  {
+   "dest": "dishes/chicken_skewers.png"
+  },
+  {
+   "dest": "dishes/lamb_kebabs.png"
+  },
+  {
+   "dest": "dishes/herb_steak.png"
+  },
+  {
+   "dest": "dishes/bbq_beef_ribs.png"
+  },
+  {
+   "dest": "dishes/grilled_rack_of_lamb.png"
+  },
+  {
+   "dest": "dishes/grilled_sardines.png"
+  },
+  {
+   "dest": "dishes/grilled_sea_bass.png"
+  },
+  {
+   "dest": "dishes/grilled_lobster.png"
+  },
+  {
+   "dest": "dishes/vanilla_ice_cream.png"
+  },
+  {
+   "dest": "dishes/strawberry_ice_cream.png"
+  },
+  {
+   "dest": "dishes/mango_sorbet.png"
+  },
+  {
+   "dest": "dishes/chocolate_ice_cream.png"
+  },
+  {
+   "dest": "dishes/pistachio_ice_cream.png"
+  },
+  {
+   "dest": "dishes/banana_split.png"
+  },
+  {
+   "dest": "machines/salad_bowl.png"
+  },
+  {
+   "dest": "machines/juicer.png"
+  },
+  {
+   "dest": "machines/coffee_machine.png"
+  },
+  {
+   "dest": "machines/fryer.png"
+  },
+  {
+   "dest": "machines/grill.png"
+  },
+  {
+   "dest": "machines/ice_cream_maker.png"
+  },
+  {
+   "dest": "shops/dairy.png"
+  },
+  {
+   "dest": "shops/grocer.png"
+  },
+  {
+   "dest": "shops/cafe.png"
+  }
+ ]
+}

@@ -1,0 +1,186 @@
+"""Writes the game's food data (data/chains.json, items.json, shops.json,
+machines.json, prep.json, dishes.json) from the design plan's lists.
+
+    python tools/build_data.py
+
+The chains, shops and machines are listed below; the prep items and dishes are
+read from tools/food/recipes.txt, a copy of the design plan's tables (Prep item
+list and Dishes by machine). Numbers are the economy sheet's starting values.
+Ids are the names in lower case with underscores ("Parmesan wedge" ->
+parmesan_wedge). Sprites point at where tools/cut_sheet.py puts each picture.
+"""
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA = ROOT / "data"
+GROWTH = 2.1
+
+# chain id, name, shop, tier-1 value, items cheapest first
+CHAINS = [
+    ("fruit", "Fruit", "fruit_stall", 2, ["Watermelon", "Lemon", "Apple", "Banana", "Orange", "Strawberry", "Mango", "Raspberries"]),
+    ("nuts", "Nuts", "fruit_stall", 3, ["Peanuts", "Almonds", "Walnuts", "Pistachios"]),
+    ("vegetables", "Vegetables", "vegetable_stall", 2, ["Onion", "Potato", "Carrot", "Tomato", "Cabbage", "Pumpkin", "Bell pepper", "Asparagus"]),
+    ("herbs", "Herbs", "vegetable_stall", 3, ["Parsley", "Mint", "Basil", "Rosemary"]),
+    ("milk_and_cheese", "Milk and cheese", "dairy", 3, ["Milk", "Yogurt", "Cream", "Butter", "Cheddar", "Mozzarella", "Parmesan wedge"]),
+    ("eggs", "Eggs", "dairy", 3, ["Egg", "Egg box", "Egg crate"]),
+    ("pantry", "Pantry", "grocer", 3, ["Salt", "Flour", "Sugar", "Rice", "Pasta", "Olive oil", "Honey"]),
+    ("spices", "Spices", "grocer", 5, ["Garlic", "Black pepper", "Cinnamon", "Vanilla", "Saffron"]),
+    ("coffee", "Coffee and cocoa", "cafe", 10, ["Coffee beans", "Cocoa powder", "Bag of beans", "Ground coffee", "Coffee tin"]),
+    ("tea", "Tea", "cafe", 10, ["Tea leaves", "Green tea", "Black tea", "Matcha"]),
+    ("red_meat", "Red meat", "butcher", 15, ["Beef mince", "Beef strips", "Lamb shoulder", "Beef ribs", "Leg of lamb", "Sirloin steak", "Rack of lamb"]),
+    ("poultry", "Poultry", "butcher", 12, ["Drumstick", "Chicken breast", "Whole chicken", "Turkey", "Duck"]),
+    ("fish", "Fish", "fishmonger", 20, ["Sardine", "Mackerel", "Cod", "Sea bass", "Salmon", "Tuna steak"]),
+    ("seafood", "Seafood", "fishmonger", 18, ["Mussels", "Squid", "Shrimp", "Scallops", "Lobster"]),
+]
+
+# Pictures that were drawn before the new food list, kept where they are.
+OLD_SPRITES = {
+    "watermelon": "items/fruit/t1_watermelon.png", "lemon": "items/fruit/t2_lemon.png",
+    "apple": "items/fruit/t3_apple.png", "banana": "items/fruit/t4_banana.png",
+    "orange": "items/fruit/t5_orange.png", "strawberry": "items/fruit/t6_strawberry.png",
+    "mango": "items/fruit/t7_mango.png", "raspberries": "items/fruit/t8_raspberries.png",
+    "onion": "items/vegetables/t1_onion.png", "carrot": "items/vegetables/t2_carrot.png",
+    "cabbage": "items/vegetables/t3_cabbage.png", "pumpkin": "items/vegetables/t4_pumpkin.png",
+    "tomato": "items/vegetables/t5_tomato.png", "bell_pepper": "items/vegetables/t6_bell_pepper.png",
+    "asparagus": "items/vegetables/t8_asparagus.png", "potato": "items/vegetables/potato.png",
+    "milk": "items/milk/t1_milk.png", "cream": "items/milk/t3_cream.png", "butter": "items/milk/t4_butter.png",
+    "egg": "items/poultry/t1_egg.png", "honey": "items/spices_and_pantry/t6_honey.png",
+    "flour": "items/pantry/flour.png",
+    # dishes and prep items
+    "carrot_and_apple_salad": "dishes/carrot_and_apple_salad.png",
+    "lemon_slaw": "dishes/cabbage_and_lemon_slaw.png",
+    "tomato_salsa": "dishes/fresh_tomato_salsa.png",
+    "yogurt_fruit_bowl": "dishes/yogurt_fruit_bowl.png",
+    "vegetable_soup": "dishes/vegetable_soup.png",
+    "bread_loaf": "dishes/bread_loaf.png",
+    "chocolate_cake": "dishes/chocolate_cake.png",
+    "strawberry_tart": "dishes/strawberry_tart.png",
+    "strawberry_cream_cake": "dishes/strawberry_cream_cake.png",
+    "bread_dough": "prep/bread_dough.png",
+    "soup_vegetables": "prep/soup_vegetables.png",
+}
+
+# shop id, name, short name, player level, main chain, side chain
+SHOPS = [
+    ("fruit_stall", "Fruit stall", "Fruit", 1, "fruit", "nuts"),
+    ("vegetable_stall", "Vegetable stall", "Vegetables", 1, "vegetables", "herbs"),
+    ("dairy", "Dairy", "Dairy", 10, "milk_and_cheese", "eggs"),
+    ("grocer", "Grocer", "Grocer", 20, "pantry", "spices"),
+    ("cafe", "Café supplier", "Café", 30, "coffee", "tea"),
+    ("butcher", "Butcher", "Butcher", 50, "red_meat", "poultry"),
+    ("fishmonger", "Fishmonger", "Fish", 70, "fish", "seafood"),
+]
+
+# machine id, name, player level, first copy coins, pace, shortest time (s),
+# first part, second part, second part bolts
+MACHINES = [
+    ("cutting_board", "Cutting board", 1, 100, 1.0, 0, "Wood round", "Rough board", 2),
+    ("salad_bowl", "Salad bowl", 1, 100, 1.0, 10, "Wood block", "Bowl blank", 2),
+    ("juicer", "Juicer", 5, 500, 0.8, 5, "Gears", "Motor base", 3),
+    ("stove", "Stove", 10, 1500, 1.2, 20, "Iron plate", "Burner ring", 4),
+    ("mixing_bowl", "Mixing bowl", 20, 3000, 1.0, 0, "Clay lump", "Glazed bowl", 5),
+    ("oven", "Oven", 25, 5000, 2.0, 120, "Bricks", "Brick dome", 6),
+    ("coffee_machine", "Coffee machine", 30, 6000, 0.6, 5, "Steel sheet", "Boiler", 7),
+    ("fryer", "Fryer", 40, 10000, 0.8, 15, "Wire basket", "Fryer tank", 8),
+    ("grill", "Grill", 50, 15000, 1.2, 60, "Iron bars", "Grill grate", 10),
+    ("ice_cream_maker", "Ice cream maker", 60, 20000, 1.5, 60, "Ice cubes", "Churn tub", 12),
+]
+STALL_SPRITES = {"fruit_stall": "ui/juice/shop_stall.png", "vegetable_stall": "ui/juice/shop_stall.png"}
+MACHINE_SPRITES = {"cutting_board": "stations/cutting_board.png", "oven": "stations/oven.png",
+                   "stove": "machines/stove.png", "mixing_bowl": "machines/mixing_bowl.png"}
+
+
+def slug(name):
+    return re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
+
+
+def seconds(text):
+    total = 0
+    for amount, unit in re.findall(r"(\d+)\s*(h|min|s)\b", text):
+        total += int(amount) * {"h": 3600, "min": 60, "s": 1}[unit]
+    return total
+
+
+def main():
+    chains, items = [], []
+    for cid, name, shop, value, names in CHAINS:
+        chains.append({"id": cid, "name": name, "shop": shop, "tier1_value": value, "tiers": len(names)})
+        for t, item_name in enumerate(names, 1):
+            iid = slug(item_name)
+            items.append({"id": iid, "name": item_name, "chain": cid, "tier": t,
+                          "value": round(value * GROWTH ** (t - 1), 2),
+                          "sprite": OLD_SPRITES.get(iid, f"items/{cid}/{iid}.png")})
+    value_of = {i["id"]: i["value"] for i in items}
+
+    shops = [{"id": s, "name": n, "short_name": sn, "unlock_level": lv, "chains": [main, side],
+              "main_chain": main, "side_chain": side, "sprite": STALL_SPRITES.get(s, f"shops/{s}.png")}
+             for s, n, sn, lv, main, side in SHOPS]
+
+    machines = []
+    for mid, name, lv, price, pace, shortest, p1, p2, bolts in MACHINES:
+        machines.append({
+            "id": mid, "name": name, "unlock_level": lv, "price": price, "pace": pace, "shortest": shortest,
+            "parts": [
+                {"id": slug(p1), "name": p1, "coins": price // 4, "sprite": f"parts/{slug(p1)}.png"},
+                {"id": slug(p2), "name": p2, "bolts": bolts, "sprite": f"parts/{slug(p2)}.png"},
+            ],
+            "ready_bolts": bolts * 2,
+            "sprite": MACHINE_SPRITES.get(mid, f"machines/{mid}.png"),
+        })
+    machine_id = {m["name"]: m["id"] for m in machines}
+
+    prep, dishes = [], []
+    section = None
+    machine = None
+    for line in (ROOT / "tools" / "food" / "recipes.txt").read_text().splitlines():
+        line = line.strip()
+        if line.startswith("Prep item list"):
+            section = "prep"
+            continue
+        if line.startswith("Dishes ("):
+            section = "dishes"
+            continue
+        if section == "dishes" and line in machine_id:
+            machine = machine_id[line]
+            continue
+        cols = [c.strip() for c in line.split("|")]
+        if len(cols) < 6 or cols[0] in ("Prep item", "Dish"):
+            continue
+        if section == "prep":
+            name, mach, ings, ml, pl, time = cols[:6]
+            pid = slug(name)
+            ingredients = [slug(x) for x in ings.split(",")]
+            prep.append({"id": pid, "name": name, "machine": machine_id[mach], "ingredients": ingredients,
+                         "machine_level": int(ml), "unlock_level": int(pl), "seconds": seconds(time),
+                         "sprite": OLD_SPRITES.get(pid, f"prep/{pid}.png")})
+        else:
+            name, ings, ml, pl, time, price = cols[:6]
+            did = slug(name)
+            ingredients = [slug(x) for x in ings.split("+")]
+            dishes.append({"id": did, "name": name, "machine": machine, "ingredients": ingredients,
+                           "machine_level": int(ml), "unlock_level": int(pl), "seconds": seconds(time),
+                           "price": int(price.replace(",", "")),
+                           "sprite": OLD_SPRITES.get(did, f"dishes/{did}.png")})
+    for p in prep:
+        p["value"] = round(sum(value_of[i] for i in p["ingredients"]), 2)
+        value_of[p["id"]] = p["value"]
+
+    known = set(value_of) | {d["id"] for d in dishes}
+    for d in prep + dishes:
+        for i in d["ingredients"]:
+            assert i in value_of, f"{d['name']}: unknown ingredient {i}"
+    ids = [x["id"] for x in items + prep + dishes]
+    assert len(ids) == len(set(ids)), "an id is used twice"
+    assert len(known) == len(ids)
+
+    for name, data in [("chains", chains), ("items", items), ("shops", shops), ("machines", machines),
+                       ("prep", prep), ("dishes", dishes)]:
+        (DATA / f"{name}.json").write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+    print(f"{len(chains)} chains, {len(items)} items, {len(shops)} shops, {len(machines)} machines, "
+          f"{len(prep)} prep items, {len(dishes)} dishes")
+
+
+if __name__ == "__main__":
+    main()

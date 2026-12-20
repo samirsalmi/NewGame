@@ -1,0 +1,80 @@
+{
+ "grid": [
+  6,
+  4
+ ],
+ "items": [
+  {
+   "dest": "items/coffee/coffee_beans.png"
+  },
+  {
+   "dest": "items/coffee/cocoa_powder.png"
+  },
+  {
+   "dest": "items/coffee/bag_of_beans.png"
+  },
+  {
+   "dest": "items/coffee/ground_coffee.png"
+  },
+  {
+   "dest": "items/coffee/coffee_tin.png"
+  },
+  {
+   "dest": "items/tea/tea_leaves.png"
+  },
+  {
+   "dest": "items/tea/green_tea.png"
+  },
+  {
+   "dest": "items/tea/black_tea.png"
+  },
+  {
+   "dest": "items/tea/matcha.png"
+  },
+  {
+   "dest": "items/red_meat/beef_mince.png"
+  },
+  {
+   "dest": "items/red_meat/beef_strips.png"
+  },
+  {
+   "dest": "items/red_meat/lamb_shoulder.png"
+  },
+  {
+   "dest": "items/red_meat/beef_ribs.png"
+  },
+  {
+   "dest": "items/red_meat/leg_of_lamb.png"
+  },
+  {
+   "dest": "items/red_meat/sirloin_steak.png"
+  },
+  {
+   "dest": "items/red_meat/rack_of_lamb.png"
+  },
+  {
+   "dest": "items/poultry/drumstick.png"
+  },
+  {
+   "dest": "items/poultry/chicken_breast.png"
+  },
+  {
+   "dest": "items/poultry/whole_chicken.png"
+  },
+  {
+   "dest": "items/poultry/turkey.png"
+  },
+  {
+   "dest": "items/poultry/duck.png"
+  },
+  {
+   "dest": "ui/juice/icon_bolt.png"
+  },
+  {
+   "dest": "ui/juice/button_market.png"
+  },
+  {
+   "dest": "ui/juice/button_workshop.png"
+  }
+ ]
+}

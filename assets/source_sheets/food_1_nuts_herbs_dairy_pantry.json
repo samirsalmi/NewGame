@@ -1,0 +1,80 @@
+{
+ "grid": [
+  6,
+  4
+ ],
+ "items": [
+  {
+   "dest": "items/nuts/peanuts.png"
+  },
+  {
+   "dest": "items/nuts/almonds.png"
+  },
+  {
+   "dest": "items/nuts/walnuts.png"
+  },
+  {
+   "dest": "items/nuts/pistachios.png"
+  },
+  {
+   "dest": "items/herbs/parsley.png"
+  },
+  {
+   "dest": "items/herbs/mint.png"
+  },
+  {
+   "dest": "items/herbs/basil.png"
+  },
+  {
+   "dest": "items/herbs/rosemary.png"
+  },
+  {
+   "dest": "items/milk_and_cheese/yogurt.png"
+  },
+  {
+   "dest": "items/milk_and_cheese/cheddar.png"
+  },
+  {
+   "dest": "items/milk_and_cheese/mozzarella.png"
+  },
+  {
+   "dest": "items/milk_and_cheese/parmesan_wedge.png"
+  },
+  {
+   "dest": "items/eggs/egg_box.png"
+  },
+  {
+   "dest": "items/eggs/egg_crate.png"
+  },
+  {
+   "dest": "items/pantry/salt.png"
+  },
+  {
+   "dest": "items/pantry/sugar.png"
+  },
+  {
+   "dest": "items/pantry/rice.png"
+  },
+  {
+   "dest": "items/pantry/pasta.png"
+  },
+  {
+   "dest": "items/pantry/olive_oil.png"
+  },
+  {
+   "dest": "items/spices/garlic.png"
+  },
+  {
+   "dest": "items/spices/black_pepper.png"
+  },
+  {
+   "dest": "items/spices/cinnamon.png"
+  },
+  {
+   "dest": "items/spices/vanilla.png"
+  },
+  {
+   "dest": "items/spices/saffron.png"
+  }
+ ]
+}

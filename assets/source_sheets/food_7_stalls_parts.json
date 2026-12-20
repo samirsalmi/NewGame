@@ -1,0 +1,80 @@
+{
+ "grid": [
+  6,
+  4
+ ],
+ "items": [
+  {
+   "dest": "shops/butcher.png"
+  },
+  {
+   "dest": "shops/fishmonger.png"
+  },
+  {
+   "dest": "parts/planks.png"
+  },
+  {
+   "dest": "parts/stall_frame.png"
+  },
+  {
+   "dest": "parts/wood_round.png"
+  },
+  {
+   "dest": "parts/rough_board.png"
+  },
+  {
+   "dest": "parts/wood_block.png"
+  },
+  {
+   "dest": "parts/bowl_blank.png"
+  },
+  {
+   "dest": "parts/gears.png"
+  },
+  {
+   "dest": "parts/motor_base.png"
+  },
+  {
+   "dest": "parts/iron_plate.png"
+  },
+  {
+   "dest": "parts/burner_ring.png"
+  },
+  {
+   "dest": "parts/clay_lump.png"
+  },
+  {
+   "dest": "parts/glazed_bowl.png"
+  },
+  {
+   "dest": "parts/bricks.png"
+  },
+  {
+   "dest": "parts/brick_dome.png"
+  },
+  {
+   "dest": "parts/steel_sheet.png"
+  },
+  {
+   "dest": "parts/boiler.png"
+  },
+  {
+   "dest": "parts/wire_basket.png"
+  },
+  {
+   "dest": "parts/fryer_tank.png"
+  },
+  {
+   "dest": "parts/iron_bars.png"
+  },
+  {
+   "dest": "parts/grill_grate.png"
+  },
+  {
+   "dest": "parts/ice_cubes.png"
+  },
+  {
+   "dest": "parts/churn_tub.png"
+  }
+ ]
+}
