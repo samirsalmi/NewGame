@@ -36,7 +36,7 @@ var _state := ""               # "", "idle", "ready", "running", "done"
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(130, 176)
+	custom_minimum_size = Vector2(112, 176)
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -78,9 +78,10 @@ func _init() -> void:
 func _place() -> void:
 	var side := minf(size.x, size.y - 40.0)
 	_picture.size = Vector2(side, side) * 0.92
-	_picture.position = Vector2((size.x - _picture.size.x) / 2.0, 4)
+	# Centred in the space above the ingredients, so a tall slot looks full
+	_picture.position = Vector2((size.x - _picture.size.x) / 2.0, maxf(4.0, (size.y - 56.0 - _picture.size.y) / 2.0))
 	_result.size = Vector2(side, side) * 0.66
-	_result.position = Vector2((size.x - _result.size.x) / 2.0, 2)
+	_result.position = Vector2((size.x - _result.size.x) / 2.0, _picture.position.y - 2.0)
 	_contents.position = Vector2(0, size.y - 52)
 	_contents.size = Vector2(size.x, 50)
 	_lay_contents()

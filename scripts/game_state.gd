@@ -201,6 +201,11 @@ func load_game() -> bool:
 		if GameData.parts.has(id) and int(data["parts"][id]) > 0:
 			parts[id] = int(data["parts"][id])
 	pages = maxi(1, int(data.get("pages", 1)))
+	# Pages hold one row of stations now: give saved stations the pages they sit on.
+	for m in machines:
+		if int(m["slot"]) >= 0:
+			pages = maxi(pages, int(m["slot"]) / slots_per_page() + 1)
+	pages = mini(pages, rule("grid_page_prices", [0]).size())
 	planks_bought = int(data.get("planks_bought", 0))
 	parts_bought = {}
 	for id in data.get("parts_bought", {}):

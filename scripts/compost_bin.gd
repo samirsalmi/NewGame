@@ -20,15 +20,17 @@ var _hovering := false
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(0, 104)
+	# An icon with the other buttons beside the stations: the bin, a thin fill
+	# bar under it, and a badge with the bags to sell. No words.
+	custom_minimum_size = Vector2(92, 100)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	add_theme_stylebox_override("panel", UiKit.art_box("panel", 12, 10))
+	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_empty_tex = Juice.texture("compost_empty")
 	_full_tex = Juice.texture("compost_full")
 
 	# Under the stall: the bin's picture on the left, its bar and hint beside it.
-	var across := HBoxContainer.new()
-	across.add_theme_constant_override("separation", 8)
+	var across := VBoxContainer.new()
+	across.add_theme_constant_override("separation", 2)
 	across.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(across)
 	var stack := VBoxContainer.new()
@@ -37,7 +39,7 @@ func _init() -> void:
 	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_picture = TextureRect.new()
-	_picture.custom_minimum_size = Vector2(86, 86)
+	_picture.custom_minimum_size = Vector2(88, 80)
 	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -45,16 +47,18 @@ func _init() -> void:
 	across.add_child(stack)
 	_bar = ProgressBar.new()
 	_bar.show_percentage = false
-	_bar.custom_minimum_size = Vector2(0, 34)
+	_bar.custom_minimum_size = Vector2(0, 14)
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bar.add_theme_stylebox_override("fill", _bar_fill())
 	stack.add_child(_bar)
 	_bar_text = UiKit.label("", 22, Color.WHITE, true)
+	_bar_text.visible = false
 	_bar_text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_bar_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_bar_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_bar.add_child(_bar_text)
 	_hint = UiKit.label("", 22, UiKit.PLUM_SOFT)
+	_hint.visible = false
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stack.add_child(_hint)
@@ -64,7 +68,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	_picture.resized.connect(func(): _badge.place(Vector2(_picture.size.x - 20, -10)))
+	_picture.resized.connect(func(): _badge.place(Vector2(_picture.size.x - 12, -6)))
 	_picture.pivot_offset = _picture.custom_minimum_size / 2.0
 	GameState.composted.connect(_on_composted)
 	refresh()

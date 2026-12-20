@@ -101,12 +101,16 @@
     2.5
   ],
   "grid_columns": 5,
-  "grid_rows": 2,
+  "grid_rows": 1,
   "grid_page_prices": [
     0,
-    2000,
-    10000,
-    40000
+    1000,
+    3000,
+    8000,
+    15000,
+    30000,
+    50000,
+    80000
   ],
   "compost_prep_points": 20,
   "station_pieces_per_level": 2

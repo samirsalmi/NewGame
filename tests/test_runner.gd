@@ -384,20 +384,23 @@ func _test_workshop() -> void:
 	check(juicers.size() == 1 and int(juicers[0]["slot"]) == 2 and int(juicers[0]["level"]) == 1,
 			"two motor bases make a juicer, placed in the first empty slot")
 	GS.bolts = 100
-	for k in 7:
+	for k in 2:
 		GS.buy_ready_machine("juicer")
-	check(GS.machines_of("juicer").size() == 8 and GS.bolts == 100 - 7 * 14 and GS.first_free_slot() == -1,
-			"ready juicers cost 14 bolts; ten fill the grid")
+	check(GS.machines_of("juicer").size() == 3 and GS.bolts == 100 - 2 * 14 and GS.first_free_slot() == -1,
+			"ready juicers cost 14 bolts; five fill the row of stations")
 	GS.bolts = 50
 	GS.buy_ready_machine("juicer")
 	var spare: Array = GS.machines.filter(func(m): return int(m["slot"]) < 0)
 	check(spare.size() == 1, "with the grid full a new machine waits in the workshop")
 	GS.buy_page()
-	check(GS.pages == 2 and GS.coins == 10000 - 4 * 625 - 781 - 2000 and int(spare[0]["slot"]) == 10,
-			"a second page costs 2,000 coins and the spare machine moves onto it")
+	check(GS.pages == 2 and GS.coins == 10000 - 4 * 625 - 781 - 1000 and int(spare[0]["slot"]) == 5,
+			"a second page costs 1,000 coins and the spare machine moves onto it")
 	GS.move_machine(spare[0]["uid"], 3)
-	check(int(spare[0]["slot"]) == 3 and GS.machine_at(10)["kind"] == "juicer", "dragging a machine onto a slot swaps the two")
-	# Merging machines
+	check(int(spare[0]["slot"]) == 3 and GS.machine_at(5)["kind"] == "juicer", "dragging a machine onto a slot swaps the two")
+	# Merging machines (two more juicers, so there are pairs to try)
+	GS.bolts = 100
+	GS.buy_ready_machine("juicer")
+	GS.buy_ready_machine("juicer")
 	var j: Array = GS.machine_pair("juicer", 1)
 	check(j.size() == 2, "two idle juicers can merge")
 	GS.machine(j[0])["contents"] = ["apple"]
@@ -698,7 +701,7 @@ func _test_screen() -> void:
 
 	# The station grid: drop on the cutting board, tap play, tap to collect
 	var grid: Control = _main._grid
-	check(grid.tiles.size() == 10, "the station grid has 10 slots")
+	check(grid.tiles.size() == 5, "the stations sit in one row of 5 slots")
 	var board_tile: Control = grid.tiles[0]
 	var bowl_tile: Control = grid.tiles[1]
 	check(board_tile.uid == GS.machines[0]["uid"] and bowl_tile.uid == GS.machines[1]["uid"] and grid.tiles[2].uid == -1,
@@ -755,11 +758,12 @@ func _test_screen() -> void:
 	check(dock.kinds == ["fruit_stall", "vegetable_stall"] and dock.tiles.size() == 2, "two stalls in the dock (%s, level %d)" % [str(dock.kinds), GS.level])
 	check(dock.current_kind() == "fruit_stall" and dock.tiles[0].visible and not dock.tiles[1].visible, "one stall shows at a time")
 	var screen_w := float(ProjectSettings.get_setting("display/window/size/viewport_width"))
-	check(dock.get_global_rect().end.y <= _main._bin.get_global_rect().position.y
-			and _main._bin.get_global_rect().end.x <= grid.get_global_rect().position.x + 1.0
-			and dock.get_global_rect().end.x <= grid.get_global_rect().position.x,
-			"the stall sits over the compost bin, the station grid beside them")
-	check(grid.tiles[0].size.x >= 130.0, "station slots are at least 130 wide, got %d" % grid.tiles[0].size.x)
+	check(dock.get_global_rect().end.x <= grid.get_global_rect().position.x
+			and grid.get_global_rect().end.x <= _main._bin.get_global_rect().position.x + 1.0
+			and grid.get_global_rect().end.x <= _main._market_button.get_global_rect().position.x + 1.0,
+			"the stall, the row of stations, then the buttons and compost bin stacked on the right")
+	check(grid.tiles[0].size.x >= 115.0, "station slots are at least 115 wide, got %d" % grid.tiles[0].size.x)
+	check(_main._cells[0].size.x >= 140.0, "the board reaches across the screen, cells %d wide" % _main._cells[0].size.x)
 	# A drag that never becomes a swipe takes nothing out of the stall
 	var still: Array = GS.board.duplicate()
 	var p := _point(dock.current_tile())

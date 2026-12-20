@@ -16,7 +16,7 @@ const MenuButtonScript := preload("res://scripts/menu_button.gd")
 const GuideScript := preload("res://scripts/guide.gd")
 const Picto := preload("res://scripts/picto.gd")
 
-const CELL_SIZE := 124
+const CELL_SIZE := 142
 const MAX_SEATS := 7   # 6 customers, plus the guide's extra one while it runs
 const INK := Color("1f3a56")
 const BROWN := Color("4a2c1a")       # the dark brown outline and text of the glossy look
@@ -28,6 +28,8 @@ const PILL_ICON := 80.0
 const PANEL_WIDTH := 1040.0
 const CLOSE_SIDE := 104.0
 const TILE_SIDE := 196.0
+const DOCK_HEIGHT := 372.0
+const SIDE_BUTTON := 92.0
 const MARKET_CARD := Vector2(286, 390)    # one card in the market's rows of three              # the big tiles in item, dish and station panels
 const CLIP_SIZE := Vector2(66, 205)   # the frame's red side clip, at its own size
 const SOFT := Color("8a6a4f")        # quieter brown text in panels
@@ -77,7 +79,7 @@ func _ready() -> void:
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right"]:
-		margin.add_theme_constant_override("margin_" + side, 30)
+		margin.add_theme_constant_override("margin_" + side, 14)
 	margin.add_theme_constant_override("margin_top", 76)  # clear of the phone's status bar
 	margin.add_theme_constant_override("margin_bottom", 40)
 	add_child(margin)
@@ -93,7 +95,6 @@ func _ready() -> void:
 	column.add_child(sky)
 	column.add_child(_build_customers())
 	column.add_child(_build_board())
-	column.add_child(_build_info_row())
 	column.add_child(_build_dock())
 
 	_fx = Control.new()
@@ -174,6 +175,26 @@ func _build_top_bar() -> Control:
 	_level_number.add_theme_color_override("font_outline_color", Color("1d4f80"))
 	badge.add_child(_level_number)
 	level.add_child(badge)
+	# Level-up rewards wait behind a gift on the level badge, with how many
+	_rewards_button = TextureButton.new()
+	_rewards_button.texture_normal = Juice.texture("gift_box")
+	_rewards_button.ignore_texture_size = true
+	_rewards_button.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	_rewards_button.size = Vector2(78, 78)
+	_rewards_button.position = Vector2(60, 40)
+	_rewards_button.pressed.connect(func(): _show_rewards())
+	var count_disc := Panel.new()
+	count_disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	count_disc.add_theme_stylebox_override("panel", UiKit.box(Color("e2402f"), 20, 0, 3, Color.WHITE))
+	count_disc.size = Vector2(40, 40)
+	count_disc.position = Vector2(50, -8)
+	_rewards_count = UiKit.label("", 26, Color.WHITE, true)
+	_rewards_count.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_rewards_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rewards_count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	count_disc.add_child(_rewards_count)
+	_rewards_button.add_child(count_disc)
+	level.add_child(_rewards_button)
 	bar.add_child(level)
 
 	_coins_button = _resource_pill("coin")
@@ -281,20 +302,54 @@ func _build_dock() -> Control:
 	# station grid of machines, then the compost bin.
 	# The stall sits over the compost bin on the left; the station grid takes
 	# the rest of the width, so its slots are big enough for a thumb.
+	# The stall on the left, the stations in one row of five in the middle,
+	# and the market, Organize, workshop and compost bin stacked on the right.
 	var dock := HBoxContainer.new()
 	dock.add_theme_constant_override("separation", 10)
-	var left := VBoxContainer.new()
-	left.add_theme_constant_override("separation", 8)
-	dock.add_child(left)
+	dock.custom_minimum_size = Vector2(0, DOCK_HEIGHT)
 	_stall_dock = StallDockScript.new()
 	_stall_dock.info_target = _show_shop_info
-	left.add_child(_stall_dock)
-	_bin = CompostBinScript.new()
-	left.add_child(_bin)
+	dock.add_child(_stall_dock)
 	_grid = StationGridScript.new()
 	_grid.opened.connect(_show_machine)
 	dock.add_child(_grid)
+	dock.add_child(_build_side_buttons())
+	# The item ribbon is gone from the screen; tapping a selected item again
+	# opens its panel. It stays built (hidden) for the guide's and tests' use.
+	_info = InfoStripScript.new()
+	_info.info_requested.connect(_show_item)
+	_info.visible = false
+	add_child(_info)
 	return dock
+
+
+func _build_side_buttons() -> Control:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	_market_button = _round_button("button_market", _show_market)
+	column.add_child(_market_button)
+	var organize := _round_button("organize_basket", func():
+		_select(-1)
+		GameState.organize())
+	var glow := Control.new()   # a soft gold glow that breathes behind the basket
+	glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	glow.show_behind_parent = true
+	glow.draw.connect(func():
+		var a := 0.22 + 0.12 * sin(Time.get_ticks_msec() / 400.0)
+		for k in 4:
+			glow.draw_circle(glow.size / 2.0, 26.0 + k * 8.0, Color(1.0, 0.85, 0.3, a / (k + 1.5))))
+	organize.add_child(glow)
+	_organize_glow = glow
+	column.add_child(organize)
+	_workshop_button = _round_button("button_workshop", func(): _show_workshop())
+	column.add_child(_workshop_button)
+	_bin = CompostBinScript.new()
+	column.add_child(_bin)
+	_refresh_rewards_button()
+	GameState.changed.connect(_refresh_rewards_button)
+	return column
 
 
 ## Stalls or machines were added, merged or moved: the dock follows.
@@ -314,50 +369,6 @@ func _stall_uids() -> Array:
 	return GameState.stalls.map(func(s): return int(s["uid"]))
 
 
-## Under the board: the item info ribbon, and the Organize basket that lines
-## matching items up side by side.
-func _build_info_row() -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	_info = InfoStripScript.new()
-	_info.info_requested.connect(_show_item)
-	row.add_child(_info)
-	var organize := TextureButton.new()
-	organize.texture_normal = Juice.texture("organize_basket")
-	organize.ignore_texture_size = true
-	organize.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	organize.custom_minimum_size = Vector2(124, 112)
-	organize.pressed.connect(func():
-		organize.pivot_offset = organize.size / 2.0
-		organize.scale = Vector2(0.85, 0.85)
-		organize.create_tween().tween_property(organize, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK)
-		_select(-1)
-		GameState.organize())
-	var glow := Control.new()   # a soft gold glow that breathes behind the basket
-	glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	glow.show_behind_parent = true
-	glow.draw.connect(func():
-		var a := 0.22 + 0.12 * sin(Time.get_ticks_msec() / 400.0)
-		for k in 4:
-			glow.draw_circle(glow.size / 2.0, 30.0 + k * 9.0, Color(1.0, 0.85, 0.3, a / (k + 1.5))))
-	organize.add_child(glow)
-	row.add_child(organize)
-	_organize_glow = glow
-	_market_button = _round_button("button_market", _show_market)
-	row.add_child(_market_button)
-	_workshop_button = _round_button("button_workshop", func(): _show_workshop())
-	row.add_child(_workshop_button)
-	_rewards_button = _round_button("gift_box", func(): _show_rewards())
-	_rewards_count = UiKit.label("", 26, Color.WHITE, true)
-	_rewards_count.position = Vector2(60, -8)
-	_rewards_button.add_child(_rewards_count)
-	row.add_child(_rewards_button)
-	_refresh_rewards_button()
-	GameState.changed.connect(_refresh_rewards_button)
-	return row
-
-
 ## The gift button shows only while level-up rewards wait, with how many.
 func _refresh_rewards_button() -> void:
 	if not is_instance_valid(_rewards_button):
@@ -373,7 +384,7 @@ func _round_button(art: String, on_press: Callable) -> TextureButton:
 	button.texture_normal = Juice.texture(art)
 	button.ignore_texture_size = true
 	button.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	button.custom_minimum_size = Vector2(112, 112)
+	button.custom_minimum_size = Vector2(SIDE_BUTTON, SIDE_BUTTON - 6)
 	button.pressed.connect(func():
 		button.pivot_offset = button.size / 2.0
 		button.scale = Vector2(0.85, 0.85)
