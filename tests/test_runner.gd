@@ -65,9 +65,8 @@ func count_on_board(id: String) -> int:
 
 # --- Data ------------------------------------------------------------------
 
-## The fresh cheese chain and its dishes: pictures still to come.
-const AWAITING_ART := ["cream_cheese", "feta", "ricotta", "goat_cheese", "brie",
-		"greek_salad", "goat_cheese_salad", "baked_brie", "cheesecake"]
+## Pictures still to come (none right now).
+const AWAITING_ART: Array = []
 
 
 func _test_data() -> void:

@@ -16,7 +16,7 @@ To try it on an Android phone, use **Project > Export** with an Android preset. 
 
 ## What's in the game
 
-The replanned food list from the design plan: 7 kinds of stall (each with a main and a side chain, 81 ingredients), 10 stations, 17 prep items and 74 dishes. Every picture is drawn except the Dairy's fresh cheese chain and its 4 dishes (sheet 8, `assets/source_sheets/food_8_fresh_cheese.json`), which show placeholders for now. Stalls and stations are built from parts and merged in the workshop, and bolts, earned by levelling up, buy the bigger parts. The numbers are the economy sheet's starting values, to tune later.
+The replanned food list from the design plan: 7 kinds of stall (each with a main and a side chain, 81 ingredients), 10 stations, 17 prep items and 74 dishes. Every picture is drawn (the fresh cheese chain and its 4 dishes are sheet 8). Stalls and stations are built from parts and merged in the workshop, and bolts, earned by levelling up, buy the bigger parts. The numbers are the economy sheet's starting values, to tune later.
 
 In the game, what the code calls machines are called stations.
 
