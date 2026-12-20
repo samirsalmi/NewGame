@@ -221,8 +221,8 @@ static func _with_number(icon: Control, number: String, side: float, colour: Col
 	return pair
 
 
-## The recipe of a prep item or dish as pictures: ingredients, the machine,
-## the result. With `marks`, each ingredient shows whether you have it now.
+## The recipe of a prep item or dish as pictures, in full: ingredients, the
+## machine, the result. (Only chains hide what the player hasn't reached.) With `marks`, each ingredient shows whether you have it now.
 static func recipe(dish_id: String, marks := false, with_station := true) -> Array:
 	var dish: Dictionary = GameData.entry(dish_id)
 	var counts: Dictionary = GameState.holdings() if marks else {}
@@ -230,9 +230,7 @@ static func recipe(dish_id: String, marks := false, with_station := true) -> Arr
 	for ingredient in dish["ingredients"]:
 		if not tokens.is_empty():
 			tokens.append("+")
-		if GameState.seen_state(ingredient) != "found":
-			tokens.append("shadow:" + ingredient)
-		elif marks:
+		if marks:
 			tokens.append(("have:" if counts.get(ingredient, 0) > 0 else "need:") + ingredient)
 		else:
 			tokens.append(ingredient)
@@ -240,7 +238,7 @@ static func recipe(dish_id: String, marks := false, with_station := true) -> Arr
 		tokens.append_array([">", "station:" + str(dish["machine"]), ">"])
 	else:
 		tokens.append("=")
-	tokens.append(seen(dish_id))
+	tokens.append(dish_id)
 	return tokens
 
 

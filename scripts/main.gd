@@ -37,6 +37,8 @@ var _bin: Control
 var _stall_dock: Control         # one stall at a time; swipe sideways for the kind, up or down for copies
 var _grid: Control               # the station grid of machines
 var _market_button: TextureButton
+var _rewards_button: TextureButton
+var _rewards_count: Label
 var _workshop_button: TextureButton
 var _info: Control
 var _selected := -1             # the board cell whose item is selected, or -1
@@ -313,7 +315,7 @@ func _build_info_row() -> Control:
 	organize.texture_normal = Juice.texture("organize_basket")
 	organize.ignore_texture_size = true
 	organize.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	organize.custom_minimum_size = Vector2(124, 104)
+	organize.custom_minimum_size = Vector2(108, 96)
 	organize.pressed.connect(func():
 		organize.pivot_offset = organize.size / 2.0
 		organize.scale = Vector2(0.85, 0.85)
@@ -335,7 +337,23 @@ func _build_info_row() -> Control:
 	row.add_child(_market_button)
 	_workshop_button = _round_button("button_workshop", func(): _show_workshop())
 	row.add_child(_workshop_button)
+	_rewards_button = _round_button("gift_box", func(): _show_rewards())
+	_rewards_count = UiKit.label("", 26, Color.WHITE, true)
+	_rewards_count.position = Vector2(60, -8)
+	_rewards_button.add_child(_rewards_count)
+	row.add_child(_rewards_button)
+	_refresh_rewards_button()
+	GameState.changed.connect(_refresh_rewards_button)
 	return row
+
+
+## The gift button shows only while level-up rewards wait, with how many.
+func _refresh_rewards_button() -> void:
+	if not is_instance_valid(_rewards_button):
+		return
+	var n := GameState.rewards.size()
+	_rewards_button.visible = n > 0
+	_rewards_count.text = str(n)
 
 
 ## A round honey-wood picture button (the market and the workshop).
@@ -344,7 +362,7 @@ func _round_button(art: String, on_press: Callable) -> TextureButton:
 	button.texture_normal = Juice.texture(art)
 	button.ignore_texture_size = true
 	button.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	button.custom_minimum_size = Vector2(104, 104)
+	button.custom_minimum_size = Vector2(94, 96)
 	button.pressed.connect(func():
 		button.pivot_offset = button.size / 2.0
 		button.scale = Vector2(0.85, 0.85)
@@ -920,8 +938,9 @@ func _show_recipes(kind: String, machine_level := 1) -> void:
 		var machine_ok := machine_level >= int(recipe["machine_level"])
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 14)
+		var known := level_ok and machine_ok and GameState.recipe_known(recipe)
 		var tokens: Array
-		if level_ok and machine_ok:
+		if known:
 			tokens = Picto.recipe(recipe["id"], false, false)
 		else:
 			# Not reached yet: no pictures, only how many ingredients
@@ -938,6 +957,8 @@ func _show_recipes(kind: String, machine_level := 1) -> void:
 			tail_tokens = ["lock", "level:%d" % int(recipe["unlock_level"])]
 		elif not machine_ok:
 			tail_tokens = ["lock", "machine:%s:%d" % [kind, int(recipe["machine_level"])]]
+		elif not known:
+			tail_tokens = ["lock"]
 		elif GameData.is_dish(recipe["id"]):
 			tail_tokens = ["coin:%d" % int(recipe["price"])]
 		else:
@@ -1351,8 +1372,9 @@ func _show_buy_cell() -> void:
 	_open_panel("Board cell", body)
 
 
-func _on_leveled_up(level: int, unlocks: Array, gift_coins: int, gift_energy: int, gift_bolts := 0) -> void:
+func _on_leveled_up(level: int, unlocks: Array, _gift_coins: int, _gift_energy: int, _gift_bolts := 0) -> void:
 	_confetti()
+	_refresh_rewards_button()
 	var build := func():
 		var body := VBoxContainer.new()
 		body.add_theme_constant_override("separation", 16)
@@ -1365,28 +1387,55 @@ func _on_leveled_up(level: int, unlocks: Array, gift_coins: int, gift_energy: in
 				news.add_child(_label(str(line), 32))
 		if not unlocks.is_empty():
 			body.add_child(_card(news))
-		var gift := HBoxContainer.new()
-		gift.alignment = BoxContainer.ALIGNMENT_CENTER
-		gift.add_theme_constant_override("separation", 14)
-		gift.add_child(GlyphScript.new("coin", 64.0))
-		gift.add_child(_title("+%d" % gift_coins, 40, GOLD, false))
-		var spacer := Control.new()
-		spacer.custom_minimum_size = Vector2(20, 0)
-		gift.add_child(spacer)
-		gift.add_child(GlyphScript.new("energy", 64.0))
-		gift.add_child(_title("+%d" % gift_energy, 40, GOLD, false))
-		if gift_bolts > 0:
-			var gap := Control.new()
-			gap.custom_minimum_size = Vector2(20, 0)
-			gift.add_child(gap)
-			gift.add_child(GlyphScript.new("bolt", 64.0))
-			gift.add_child(_title("+%d" % gift_bolts, 40, GOLD, false))
-		body.add_child(gift)
+		var claim := Button.new()
+		claim.name = "ClaimRewards"
+		UiKit.style_button(claim, "green", 34, 40)
+		claim.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		claim.custom_minimum_size = Vector2(240, 110)
+		var gift := Juice.picture("gift_box", Vector2(90, 90))
+		gift.set_anchors_preset(Control.PRESET_CENTER)
+		gift.offset_left = -45
+		gift.offset_right = 45
+		gift.offset_top = -48
+		gift.offset_bottom = 42
+		gift.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		claim.add_child(gift)
+		claim.pressed.connect(func(): _show_rewards())
+		body.add_child(claim)
 		_open_panel("Level %d!" % level, body)
 	if _overlay:
 		_panel_queue.append(build)
 	else:
 		build.call()
+
+
+## The rewards panel: every level-up gift waiting, each with its own Claim
+## button. What isn't claimed stays for later, behind the gift button.
+func _show_rewards() -> void:
+	if GameState.rewards.is_empty():
+		_close_panel()
+		return
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 14)
+	for k in GameState.rewards.size():
+		var r: Dictionary = GameState.rewards[k]
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 16)
+		var pic := Picto.row(GameState.reward_tokens(r), 84.0, GOLD)
+		pic.alignment = BoxContainer.ALIGNMENT_BEGIN
+		pic.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(pic)
+		var button := _merge_button(func():
+			GameState.claim_reward(k)
+			_sparkle_at(row.get_global_rect().get_center())
+			_show_rewards(), "Claim")
+		row.add_child(button)
+		body.add_child(_card(row, 16))
+	_open_panel("Rewards", body)
+
+
+func _sparkle_at(at: Vector2) -> void:
+	Juice.sparkle_burst(_fx, at, 10, 140.0, 50.0)
 
 
 # --- The first-sale guide ------------------------------------------------------

@@ -9,14 +9,14 @@ Burger toppings | Cutting board | Tomato, Onion, Cabbage | 1 | 10 | 10 s
 Skewer vegetables | Cutting board | Bell pepper, Onion, Pumpkin | 2 | 15 | 12 s
 Fruit chunks | Cutting board | Watermelon, Apple, Banana | 1 | 20 | 8 s
 Salsa mix | Cutting board | Tomato, Onion | 1 | 22 | 8 s
-Burger mix | Mixing bowl | Beef mince, Onion, Black pepper | 1 | 10 | 30 s
-Frying batter | Mixing bowl | Flour, Egg, Salt | 1 | 12 | 15 s
+Burger mix | Mixing bowl | Beef mince, Onion, Black pepper | 1 | 9 | 30 s
+Frying batter | Mixing bowl | Flour, Egg, Salt | 1 | 13 | 15 s
 Pancake batter | Mixing bowl | Flour, Egg, Milk | 1 | 13 | 20 s
-Bread dough | Mixing bowl | Flour, Salt | 1 | 16 | 20 s
+Bread dough | Mixing bowl | Flour, Salt | 1 | 17 | 20 s
 Whipped cream | Mixing bowl | Cream, Sugar | 1 | 24 | 15 s
 Cookie dough | Mixing bowl | Flour, Sugar, Butter | 1 | 26 | 25 s
 Cake batter | Mixing bowl | Flour, Sugar, Egg, Butter | 2 | 36 | 45 s
-Ice cream base | Mixing bowl | Milk, Cream, Sugar | 2 | 40 | 40 s
+Ice cream base | Mixing bowl | Milk, Cream, Sugar | 2 | 32 | 40 s
 
 Dishes (74), by machine. Prep items are in italics.
 Salad bowl
@@ -47,7 +47,7 @@ Seafood paella | Rice + Shrimp + Mussels + Saffron + Bell pepper | 5 | 65 | 45 m
 
 Grill
 Dish | Ingredients | Machine level | Player level | Time at level 1 | Price
-Lamb kebabs | Lamb cubes + Yogurt + Parsley | 1 | 7 | 2 min | 300
+Lamb kebabs | Lamb cubes + Yogurt + Parsley | 1 | 6 | 2 min | 300
 Cheeseburger | Burger mix + Burger toppings + Cheddar | 1 | 10 | 3 min | 435
 Grilled sardines | Sardine + Lemon + Parsley | 1 | 14 | 1 min | 82
 Chicken skewers | Chicken breast + Skewer vegetables + Garlic | 1 | 15 | 7 min | 855
@@ -60,9 +60,9 @@ Grilled lobster | Lobster + Butter + Parsley + Lemon + Asparagus | 5 | 70 | 2 h 
 
 Fryer
 Dish | Ingredients | Machine level | Player level | Time at level 1 | Price
-French fries | Potato wedges + Salt | 1 | 12 | 15 s | 22
-Fried chicken | Chicken breast + Frying batter + Black pepper | 1 | 12 | 30 s | 180
-Onion rings | Onion + Frying batter | 1 | 13 | 15 s | 43
+French fries | Potato wedges + Salt | 1 | 13 | 15 s | 22
+Fried chicken | Chicken breast + Frying batter + Black pepper | 1 | 13 | 30 s | 180
+Onion rings | Onion + Frying batter | 1 | 14 | 15 s | 43
 Fried calamari | Squid + Frying batter + Lemon | 2 | 16 | 45 s | 205
 Fish and chips | Cod + Frying batter + Potato wedges | 2 | 17 | 2 min | 470
 Sugar doughnuts | Bread dough + Sugar | 1 | 25 | 15 s | 68
@@ -70,8 +70,8 @@ Apple fritters | Frying batter + Apple + Cinnamon | 2 | 31 | 30 s | 160
 
 Oven
 Dish | Ingredients | Machine level | Player level | Time at level 1 | Price
-Roast chicken | Whole chicken + Soup vegetables + Rosemary + Garlic | 1 | 16 | 5 min | 455
-Roast potatoes | Potato wedges + Rosemary + Salt | 1 | 16 | 2 min | 105
+Roast chicken | Whole chicken + Soup vegetables + Rosemary + Garlic | 1 | 17 | 5 min | 455
+Roast potatoes | Potato wedges + Rosemary + Salt | 1 | 17 | 2 min | 105
 Bread loaf | Bread dough | 1 | 18 | 2 min | 28
 Margherita pizza | Bread dough + Tomato + Mozzarella + Basil | 2 | 21 | 10 min | 615
 Lasagne | Pasta + Beef mince + Tomato + Ricotta | 2 | 24 | 15 min | 900
@@ -89,29 +89,29 @@ Roast leg of lamb | Leg of lamb + Potato wedges + Rosemary + Garlic | 4 | 48 | 1
 
 Coffee machine
 Dish | Ingredients | Machine level | Player level | Time at level 1 | Price
-Espresso | Coffee beans | 1 | 18 | 5 s | 30
-Cup of tea | Tea leaves | 1 | 18 | 5 s | 30
-Cappuccino | Bag of beans + Milk | 1 | 19 | 20 s | 140
-Mint tea | Green tea + Mint + Sugar | 1 | 20 | 15 s | 120
+Espresso | Coffee beans | 1 | 21 | 5 s | 30
+Cup of tea | Tea leaves | 1 | 21 | 5 s | 30
+Cappuccino | Bag of beans + Milk | 1 | 22 | 20 s | 140
+Mint tea | Green tea + Mint + Sugar | 1 | 23 | 15 s | 120
 Hot chocolate | Milk + Cocoa powder + Whipped cream | 2 | 30 | 30 s | 190
 Matcha latte | Matcha + Milk + Sugar | 3 | 40 | 2 min | 490
 Vanilla latte | Coffee tin + Milk + Vanilla | 4 | 49 | 10 min | 1,460
 
 Juicer
 Dish | Ingredients | Machine level | Player level | Time at level 1 | Price
-Apple juice | Apple | 1 | 19 | 5 s | 26
-Apple and carrot juice | Apple + Carrot | 1 | 20 | 5 s | 53
-Orange juice | Orange | 1 | 23 | 20 s | 115
-Banana milkshake | Banana + Milk | 1 | 25 | 10 s | 65
-Lemonade | Lemon + Sugar + Mint | 1 | 27 | 10 s | 71
+Apple juice | Apple | 1 | 25 | 5 s | 26
+Apple and carrot juice | Apple + Carrot | 1 | 25 | 5 s | 53
+Orange juice | Orange | 1 | 26 | 20 s | 115
+Banana milkshake | Banana + Milk | 1 | 27 | 10 s | 65
+Lemonade | Lemon + Sugar + Mint | 1 | 28 | 10 s | 71
 Strawberry smoothie | Strawberry + Yogurt + Banana | 2 | 36 | 2 min | 400
 Mango lassi | Mango + Yogurt + Sugar | 2 | 47 | 4 min | 715
 Raspberry and mango smoothie | Raspberries + Mango + Yogurt | 3 | 58 | 30 min | 2,420
 
 Ice cream maker
 Dish | Ingredients | Machine level | Player level | Time at level 1 | Price
-Vanilla ice cream | Ice cream base + Vanilla | 1 | 40 | 1 min 30 s | 225
-Strawberry ice cream | Ice cream base + Strawberry | 1 | 41 | 3 min | 335
+Vanilla ice cream | Ice cream base + Vanilla | 1 | 32 | 1 min 30 s | 225
+Strawberry ice cream | Ice cream base + Strawberry | 1 | 33 | 3 min | 335
 Mango sorbet | Mango + Sugar + Lemon | 2 | 44 | 7 min | 710
 Chocolate ice cream | Ice cream base + Cocoa powder | 2 | 46 | 1 min | 190
 Pistachio ice cream | Ice cream base + Pistachios | 3 | 50 | 2 min | 260

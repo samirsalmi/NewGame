@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b0k6pd4xu5mmp"
-path="res://.godot/imported/gift_box.png-fa2538813505608e5685ab80d3bc780c.ctex"
+uid="uid://bwrcua21o715j"
+path="res://.godot/imported/gift_box.png-18e85addadc856637e0d904cf119260d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/unused/generators/gift_box.png"
-dest_files=["res://.godot/imported/gift_box.png-fa2538813505608e5685ab80d3bc780c.ctex"]
+source_file="res://assets/ui/juice/gift_box.png"
+dest_files=["res://.godot/imported/gift_box.png-18e85addadc856637e0d904cf119260d.ctex"]
 
 [params]
 

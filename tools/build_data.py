@@ -70,7 +70,7 @@ SHOPS = [
     ("dairy", "Dairy", "Dairy", 6, "milk_and_cheese", "fresh_cheese"),
     ("grocer", "Grocer", "Grocer", 9, "pantry", "spices"),
     ("fishmonger", "Fishmonger", "Fish", 14, "fish", "seafood"),
-    ("cafe", "Café supplier", "Café", 18, "coffee", "tea"),
+    ("cafe", "Café supplier", "Café", 20, "coffee", "tea"),
 ]
 
 # machine id, name, first copy coins, pace, shortest time (s), first part,

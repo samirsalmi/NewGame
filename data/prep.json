@@ -139,7 +139,7 @@
       "black_pepper"
     ],
     "machine_level": 1,
-    "unlock_level": 10,
+    "unlock_level": 9,
     "seconds": 30,
     "sprite": "prep/burger_mix.png",
     "value": 27.5
@@ -154,7 +154,7 @@
       "salt"
     ],
     "machine_level": 1,
-    "unlock_level": 12,
+    "unlock_level": 13,
     "seconds": 15,
     "sprite": "prep/frying_batter.png",
     "value": 13.3
@@ -183,7 +183,7 @@
       "salt"
     ],
     "machine_level": 1,
-    "unlock_level": 16,
+    "unlock_level": 17,
     "seconds": 20,
     "sprite": "prep/bread_dough.png",
     "value": 9.3
@@ -243,7 +243,7 @@
       "sugar"
     ],
     "machine_level": 2,
-    "unlock_level": 40,
+    "unlock_level": 32,
     "seconds": 40,
     "sprite": "prep/ice_cream_base.png",
     "value": 29.46

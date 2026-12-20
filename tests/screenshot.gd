@@ -73,6 +73,11 @@ func _ready() -> void:
 					main._thumbs_up(main._cards[0].order_centre())
 				"shop": main._show_shop_info(GS.stalls[1]["uid"])
 				"level": main._on_leveled_up(6, GS.unlocks_at(6), 60, 20, 8)
+				"rewards":
+					GS.rewards = [{"kind": "coins", "n": 60}, {"kind": "energy", "n": 20}, {"kind": "bolts", "n": 8},
+							{"kind": "stall", "id": "dairy"}, {"kind": "part", "id": "iron_bars", "n": 2}]
+					main._refresh_rewards_button()
+					main._show_rewards()
 			for k in 30:
 				await get_tree().process_frame
 	await RenderingServer.frame_post_draw

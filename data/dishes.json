@@ -312,7 +312,7 @@
       "parsley"
     ],
     "machine_level": 1,
-    "unlock_level": 7,
+    "unlock_level": 6,
     "seconds": 120,
     "price": 300,
     "sprite": "dishes/lamb_kebabs.png"
@@ -466,7 +466,7 @@
       "salt"
     ],
     "machine_level": 1,
-    "unlock_level": 12,
+    "unlock_level": 13,
     "seconds": 15,
     "price": 22,
     "sprite": "dishes/french_fries.png"
@@ -481,7 +481,7 @@
       "black_pepper"
     ],
     "machine_level": 1,
-    "unlock_level": 12,
+    "unlock_level": 13,
     "seconds": 30,
     "price": 180,
     "sprite": "dishes/fried_chicken.png"
@@ -495,7 +495,7 @@
       "frying_batter"
     ],
     "machine_level": 1,
-    "unlock_level": 13,
+    "unlock_level": 14,
     "seconds": 15,
     "price": 43,
     "sprite": "dishes/onion_rings.png"
@@ -570,7 +570,7 @@
       "garlic"
     ],
     "machine_level": 1,
-    "unlock_level": 16,
+    "unlock_level": 17,
     "seconds": 300,
     "price": 455,
     "sprite": "dishes/roast_chicken.png"
@@ -585,7 +585,7 @@
       "salt"
     ],
     "machine_level": 1,
-    "unlock_level": 16,
+    "unlock_level": 17,
     "seconds": 120,
     "price": 105,
     "sprite": "dishes/roast_potatoes.png"
@@ -809,7 +809,7 @@
       "coffee_beans"
     ],
     "machine_level": 1,
-    "unlock_level": 18,
+    "unlock_level": 21,
     "seconds": 5,
     "price": 30,
     "sprite": "dishes/espresso.png"
@@ -822,7 +822,7 @@
       "tea_leaves"
     ],
     "machine_level": 1,
-    "unlock_level": 18,
+    "unlock_level": 21,
     "seconds": 5,
     "price": 30,
     "sprite": "dishes/cup_of_tea.png"
@@ -836,7 +836,7 @@
       "milk"
     ],
     "machine_level": 1,
-    "unlock_level": 19,
+    "unlock_level": 22,
     "seconds": 20,
     "price": 140,
     "sprite": "dishes/cappuccino.png"
@@ -851,7 +851,7 @@
       "sugar"
     ],
     "machine_level": 1,
-    "unlock_level": 20,
+    "unlock_level": 23,
     "seconds": 15,
     "price": 120,
     "sprite": "dishes/mint_tea.png"
@@ -909,7 +909,7 @@
       "apple"
     ],
     "machine_level": 1,
-    "unlock_level": 19,
+    "unlock_level": 25,
     "seconds": 5,
     "price": 26,
     "sprite": "dishes/apple_juice.png"
@@ -923,7 +923,7 @@
       "carrot"
     ],
     "machine_level": 1,
-    "unlock_level": 20,
+    "unlock_level": 25,
     "seconds": 5,
     "price": 53,
     "sprite": "dishes/apple_and_carrot_juice.png"
@@ -936,7 +936,7 @@
       "orange"
     ],
     "machine_level": 1,
-    "unlock_level": 23,
+    "unlock_level": 26,
     "seconds": 20,
     "price": 115,
     "sprite": "dishes/orange_juice.png"
@@ -950,7 +950,7 @@
       "milk"
     ],
     "machine_level": 1,
-    "unlock_level": 25,
+    "unlock_level": 27,
     "seconds": 10,
     "price": 65,
     "sprite": "dishes/banana_milkshake.png"
@@ -965,7 +965,7 @@
       "mint"
     ],
     "machine_level": 1,
-    "unlock_level": 27,
+    "unlock_level": 28,
     "seconds": 10,
     "price": 71,
     "sprite": "dishes/lemonade.png"
@@ -1024,7 +1024,7 @@
       "vanilla"
     ],
     "machine_level": 1,
-    "unlock_level": 40,
+    "unlock_level": 32,
     "seconds": 90,
     "price": 225,
     "sprite": "dishes/vanilla_ice_cream.png"
@@ -1038,7 +1038,7 @@
       "strawberry"
     ],
     "machine_level": 1,
-    "unlock_level": 41,
+    "unlock_level": 33,
     "seconds": 180,
     "price": 335,
     "sprite": "dishes/strawberry_ice_cream.png"

@@ -46,6 +46,7 @@ var packs_day := ""
 var compost_fill := 0            # the compost bin's bar, 0 .. compost_capacity()
 var compost_bags := 0            # full bags waiting to be sold (used on the farm later)
 var guide_done := false          # the first-sale guide was finished or skipped
+var rewards: Array = []          # level-up rewards waiting to be claimed, one by one
 var found: Dictionary = {}       # every item, prep item and dish the player has had (id -> true)
 
 # While the first-sale guide runs (not saved): what each stall kind drops
@@ -122,6 +123,7 @@ func new_game() -> void:
 	compost_bags = 0
 	guide_done = false
 	found = {}
+	rewards = []
 	guide_drops = {}
 	guide_seat = -1
 	_fill_seats()
@@ -145,6 +147,7 @@ func save_game() -> void:
 		"compost_fill": compost_fill, "compost_bags": compost_bags,
 		"guide_done": guide_done,
 		"found": found.keys(),
+		"rewards": rewards,
 	}
 	var file := FileAccess.open(save_path, FileAccess.WRITE)
 	if file == null:
@@ -214,6 +217,10 @@ func load_game() -> bool:
 	compost_fill = int(data.get("compost_fill", 0))
 	compost_bags = int(data.get("compost_bags", 0))
 	guide_done = bool(data.get("guide_done", true))
+	rewards = []
+	for r in data.get("rewards", []):
+		if r is Dictionary and _valid_reward(r):
+			rewards.append(r)
 	found = {}
 	for id in data.get("found", []):
 		if _known(str(id)):
@@ -1304,10 +1311,27 @@ func available_dishes() -> Array:
 	return list
 
 
-## Every prep item a dish needs can be made with the player's machines too.
+## Every prep item a dish needs can be made with the player's stations, and
+## every ingredient comes from a stall the player has.
 func _ingredients_makeable(recipe: Dictionary) -> bool:
 	for id in recipe["ingredients"]:
-		if GameData.is_prep(id) and not can_make(GameData.prep[id]):
+		if GameData.is_prep(id):
+			if not can_make(GameData.prep[id]) or not _ingredients_makeable(GameData.prep[id]):
+				return false
+		elif GameData.is_item(id):
+			var shop: String = GameData.chains[GameData.items[id]["chain"]]["shop"]
+			if not owns_stall_kind(shop):
+				return false
+	return true
+
+
+## A recipe shows in full in the recipe book once its level is reached and the
+## player has had every one of its ingredients.
+func recipe_known(recipe: Dictionary) -> bool:
+	if not recipe_unlocked(recipe):
+		return false
+	for id in recipe["ingredients"]:
+		if not found.has(id) and seen_state(id) != "found":
 			return false
 	return true
 
@@ -1489,21 +1513,75 @@ func _add_xp(amount: int) -> void:
 		var gift_energy := int(rule("level_gift_energy", 20))
 		var gift_coins := int(rule("level_gift_coins_per_level", 10)) * level
 		var gift_bolts := GameData.bolts_for_level(level)
-		energy += gift_energy
-		coins += gift_coins
-		bolts += gift_bolts
-		# A new kind of stall comes with its first stall. A station's first
-		# pieces come the level before it opens and the level it opens, so the
-		# player can merge them into the station just as its recipes unlock.
+		# The gifts wait in the rewards panel for the player to claim one by
+		# one. A new kind of stall comes with its first stall. A station's
+		# first pieces come the level before it opens and the level it opens,
+		# so the player can merge them into the station as its recipes unlock.
+		rewards.append({"kind": "coins", "n": gift_coins})
+		rewards.append({"kind": "energy", "n": gift_energy})
+		if gift_bolts > 0:
+			rewards.append({"kind": "bolts", "n": gift_bolts})
 		for kind in GameData.shop_order:
 			if int(GameData.shops[kind]["unlock_level"]) == level and not owns_stall_kind(kind):
-				_add_stall(kind, 1)
+				rewards.append({"kind": "stall", "id": kind})
 		for kind in GameData.machine_order:
 			var pieces := station_pieces_at(kind, level)
 			if pieces > 0:
-				_give_part(GameData.machine_part(kind, 1), pieces)
+				rewards.append({"kind": "part", "id": GameData.machine_part(kind, 1), "n": pieces})
 		leveled_up.emit(level, unlocks_at(level), gift_coins, gift_energy, gift_bolts)
 	_fill_seats()
+
+
+# --- Level-up rewards ----------------------------------------------------------
+
+func _valid_reward(r: Dictionary) -> bool:
+	match str(r.get("kind", "")):
+		"coins", "energy", "bolts":
+			return int(r.get("n", 0)) > 0
+		"stall":
+			return GameData.shops.has(str(r.get("id", "")))
+		"part":
+			return GameData.parts.has(str(r.get("id", ""))) and int(r.get("n", 0)) > 0
+	return false
+
+
+## The picture tokens for a reward (see picto.gd).
+static func reward_tokens(r: Dictionary) -> Array:
+	match str(r["kind"]):
+		"coins", "energy", "bolts":
+			return ["%s:+%d" % [str(r["kind"]).trim_suffix("s"), int(r["n"])]]
+		"stall":
+			return ["stall:" + str(r["id"]), "t:+1"]
+		"part":
+			return [str(r["id"]), "t:+%d" % int(r["n"])]
+	return []
+
+
+## Gives the player the reward at `index` and takes it off the list.
+func claim_reward(index: int) -> void:
+	if index < 0 or index >= rewards.size():
+		return
+	var r: Dictionary = rewards[index]
+	rewards.remove_at(index)
+	match str(r["kind"]):
+		"coins":
+			coins += int(r["n"])
+		"energy":
+			energy += int(r["n"])
+		"bolts":
+			bolts += int(r["n"])
+		"stall":
+			if not owns_stall_kind(str(r["id"])):
+				_add_stall(str(r["id"]), 1)
+				layout_changed.emit()
+		"part":
+			_give_part(str(r["id"]), int(r["n"]))
+	_changed()
+
+
+func claim_all_rewards() -> void:
+	while not rewards.is_empty():
+		claim_reward(0)
 
 
 ## How many first pieces of a station a level-up to `at_level` gives: some

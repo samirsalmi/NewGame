@@ -76,7 +76,7 @@ func _test_data() -> void:
 			"81 items, 17 prep items, 74 dishes, 10 machines, 7 stalls, 14 chains")
 	check(GD.chain_items["poultry"][0] == "egg" and GD.chain_items["poultry"][1] == "drumstick" and GD.items["egg"]["chain"] == "poultry",
 			"two eggs merge into a drumstick, at the Butcher")
-	check(GD.shops["butcher"]["unlock_level"] == 3 and GD.shops["cafe"]["unlock_level"] == 18, "every stall opens by level 18")
+	check(GD.shops["butcher"]["unlock_level"] == 3 and GD.shops["cafe"]["unlock_level"] == 20, "every stall opens by level 20")
 	for list in [GD.prep, GD.dishes]:
 		for id in list:
 			var r: Dictionary = list[id]
@@ -367,7 +367,7 @@ func _test_workshop() -> void:
 	check(GS.stalls_of("fruit_stall").size() == 2, "level 5 is the top stall level")
 
 	# Machines from parts
-	fresh(19)
+	fresh(25)
 	GS.coins = 10000
 	for k in 4:
 		GS.buy_part("juicer")
@@ -424,10 +424,25 @@ func _test_workshop() -> void:
 	fresh(1)
 	GS.bolts = 0
 	GS._add_xp(GD.xp_to_next(1) + GD.xp_to_next(2) + GD.xp_to_next(3) + GD.xp_to_next(4))
+	check(GS.bolts == 0 and GS.part_count("iron_plate") == 0 and not GS.rewards.is_empty(), "level-up gifts wait to be claimed")
+	var first_reward: Dictionary = GS.rewards[0]
+	var coins_then: int = GS.coins
+	GS.claim_reward(0)
+	check(first_reward["kind"] == "coins" and GS.coins == coins_then + int(first_reward["n"]), "claiming one reward gives just that one")
+	GS.claim_all_rewards()
+	check(GS.rewards.is_empty(), "claiming them all empties the list")
 	check(GS.level == 5 and GS.bolts == 6 + 6 + 7 + 7, "levels 2 to 5 give 6, 6, 7 and 7 bolts, got %d" % GS.bolts)
-	check(GS.part_count("iron_plate") == 4 and GS.part_count("iron_bars") == 0, "the stove's 4 pieces came at levels 2 and 3")
+	check(GS.part_count("iron_plate") == 4 and GS.part_count("iron_bars") == 2, "the stove's 4 pieces came at levels 2 and 3, the grill's first 2 at level 5")
+	# Orders only for dishes whose stalls and stations the player has
+	fresh(4)
+	GS._add_machine("stove", 1)
+	GS.found["chicken_breast"] = true
+	check(not GS.available_dishes().has("chicken_soup"), "no chicken soup orders without a Butcher stall")
+	GS._add_stall("butcher", 1)
+	check(GS.available_dishes().has("chicken_soup"), "with the Butcher and a stove, chicken soup can be ordered")
 	fresh(5)
 	GS._add_xp(GD.xp_to_next(5))
+	GS.claim_all_rewards()
 	check(GS.level == 6 and GS.stalls_of("dairy").size() == 1 and GS.part_count("iron_bars") == 2,
 			"level 6 brings a free dairy stall and 2 grill pieces")
 
@@ -436,8 +451,10 @@ func _test_workshop() -> void:
 	# two the level it opens, and four merge into the station
 	fresh(1)
 	GS._add_xp(GD.xp_to_next(GS.level))
+	GS.claim_all_rewards()
 	check(GS.level == 2 and GS.part_count("iron_plate") == 2 and GS.machines_of("stove").is_empty(), "level 2 gives 2 stove pieces")
 	GS._add_xp(GD.xp_to_next(GS.level))
+	GS.claim_all_rewards()
 	check(GS.level == 3 and GS.part_count("iron_plate") == 4 and GS.stalls_of("butcher").size() == 1,
 			"level 3 gives 2 more and the first Butcher stall")
 	GS.merge_parts("iron_plate")
@@ -481,7 +498,9 @@ func _test_customers() -> void:
 	var energy_before: int = GS.energy
 	GS.serve(1, 7)
 	# 66 XP: 15 for level 2, 25 for level 3, 26 of 35 towards level 4.
-	check(GS.coins == coins_before + 66 + 20 + 30, "salad pays 66 plus the level gifts of 20 and 30, got %d" % (GS.coins - coins_before))
+	check(GS.coins == coins_before + 66, "the salad pays 66, got %d" % (GS.coins - coins_before))
+	GS.claim_all_rewards()
+	check(GS.coins == coins_before + 66 + 20 + 30, "and the claimed level gifts 20 and 30, got %d" % (GS.coins - coins_before))
 	check(GS.level == 3 and GS.xp == 26, "salad's 66 XP gives level 3 and 26 XP, got level %d xp %d" % [GS.level, GS.xp])
 	check(GS.energy == energy_before + 40 and GS.bolts == 12, "two level gifts of 20 energy and 6 bolts")
 
@@ -839,11 +858,15 @@ func _test_pictures() -> void:
 	GS.board[1] = "mango"
 	GS.item_added.emit(1)
 	check(GS.seen_state("apple") == "found" and GS.seen_state("raspberries") == "next", "a higher item counts everything below it as found")
-	check(Picto.recipe("carrot_and_apple_salad")[-1] == "shadow:carrot_and_apple_salad", "a dish never made shows as a shadow")
+	check(Picto.recipe("carrot_and_apple_salad")[-1] == "carrot_and_apple_salad" and not str(Picto.recipe("carrot_and_apple_salad")).contains("shadow"),
+			"a recipe shows in full, even a dish never made")
+	var salad: Dictionary = GD.dishes["carrot_and_apple_salad"]
+	check(not GS.recipe_known(salad), "the recipe book keeps it locked until its ingredients were all made")
 	GS.found["carrot_and_apple_salad"] = true
 	GS.found["carrot"] = true
 	GS.found["carrot_and_apple_sticks"] = true
 	GS.found["lemon"] = true
+	check(GS.recipe_known(salad), "once the sticks and the lemon were made, the recipe book shows it")
 	check(Picto.merge("lemon") == ["lemon", "+", "lemon", "=", "apple"], "a merge reads lemon + lemon = apple")
 	var top: String = GameData.chain_items["fruit"][-1]
 	check(Picto.merge(top)[-1] == "no", "the top of a chain reads item + item, crossed out")

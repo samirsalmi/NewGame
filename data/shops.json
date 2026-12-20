@@ -81,7 +81,7 @@
     "id": "cafe",
     "name": "Café supplier",
     "short_name": "Café",
-    "unlock_level": 18,
+    "unlock_level": 20,
     "chains": [
       "coffee",
       "tea"
