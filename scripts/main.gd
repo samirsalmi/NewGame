@@ -25,13 +25,13 @@ const CREAM := Color("fff4dc")
 const PILL_HEIGHT := 104.0           # the pill art's own height
 const PILL_KNOB := Vector2(51, 50)   # centre of the round knob at the pill art's left end
 const PILL_ICON := 80.0
-const PANEL_WIDTH := 1040.0
+const PANEL_WIDTH := 1050.0
 const CLOSE_SIDE := 104.0
 const TILE_SIDE := 196.0
 const DOCK_HEIGHT := 352.0
 const SQUARE_BUTTON := 132.0
 const SIDE_BUTTON := 92.0
-const MARKET_CARD := Vector2(286, 390)    # one card in the market's rows of three              # the big tiles in item, dish and station panels
+const MARKET_CARD := Vector2(272, 390)    # one card in the market's rows of three              # the big tiles in item, dish and station panels
 const CLIP_SIZE := Vector2(66, 205)   # the frame's red side clip, at its own size
 const SOFT := Color("8a6a4f")        # quieter brown text in panels
 const GOLD := Color("a5650f")        # prices and gifts in panels
@@ -697,8 +697,8 @@ func _open_panel(title: String, body: Control) -> void:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(PANEL_WIDTH, 0)
 	var frame := Juice.box("panel_frame", 100, 50)
-	frame.content_margin_left = 62
-	frame.content_margin_right = 62
+	frame.content_margin_left = 100    # inside the cream, clear of the wood
+	frame.content_margin_right = 100
 	frame.content_margin_top = 112       # room under the title ribbon
 	frame.content_margin_bottom = 96
 	panel.add_theme_stylebox_override("panel", frame)
@@ -854,14 +854,27 @@ func _title(text: String, font_size := 36, color := BROWN, wrap := true) -> Labe
 ## A soft cream card with a honey edge, for one row or section of a panel.
 func _card(content: Control, padding := 20) -> PanelContainer:
 	var card := PanelContainer.new()
-	var style := UiKit.box(Color("fffaee"), 26, 0, 3, Color(HONEY, 0.75))
-	style.shadow_color = Color(BROWN, 0.12)
-	style.shadow_size = 4
-	style.shadow_offset = Vector2(0, 3)
+	var style := _indent_style()
 	UiKit.margins(style, padding, padding * 0.8)
 	card.add_theme_stylebox_override("panel", style)
 	card.add_child(content)
 	return card
+
+
+## A box pressed into the panel: darker than the cream around it, with a
+## shaded top edge and a light lip at the bottom.
+func _indent_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("ecd3a3")
+	style.set_corner_radius_all(24)
+	style.border_width_top = 5
+	style.border_width_left = 3
+	style.border_width_right = 3
+	style.border_width_bottom = 2
+	style.border_color = Color("c3965b")
+	style.border_blend = true
+	style.anti_aliasing = true
+	return style
 
 
 ## A small sunken slot for an item picture in a panel.
@@ -913,7 +926,7 @@ func _show_item(id: String) -> void:
 		# What two of it make, then the chain so far, where it is sold and
 		# what it goes into
 		var merge := Picto.merge(id)
-		body.add_child(_card(Picto.row(merge, Picto.fit_side(merge, 880.0, 120.0), BROWN), 18))
+		body.add_child(_card(Picto.row(merge, Picto.fit_side(merge, 780.0, 120.0), BROWN), 18))
 		body.add_child(_section_title("Chain"))
 		var chain: String = GameData.items[id]["chain"]
 		var tiles: Array = []
@@ -992,8 +1005,11 @@ func _add_used_in(body: VBoxContainer, id: String) -> void:
 ## its corner and a tap (not a scroll) opens what it links to.
 func _link_tile(token: String, on_tap: Callable, highlight := false, side := TILE_SIDE) -> PanelContainer:
 	var tile := PanelContainer.new()
-	var style := UiKit.box(Color("f7e7c6") if not highlight else Color("fff3c4"), 26, 0, 4 if highlight else 2,
+	var style := UiKit.box(Color("fbf0da") if not highlight else Color("fff3c4"), 26, 0, 4 if highlight else 2,
 			Color("e0a526") if highlight else Color(HONEY, 0.55))
+	style.shadow_color = Color(BROWN, 0.18)
+	style.shadow_size = 3
+	style.shadow_offset = Vector2(0, 3)
 	UiKit.margins(style, 14, 14)
 	tile.add_theme_stylebox_override("panel", style)
 	tile.custom_minimum_size = Vector2(side, side)
@@ -1080,7 +1096,7 @@ func _add_station_book(body: VBoxContainer, kind: String, reached: int) -> void:
 			token = "unknown"
 		elif lv == reached + 1:
 			token = "shadow:" + token
-		levels.append(_link_tile(token, Callable(), lv == reached, 160.0))
+		levels.append(_link_tile(token, Callable(), lv == reached, 150.0))
 	body.add_child(_tile_grid(levels, 5))
 	body.add_child(_section_title("Use it to make"))
 	var tiles: Array = []
@@ -1215,7 +1231,7 @@ func _show_recipes(kind: String, machine_level := 1) -> void:
 					tokens.append("+")
 				tokens.append("unknown")
 			tokens.append_array(["=", "unknown"])
-		var line := Picto.row(tokens, Picto.fit_side(tokens, 800.0, 124.0), BROWN)
+		var line := Picto.row(tokens, Picto.fit_side(tokens, 760.0, 124.0), BROWN)
 		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(line)
 		var tail_tokens: Array
@@ -1677,7 +1693,7 @@ func _on_leveled_up(level: int, unlocks: Array, _gift_coins: int, _gift_energy: 
 		news.add_theme_constant_override("separation", 8)
 		for line in unlocks:
 			if line is Array:
-				news.add_child(Picto.row(line, Picto.fit_side(line, 860.0, 90.0), BROWN))
+				news.add_child(Picto.row(line, Picto.fit_side(line, 780.0, 90.0), BROWN))
 			else:
 				news.add_child(_label(str(line), 32))
 		if not unlocks.is_empty():
