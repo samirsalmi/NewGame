@@ -17,6 +17,8 @@ extends RefCounted
 ##   a part id ("planks")        a workshop part's picture
 ##   "have:<id>", "need:<id>"   an ingredient you have (tick) or still need (faded)
 ##   "dim:<id>"                 a faded picture
+##   "shadow:<token>"           a dark shape of any picture: found next, not had yet
+##   "unknown"                  a locked tile with a padlock: not reached yet
 ##   "guest", "bin", "tile", "book", "menu", "market", "workshop"   other game pictures
 ##   "t:<text>"                 a few characters of text (numbers, "4h", "x2")
 ## Use it with preload("res://scripts/picto.gd").
@@ -68,6 +70,16 @@ static func make(token: String, side := 72.0, colour := INK, outlined := false) 
 	var kind := token.get_slice(":", 0)
 	var rest := token.substr(kind.length() + 1) if token.contains(":") else ""
 	match kind:
+		"shadow":
+			var shape := make(rest, side, colour, outlined)
+			shape.material = null
+			shape.modulate = Color(0.16, 0.1, 0.07, 0.55)
+			for child in shape.get_children():
+				if child is CanvasItem:
+					child.visible = false
+			return shape
+		"unknown":
+			return unknown(side)
 		"coin", "energy", "bolt":
 			return _with_number(GlyphScript.new(kind, side * 0.7), rest, side, colour, outlined)
 		"t":
@@ -95,6 +107,8 @@ static func make(token: String, side := 72.0, colour := INK, outlined := false) 
 			return pic
 		"guest":
 			return _art(load("res://assets/customers/guest_1.png"), side, side)
+	if token == "unknown":
+		return unknown(side)
 	if PICTURES.has(token):
 		var tex: Texture2D = Juice.texture(PICTURES[token])
 		var wide := 1.0 if tex == null else clampf(tex.get_width() / float(tex.get_height()), 0.6, 1.6)
@@ -106,6 +120,29 @@ static func make(token: String, side := 72.0, colour := INK, outlined := false) 
 		pic.material = Juice.shine_material()
 		return pic
 	return _number(token, side, colour, outlined)
+
+
+## A tile with a padlock on it: something the player hasn't reached yet.
+static func unknown(side := 72.0) -> Control:
+	var tile := Panel.new()
+	tile.custom_minimum_size = Vector2(side, side)
+	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.add_theme_stylebox_override("panel", UiKit.box(Color("d9c29a"), int(side * 0.2), 0, 2, Color("b8955e")))
+	var padlock := GlyphScript.new("lock", side * 0.5, Color("8a6a45"))
+	padlock.position = Vector2(side * 0.25, side * 0.22)
+	tile.add_child(padlock)
+	return tile
+
+
+## The token to show for an item, prep item or dish: its picture once found,
+## a shadow for the next one, a padlock for the rest.
+static func seen(id: String) -> String:
+	match GameState.seen_state(id):
+		"found":
+			return id
+		"next":
+			return "shadow:" + id
+	return "unknown"
 
 
 ## A picture with a small level shield on its bottom-right corner.
@@ -193,7 +230,9 @@ static func recipe(dish_id: String, marks := false, with_station := true) -> Arr
 	for ingredient in dish["ingredients"]:
 		if not tokens.is_empty():
 			tokens.append("+")
-		if marks:
+		if GameState.seen_state(ingredient) != "found":
+			tokens.append("shadow:" + ingredient)
+		elif marks:
 			tokens.append(("have:" if counts.get(ingredient, 0) > 0 else "need:") + ingredient)
 		else:
 			tokens.append(ingredient)
@@ -201,7 +240,7 @@ static func recipe(dish_id: String, marks := false, with_station := true) -> Arr
 		tokens.append_array([">", "station:" + str(dish["machine"]), ">"])
 	else:
 		tokens.append("=")
-	tokens.append(dish_id)
+	tokens.append(seen(dish_id))
 	return tokens
 
 
@@ -211,7 +250,7 @@ static func merge(item_id: String) -> Array:
 	var next := GameData.next_item(item_id)
 	if next == "":
 		return [item_id, "+", item_id, "no"]
-	return [item_id, "+", item_id, "=", next]
+	return [item_id, "+", item_id, "=", seen(next)]
 
 
 ## The biggest picture size, up to `largest`, at which `tokens` fit in `width`.

@@ -569,7 +569,9 @@ func _test_save_load() -> void:
 	GS.seats[0] = {"order": "tomato", "look": 7}
 	GS.compost_fill = 42
 	GS.compost_bags = 2
+	GS.found["cheddar"] = true
 	GS.save_game()
+	GS.found = {}
 	var stalls_before: Array = GS.stalls.duplicate(true)
 	GS.compost_fill = 0
 	GS.compost_bags = 0
@@ -583,6 +585,7 @@ func _test_save_load() -> void:
 	GS.seats[0] = {"arrive_at": 0.0}
 	check(GS.load_game(), "save loads")
 	check(GS.coins == 321 and GS.level == 4 and GS.bolts == 9, "coins, level and bolts come back")
+	check(GS.found.has("cheddar"), "what the player has found comes back")
 	check(GS.board[3] == "lemon_slaw", "board comes back")
 	check(GS.machines.size() == 2 and GS.machines[0]["contents"] == ["apple"] and GS.machine_running(GS.machines[1]),
 			"machines come back, with what's in them and the running timer")
@@ -787,6 +790,23 @@ const Picto := preload("res://scripts/picto.gd")
 
 func _test_pictures() -> void:
 	section("picture hints")
+	fresh(1)
+	GS.found = {}
+	check(GS.seen_state("watermelon") == "next" and GS.seen_state("lemon") == "locked",
+			"with nothing found, a chain shows its first item as a shadow and the rest locked")
+	GS.board[0] = "watermelon"
+	GS.item_added.emit(0)
+	check(GS.seen_state("watermelon") == "found" and GS.seen_state("lemon") == "next" and GS.seen_state("apple") == "locked",
+			"a watermelon on the board is found, the lemon is the next shadow, the apple stays locked")
+	check(Picto.merge("watermelon") == ["watermelon", "+", "watermelon", "=", "shadow:lemon"], "the merge hint shows the next item as a shadow")
+	GS.board[1] = "mango"
+	GS.item_added.emit(1)
+	check(GS.seen_state("apple") == "found" and GS.seen_state("raspberries") == "next", "a higher item counts everything below it as found")
+	check(Picto.recipe("carrot_and_apple_salad")[-1] == "shadow:carrot_and_apple_salad", "a dish never made shows as a shadow")
+	GS.found["carrot_and_apple_salad"] = true
+	GS.found["carrot"] = true
+	GS.found["carrot_and_apple_sticks"] = true
+	GS.found["lemon"] = true
 	check(Picto.merge("lemon") == ["lemon", "+", "lemon", "=", "apple"], "a merge reads lemon + lemon = apple")
 	var top: String = GameData.chain_items["fruit"][-1]
 	check(Picto.merge(top)[-1] == "no", "the top of a chain reads item + item, crossed out")

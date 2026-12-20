@@ -46,6 +46,7 @@ var packs_day := ""
 var compost_fill := 0            # the compost bin's bar, 0 .. compost_capacity()
 var compost_bags := 0            # full bags waiting to be sold (used on the farm later)
 var guide_done := false          # the first-sale guide was finished or skipped
+var found: Dictionary = {}       # every item, prep item and dish the player has had (id -> true)
 
 # While the first-sale guide runs (not saved): what each stall kind drops
 # next, for free (an empty list means that stall is kept for later in the
@@ -64,6 +65,8 @@ var _layout_dirty := false
 
 func _ready() -> void:
 	rng.randomize()
+	item_added.connect(_note_cell)
+	merged.connect(_note_cell)
 	# The test scene runs with "-- --test-save" so it never touches a real save.
 	if OS.get_cmdline_user_args().has("--test-save"):
 		save_path = "user://test_save.json"
@@ -118,6 +121,7 @@ func new_game() -> void:
 	compost_fill = 0
 	compost_bags = 0
 	guide_done = false
+	found = {}
 	guide_drops = {}
 	guide_seat = -1
 	_fill_seats()
@@ -140,6 +144,7 @@ func save_game() -> void:
 		"packs_bought": packs_bought, "packs_day": packs_day,
 		"compost_fill": compost_fill, "compost_bags": compost_bags,
 		"guide_done": guide_done,
+		"found": found.keys(),
 	}
 	var file := FileAccess.open(save_path, FileAccess.WRITE)
 	if file == null:
@@ -171,6 +176,7 @@ func load_game() -> bool:
 	xp = int(data["xp"])
 	level = int(data["level"])
 	_load_board(data)
+	_find_held()
 	stalls = []
 	for s in data.get("stalls", []):
 		if GameData.shops.has(str(s.get("kind", ""))):
@@ -208,10 +214,61 @@ func load_game() -> bool:
 	compost_fill = int(data.get("compost_fill", 0))
 	compost_bags = int(data.get("compost_bags", 0))
 	guide_done = bool(data.get("guide_done", true))
+	found = {}
+	for id in data.get("found", []):
+		if _known(str(id)):
+			found[str(id)] = true
+	_find_held()
 	_ensure_start_kit()
 	_layout_dirty = false
 	layout_changed.emit()
 	return true
+
+
+# --- What the player has found ------------------------------------------------
+# Chains and recipe books show only what the player has had, the next item of
+# a chain as a shadow, and the rest locked, so what comes next is a surprise.
+
+func _note_cell(index: int) -> void:
+	if index >= 0 and index < board.size():
+		note_found(str(board[index]))
+
+
+func note_found(id: String) -> void:
+	if id != "" and not found.has(id) and _known(id):
+		found[id] = true
+
+
+## Counts everything on the board and in the stations as found (old saves).
+func _find_held() -> void:
+	for id in board:
+		note_found(str(id))
+	for m in machines:
+		for id in m["contents"]:
+			note_found(str(id))
+
+
+## How far the player has got along an item's chain: the index of the highest
+## item found, or -1.
+func chain_reach(chain: String) -> int:
+	var list: Array = GameData.chain_items.get(chain, [])
+	for k in range(list.size() - 1, -1, -1):
+		if found.has(list[k]):
+			return k
+	return -1
+
+
+## "found", "next" (shown as a shadow) or "locked" for an ingredient; "found"
+## or "next" for a prep item or dish (made before or not).
+func seen_state(id: String) -> String:
+	if GameData.is_item(id):
+		var chain: String = GameData.items[id]["chain"]
+		var k: int = GameData.chain_items[chain].find(id)
+		var reach := chain_reach(chain)
+		if k <= reach:
+			return "found"
+		return "next" if k == reach + 1 else "locked"
+	return "found" if found.has(id) else "next"
 
 
 func _known(id: String) -> bool:

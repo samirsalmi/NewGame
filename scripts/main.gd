@@ -755,6 +755,18 @@ func _slot(id: String, side: int, dim := false) -> PanelContainer:
 	return slot
 
 
+## A slot for an item as far as the player knows it: its picture once found,
+## a dark shape for the next one, a padlock for the rest.
+func _seen_slot(id: String, side: int) -> PanelContainer:
+	var token := Picto.seen(id)
+	var slot := PanelContainer.new()
+	var style := UiKit.box(Color("f3e2bf"), 18, 0, 2, Color(HONEY, 0.6))
+	UiKit.margins(style, 4, 4)
+	slot.add_theme_stylebox_override("panel", style)
+	slot.add_child(Picto.make(token, float(side), BROWN))
+	return slot
+
+
 func _picture(id: String, side: int) -> TextureRect:
 	var picture := TextureRect.new()
 	picture.texture = GameData.texture(id) if id != "" else null
@@ -783,7 +795,7 @@ func _show_item(id: String) -> void:
 		lines.add_child(Picto.row(tokens, Picto.fit_side(tokens, 780.0), BROWN))
 	body.add_child(_card(lines, 22))
 	if GameData.is_item(id):
-		# The whole chain, this item lit and the rest faded
+		# The chain so far: found items, the next one as a shadow, the rest locked
 		var chain: String = GameData.items[id]["chain"]
 		var chain_row := HFlowContainer.new()
 		chain_row.alignment = FlowContainer.ALIGNMENT_CENTER
@@ -796,7 +808,7 @@ func _show_item(id: String) -> void:
 				var arrow := GlyphScript.new("arrow", 30.0, SOFT)
 				arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 				chain_row.add_child(arrow)
-			chain_row.add_child(_slot(other, 84, other != id))
+			chain_row.add_child(_seen_slot(other, 84))
 		body.add_child(chain_row)
 	_open_panel(GameData.display_name(id), body)
 
@@ -908,7 +920,16 @@ func _show_recipes(kind: String, machine_level := 1) -> void:
 		var machine_ok := machine_level >= int(recipe["machine_level"])
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 14)
-		var tokens := Picto.recipe(recipe["id"], level_ok and machine_ok, false)
+		var tokens: Array
+		if level_ok and machine_ok:
+			tokens = Picto.recipe(recipe["id"], false, false)
+		else:
+			# Not reached yet: no pictures, only how many ingredients
+			for k in recipe["ingredients"].size():
+				if k > 0:
+					tokens.append("+")
+				tokens.append("unknown")
+			tokens.append_array(["=", "unknown"])
 		var line := Picto.row(tokens, Picto.fit_side(tokens, 540.0, 96.0), BROWN)
 		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(line)
@@ -924,8 +945,6 @@ func _show_recipes(kind: String, machine_level := 1) -> void:
 		var tail := Picto.row(tail_tokens, 60.0, GOLD)
 		tail.custom_minimum_size = Vector2(210, 0)
 		row.add_child(tail)
-		if not (level_ok and machine_ok):
-			line.modulate = Color(0.55, 0.5, 0.5, 0.7)
 		body.add_child(_card(row, 18))
 	_open_panel("Recipes", body)
 
@@ -960,7 +979,7 @@ func _show_shop_info(uid: int) -> void:
 			var part := VBoxContainer.new()
 			part.add_theme_constant_override("separation", 2)
 			var chance := float(odds[k]) * share
-			part.add_child(_slot(list[k], 84, chance <= 0.0))
+			part.add_child(_seen_slot(list[k], 84))
 			var mark := _title("%d%%" % maxi(1, int(round(chance * 100.0))) if chance > 0.0 else " ", 24, GOLD, false)
 			mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			part.add_child(mark)
@@ -1003,7 +1022,7 @@ func _show_market() -> void:
 	for kind in GameData.machine_order:
 		var machine: Dictionary = GameData.machines[kind]
 		if not GameState.machine_kind_unlocked(kind):
-			body.add_child(_card(Picto.row(["station:" + kind, "lock", "level:%d" % int(machine["unlock_level"])], 80.0, SOFT)))
+			body.add_child(_card(Picto.row(["shadow:station:" + kind, "lock", "level:%d" % int(machine["unlock_level"])], 80.0, SOFT)))
 			break   # only the next machine to unlock is shown locked
 		var first := GameData.machine_part(kind, 1)
 		var second := GameData.machine_part(kind, 2)
