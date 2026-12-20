@@ -119,11 +119,11 @@
   "wheel_hours": 4,
   "wheel_prizes": [
     0,
-    5,
     10,
     20,
-    30,
-    50
+    40,
+    60,
+    100
   ],
   "wheel_weights": [
     25,
@@ -133,14 +133,14 @@
     10,
     5
   ],
-  "request_energy": 35,
+  "request_energy": 70,
   "crate_picks": 3,
   "crate_prizes": [
-    "energy:15",
+    "energy:30",
+    "energy:20",
+    "energy:20",
     "energy:10",
     "energy:10",
-    "energy:5",
-    "energy:5",
     "coins:20",
     "coins:10",
     "none",
@@ -161,5 +161,7 @@
     "end_level": 40
   },
   "fillable_customer_share": 0.5,
-  "empty_stall_order_weight": 0.15
+  "empty_stall_order_weight": 0.15,
+  "round_energy_per_point": 4,
+  "round_energy_max": 80
 }

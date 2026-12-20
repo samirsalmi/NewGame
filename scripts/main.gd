@@ -120,6 +120,7 @@ func _ready() -> void:
 	GameState.item_added.connect(func(i: int): _cells[i].pop())
 	GameState.served.connect(_on_served)
 	GameState.seat_left.connect(_shift_cards)
+	GameState.seat_moved.connect(_bring_card_forward)
 	GameState.leveled_up.connect(_on_leveled_up)
 	_rebuild_dock()
 	_refresh()
@@ -577,6 +578,28 @@ func _shift_cards(seat: int) -> void:
 	for card in _cards:
 		if card.seat >= seat:
 			card.slide_in(step, 0.04 * (card.seat - seat))
+
+
+## A customer whose order is ready moved to the front: their card slides in
+## from where they stood, the ones they passed step one place right, and the
+## row scrolls back to its start so they're in view.
+func _bring_card_forward(from: int) -> void:
+	if _cards.is_empty():
+		return
+	var step: float = _cards[0].size.x + float(_cards[0].get_parent().get_theme_constant("separation"))
+	var scroll := _customers_scroll()
+	var front := 0
+	while front < from and GameState.seats[front].has("order") and GameState.board.has(GameState.seats[front]["order"]):
+		front += 1
+	front = maxi(0, front - 1)
+	for card in _cards:
+		if card.seat == front:
+			card.slide_in(step * (from - front))
+		elif card.seat > front and card.seat <= from:
+			card.slide_in(-step)
+	if scroll:
+		scroll.create_tween().tween_property(scroll, "scroll_horizontal", 0, 0.35) \
+				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
 # --- Effects ---------------------------------------------------------------
@@ -1792,14 +1815,31 @@ func _show_fun() -> void:
 	_remember(func(): _show_fun())
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 18)
-	body.add_child(_fun_row(_fun_picture("wheel", 130), "Wheel", ["energy:0-50"], GameState.wheel_ready(),
+	var prizes: Array = GameState.wheel_prizes()
+	body.add_child(_fun_row(_fun_picture("wheel", 130), "Wheel", ["energy:%d-%d" % [prizes.min(), prizes.max()]], GameState.wheel_ready(),
 			GameState.wheel_seconds_left(), "Spin", func(): _go(func(): _show_wheel())))
 	var kind := GameState.fun_kind()
 	var gift: Array = ["energy:+%d" % int(GameState.rule("request_energy", 35))] if kind == "request" else \
-			(["energy:+5-15", "coin:+10-20"] if kind == "crates" else ["energy:+40"])
+			(_crate_gift() if kind == "crates" else ["energy:+%d" % GameState.round_energy(999)])
 	body.add_child(_fun_row(_fun_picture(FUN_ICON[kind], 130), FUN_NAME[kind], gift, GameState.fun_ready(),
 			GameState.fun_seconds_left(), "Play", func(): _go(func(): _start_fun())))
 	_open_panel("Fun", body)
+
+
+## What the crates can hold, as "energy:+10-30" and "coin:+10-20".
+func _crate_gift() -> Array:
+	var ranges := {}
+	for prize in GameState.rule("crate_prizes", []):
+		var bits := str(prize).split(":")
+		if bits.size() == 2:
+			var n := int(bits[1])
+			var r: Array = ranges.get(bits[0], [n, n])
+			ranges[bits[0]] = [mini(r[0], n), maxi(r[1], n)]
+	var out: Array = []
+	for kind in ["energy", "coins"]:
+		if ranges.has(kind):
+			out.append("%s:+%d-%d" % [kind.trim_suffix("s"), ranges[kind][0], ranges[kind][1]])
+	return out
 
 
 func _fun_row(pic: Control, name: String, gift: Array, ready: bool, wait: int, verb: String, play: Callable) -> Control:

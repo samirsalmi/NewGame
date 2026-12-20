@@ -11,6 +11,7 @@ signal served(seat: int, coins: int, xp: int)   # a customer paid
 signal leveled_up(level: int, unlocks: Array, gift_coins: int, gift_energy: int, gift_bolts: int)
 signal composted(bags_made: int)                # an item went into the compost bin
 signal compost_sold(bags: int, coins: int)      # bags of compost sold
+signal seat_moved(from: int)                     # a customer whose order is on the board moved to the front
 signal seat_left(seat: int)                      # a customer left; the ones after moved one seat left
 signal built(what: String)                      # the workshop made a part, a stall or a machine
 
@@ -397,11 +398,33 @@ func request_save() -> void:
 
 
 func _changed() -> void:
+	_bring_ready_forward()
 	if _layout_dirty:
 		_layout_dirty = false
 		layout_changed.emit()
 	changed.emit()
 	request_save()
+
+
+## A customer whose order is on the board moves to the front of the row,
+## ahead of those still waiting for theirs (not while the guide runs).
+func _bring_ready_forward() -> void:
+	if guide_seat >= 0:
+		return
+	var front := 0   # the ready customers already at the front
+	while front < seats.size() and _seat_ready(front):
+		front += 1
+	for i in range(front + 1, seats.size()):
+		if _seat_ready(i):
+			var moving: Dictionary = seats[i]
+			seats.remove_at(i)
+			seats.insert(front, moving)
+			seat_moved.emit(i)
+			front += 1
+
+
+func _seat_ready(i: int) -> bool:
+	return seats[i].has("order") and board.has(seats[i]["order"])
 
 
 ## Runs every second and on start: refills energy and stall stock (also for
@@ -2091,7 +2114,7 @@ func finish_crates() -> void:
 ## Energy for a round of catch the fruit or sort the basket: 2 a point, up
 ## to 40.
 static func round_energy(points: int) -> int:
-	return clampi(points * 2, 0, 40)
+	return clampi(points * int(GameData.rules.get("round_energy_per_point", 2)), 0, int(GameData.rules.get("round_energy_max", 40)))
 
 
 # --- Level-up rewards ----------------------------------------------------------

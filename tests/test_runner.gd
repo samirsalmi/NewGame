@@ -513,6 +513,27 @@ func _test_batches() -> void:
 			from_empty += 1
 	check(from_empty < 120, "with the vegetable stall empty, few new extra customers need it: %d of 400" % from_empty)
 
+	section("ready customers come forward")
+	fresh(2)
+	GS.seats[0] = {"order": "onion", "look": 0}
+	GS.seats[1] = {"order": "lemon", "look": 1}
+	GS.seats[2] = {"order": "carrot", "look": 2}
+	var moved := [-1]
+	var on_move := func(from: int): moved[0] = from
+	GS.seat_moved.connect(on_move)
+	GS.board[0] = "carrot"
+	GS._changed()
+	check(GS.order_of(0) == "carrot" and GS.order_of(1) == "onion" and GS.order_of(2) == "lemon" and moved[0] == 2,
+			"the customer whose order is on the board moves to the front, the others step back")
+	GS.board[1] = "lemon"
+	GS._changed()
+	check(GS.order_of(0) == "carrot" and GS.order_of(1) == "lemon" and GS.order_of(2) == "onion",
+			"the next ready customer moves up behind the first")
+	moved[0] = -1
+	GS._changed()
+	check(moved[0] == -1, "nobody moves when nothing new is ready")
+	GS.seat_moved.disconnect(on_move)
+
 	section("energy for bolts")
 	fresh(5)
 	GS.bolts = 120
@@ -535,7 +556,7 @@ func _test_fun() -> void:
 	var total := 0
 	for w in GS.wheel_weights():
 		total += int(w)
-	check(total == 100 and GS.wheel_prizes().max() == 50 and GS.wheel_prizes().has(0), "the wheel gives nothing up to 50")
+	check(total == 100 and GS.wheel_prizes().max() == 100 and GS.wheel_prizes().has(0), "the wheel gives nothing up to 100")
 	# The tasks take turns
 	GS.fun_at = GS.now() - 1.0
 	GS.fun_index = 0
@@ -548,7 +569,7 @@ func _test_fun() -> void:
 	for k in wanted.size():
 		GS.board[k] = wanted[k]
 	before = GS.energy
-	check(GS.give_request() and GS.energy == before + 35 and GS.board[0] == "", "giving them takes them off the board for 35 energy")
+	check(GS.give_request() and GS.energy == before + 70 and GS.board[0] == "", "giving them takes them off the board for 70 energy")
 	check(GS.fun_kind() == "crates" and not GS.fun_ready(), "then the next task, lucky crates, waits its turn")
 	GS.fun_at = GS.now() - 1.0
 	var prizes: Array = GS.start_crates()
@@ -559,7 +580,7 @@ func _test_fun() -> void:
 	check(GS.crates_opened.size() == 3 and GS.crate_picks_left() == 0, "only 3 crates open")
 	GS.finish_crates()
 	check(GS.fun_kind() == "catch", "then catch the fruit")
-	check(GS.round_energy(7) == 14 and GS.round_energy(40) == 40, "a round gives 2 energy a point, up to 40")
+	check(GS.round_energy(7) == 28 and GS.round_energy(40) == 80, "a round gives 4 energy a point, up to 80")
 	GS.fun_at = GS.now() - 1.0
 	GS.skip_fun()
 	check(GS.fun_kind() == "sort" and GS.fun_ready(), "skipping moves on to the next task at once")
