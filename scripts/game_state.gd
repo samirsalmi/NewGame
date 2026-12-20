@@ -1470,7 +1470,7 @@ func _merges_needed(id: String, counts: Dictionary, depth: int) -> int:
 
 
 ## Picks what a new customer asks for. Early on that is mostly chain items;
-## more dishes as the level grows. If no other waiting customer can be served
+## more dishes as the level grows. Sometimes, if no other waiting customer can be served
 ## from the board (or one more merge), this one can.
 func _new_order(seat: int) -> String:
 	var item_choices: Array = []
@@ -1489,7 +1489,9 @@ func _new_order(seat: int) -> String:
 	for i in seats.size():
 		if i != seat and order_of(i) != "" and fillable(order_of(i), counts):
 			others_fillable = true
-	if not others_fillable:
+	# Only now and then does this customer want something the board can give,
+	# so it doesn't feel arranged (less often as the levels go up).
+	if not others_fillable and rng.randf() < helpful_chance(level) * float(rule("fillable_customer_share", 0.5)):
 		var item_fill: Array = []
 		var item_fill_weights: Array = []
 		for k in item_choices.size():

@@ -159,5 +159,6 @@
     "start": 0.8,
     "end": 0.4,
     "end_level": 40
-  }
+  },
+  "fillable_customer_share": 0.5
 }

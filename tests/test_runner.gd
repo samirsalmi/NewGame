@@ -766,6 +766,9 @@ func _test_orders() -> void:
 		check(seen_dish, "level %d customers ask for dishes too" % level)
 	fresh(1)
 	check(GS.available_dishes() == ["carrot_and_apple_salad"], "at level 1 the only dish is the carrot and apple salad")
+	# When the customer is steered (always, for this test), the order is one
+	# the board can fill, or an easy one
+	GD.rules["fillable_customer_share"] = 10.0
 	fresh(5)
 	GS.board.fill("")
 	for k in 50:
@@ -782,6 +785,13 @@ func _test_orders() -> void:
 	for k in 50:
 		var order: String = GS._new_order(0)
 		check(GS.fillable(order, GS.holdings()), "order %s can be filled from the board" % order)
+	# Normally only some customers are steered, so it doesn't feel arranged
+	GD.rules.erase("fillable_customer_share")
+	var steered := 0
+	for k in 400:
+		if GS.fillable(GS._new_order(0), GS.holdings()):
+			steered += 1
+	check(steered > 60 and steered < 340, "only some new customers want what the board can give: %d of 400" % steered)
 
 
 # --- Compost bin -----------------------------------------------------------
