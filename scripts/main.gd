@@ -632,6 +632,7 @@ func _open_panel(title: String, body: Control) -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.custom_minimum_size = Vector2(0, 120)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pass_presses(body)
 	scroll.add_child(body)
 	panel.add_child(scroll)
 
@@ -661,6 +662,16 @@ func _open_panel(title: String, body: Control) -> void:
 
 	holder.modulate.a = 0.0
 	get_tree().process_frame.connect(_fit_panel.bind(holder, panel, scroll, body, ribbon, close, clips), CONNECT_ONE_SHOT)
+
+
+## Lets presses on a panel's cards, rows and pictures through to the scroll
+## area, so a long panel scrolls with a finger drag. Buttons and slots that
+## take taps still get them.
+static func pass_presses(node: Node) -> void:
+	if node is Control and not node is BaseButton and node.mouse_filter == Control.MOUSE_FILTER_STOP:
+		node.mouse_filter = Control.MOUSE_FILTER_PASS
+	for child in node.get_children():
+		pass_presses(child)
 
 
 ## Sizes the scroll area to its content once the layout has run, places the
@@ -969,25 +980,26 @@ func _show_market() -> void:
 	body.add_theme_constant_override("separation", 16)
 	var pack_price := GameState.energy_pack_price()
 	body.add_child(_store_row(["energy:+%d" % int(GameState.rule("energy_pack_amount", 20))],
-			[">", "coin:%d" % (pack_price * 2)], pack_price, func(): GameState.buy_energy_pack()))
+			[">", "coin:%d" % (pack_price * 2)], pack_price, func(): GameState.buy_energy_pack(), false, "Energy"))
 	if GameState.cells_for_sale():
 		body.add_child(_store_row(["tile", "t:+1"], ["lock", "t:x%d" % GameState.locked_cells_left()],
-				int(GameState.rule("cell_price", 100)), func(): GameState.buy_cell()))
+				int(GameState.rule("cell_price", 100)), func(): GameState.buy_cell(), false, "Board cell"))
 	elif GameState.locked_cells_left() > 0:
 		body.add_child(_card(Picto.row(["tile", "lock", "level:%d" % int(GameState.rule("cells_for_sale_level", 5))], 80.0, SOFT)))
 	if GameState.page_price() >= 0:
 		body.add_child(_store_row(["grid", "t:+10"], ["t:%d/%d" % [GameState.pages, GameState.rule("grid_page_prices", []).size()]],
-				GameState.page_price(), func(): GameState.buy_page()))
+				GameState.page_price(), func(): GameState.buy_page(), false, "Station page"))
 	body.add_child(_section_title("Stalls"))
 	body.add_child(_store_row([GameData.PLANKS], ["t:x%d" % GameState.part_count(GameData.PLANKS)],
-			GameState.plank_price(), func(): GameState.buy_plank()))
+			GameState.plank_price(), func(): GameState.buy_plank(), false, "Wood planks"))
 	body.add_child(_store_row([GameData.FRAME], ["t:x%d" % GameState.part_count(GameData.FRAME)],
-			int(GameState.rule("frame_bolts", 3)), func(): GameState.buy_frame(), true))
+			int(GameState.rule("frame_bolts", 3)), func(): GameState.buy_frame(), true, "Stall frame"))
 	for kind in GameData.shop_order:
 		if GameState.stall_kind_unlocked(kind):
 			body.add_child(_store_row(["stalllevel:%s:1" % kind], ["t:x%d" % GameState.stalls_of(kind).size()],
-					int(GameState.rule("ready_stall_bolts", 5)), func(): GameState.buy_ready_stall(kind), true))
-	body.add_child(_section_title("Machines"))
+					int(GameState.rule("ready_stall_bolts", 5)), func(): GameState.buy_ready_stall(kind), true,
+					str(GameData.shops[kind]["name"])))
+	body.add_child(_section_title("Stations"))
 	for kind in GameData.machine_order:
 		var machine: Dictionary = GameData.machines[kind]
 		if not GameState.machine_kind_unlocked(kind):
@@ -996,11 +1008,11 @@ func _show_market() -> void:
 		var first := GameData.machine_part(kind, 1)
 		var second := GameData.machine_part(kind, 2)
 		body.add_child(_store_row([first], ["t:x%d" % GameState.part_count(first), ">", "station:" + kind],
-				GameState.part_price(kind), func(): GameState.buy_part(kind)))
+				GameState.part_price(kind), func(): GameState.buy_part(kind), false, GameData.display_name(first)))
 		body.add_child(_store_row([second], ["t:x%d" % GameState.part_count(second), ">", "station:" + kind],
-				int(machine["parts"][1]["bolts"]), func(): GameState.buy_second_part(kind), true))
+				int(machine["parts"][1]["bolts"]), func(): GameState.buy_second_part(kind), true, GameData.display_name(second)))
 		body.add_child(_store_row(["machine:%s:1" % kind], ["t:x%d" % GameState.machines_of(kind).size()],
-				int(machine["ready_bolts"]), func(): GameState.buy_ready_machine(kind), true))
+				int(machine["ready_bolts"]), func(): GameState.buy_ready_machine(kind), true, str(machine["name"])))
 	_open_panel("Market", body)
 
 
@@ -1015,16 +1027,18 @@ func _section_title(text: String) -> Label:
 	return label
 
 
-func _store_row(what: Array, detail: Array, price: int, buy: Callable, bolts := false) -> Control:
+func _store_row(what: Array, detail: Array, price: int, buy: Callable, bolts := false, name := "") -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
+	var main_row := Picto.row(what, 90.0, BROWN)
+	main_row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	row.add_child(main_row)
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.alignment = BoxContainer.ALIGNMENT_CENTER
 	info.add_theme_constant_override("separation", 4)
-	var main_row := Picto.row(what, 90.0, BROWN)
-	main_row.alignment = BoxContainer.ALIGNMENT_BEGIN
-	info.add_child(main_row)
+	if name != "":
+		info.add_child(_title(name, 30, BROWN, false))
 	var small := Picto.row(detail, 44.0, SOFT)
 	small.alignment = BoxContainer.ALIGNMENT_BEGIN
 	small.modulate = Color(1, 1, 1, 0.75)
@@ -1084,18 +1098,18 @@ func _cost_button(price: int, icon: String, affordable: bool, on_press: Callable
 
 # --- The workshop ------------------------------------------------------------------
 
-## The workshop: every stall and machine the player owns, grouped by kind and
-## level, with the parts below. Two of the same make the next one up, with a
-## merge button for each pair. Two tabs: stalls and machines.
+## The workshop: every stall and station the player owns, grouped by kind
+## and level, with the parts that build them. Two of the same make the next
+## one up, with a button for each pair. Two tabs: stalls and stations.
 func _show_workshop(tab := "") -> void:
 	if tab != "":
 		_workshop_tab = tab
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 16)
+	body.add_theme_constant_override("separation", 14)
 	var tabs := HBoxContainer.new()
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	tabs.add_theme_constant_override("separation", 16)
-	for t in [["stalls", "Stalls"], ["machines", "Machines"]]:
+	for t in [["stalls", "Stalls"], ["machines", "Stations"]]:
 		var b := Button.new()
 		b.text = t[1]
 		UiKit.style_button(b, "green" if _workshop_tab == t[0] else "blue", 32, 34)
@@ -1117,58 +1131,69 @@ func _rebuild_workshop(tab := "") -> void:
 	_restore_scroll(at)
 
 
+## One row of the workshop: a picture, its name and a line of pictures under
+## the name (what it makes), and a button on the right.
+func _workshop_row(picture: Array, name: String, hint: Array, button: Control = null) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	var pic := Picto.row(picture, 84.0, BROWN)
+	pic.custom_minimum_size = Vector2(110, 0)
+	row.add_child(pic)
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.alignment = BoxContainer.ALIGNMENT_CENTER
+	info.add_theme_constant_override("separation", 2)
+	info.add_child(_title(name, 30, BROWN, false))
+	if not hint.is_empty():
+		var line := Picto.row(hint, 50.0, SOFT)
+		line.alignment = BoxContainer.ALIGNMENT_BEGIN
+		info.add_child(line)
+	row.add_child(info)
+	if button:
+		row.add_child(button)
+	return _card(row, 16)
+
+
 func _workshop_stalls(body: VBoxContainer) -> void:
-	# Parts: planks make a frame, two frames make a stall
+	body.add_child(_section_title("Parts"))
 	body.add_child(_part_row(GameData.PLANKS))
 	var frames := GameState.part_count(GameData.FRAME)
-	var frame_row := HBoxContainer.new()
-	frame_row.add_theme_constant_override("separation", 14)
-	var line := Picto.row([GameData.FRAME, "t:x%d" % frames, ">", GameData.FRAME, "+", GameData.FRAME, "=", "stall:fruit_stall"], 76.0, BROWN)
-	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	frame_row.add_child(line)
-	var build := _merge_button(func(): _choose_stall_kind())
+	var build := _merge_button(func(): _choose_stall_kind(), "Build")
 	build.disabled = frames < 2
-	frame_row.add_child(build)
-	body.add_child(_card(frame_row, 18))
-	# The stalls, by kind and level, with a merge button for each pair
+	body.add_child(_workshop_row([GameData.FRAME], "Stall frames x%d" % frames,
+			[GameData.FRAME, "+", GameData.FRAME, "=", "stall:fruit_stall"], build))
 	for kind in GameData.shop_order:
 		var owned := GameState.stalls_of(kind)
 		if owned.is_empty():
 			continue
+		body.add_child(_section_title(str(GameData.shops[kind]["name"])))
 		var levels := {}
 		for s in owned:
 			levels[int(s["level"])] = levels.get(int(s["level"]), 0) + 1
 		var keys := levels.keys()
 		keys.sort()
 		for lv in keys:
-			var row := HBoxContainer.new()
-			row.add_theme_constant_override("separation", 14)
-			var tokens: Array = ["stalllevel:%s:%d" % [kind, lv], "t:x%d" % levels[lv]]
 			var pair := GameState.stall_pair(kind, lv)
+			var hint: Array = []
+			var button: Control = null
 			if not pair.is_empty():
-				tokens.append_array([">", "stalllevel:%s:%d" % [kind, lv + 1]])
-			var pics := Picto.row(tokens, 84.0, BROWN)
-			pics.alignment = BoxContainer.ALIGNMENT_BEGIN
-			pics.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			row.add_child(pics)
-			if not pair.is_empty():
-				row.add_child(_merge_button(func():
+				hint = ["stalllevel:%s:%d" % [kind, lv], "+", "stalllevel:%s:%d" % [kind, lv], "=", "stalllevel:%s:%d" % [kind, lv + 1]]
+				button = _merge_button(func():
 					GameState.merge_stalls(pair[0], pair[1])
-					_rebuild_workshop()))
-			body.add_child(_card(row, 18))
+					_rebuild_workshop())
+			body.add_child(_workshop_row(["stalllevel:%s:%d" % [kind, lv]], "Level %d  x%d" % [lv, levels[lv]], hint, button))
 
 
 func _workshop_machines(body: VBoxContainer) -> void:
+	var shown := 0
 	for kind in GameData.machine_order:
 		var owned := GameState.machines_of(kind)
 		var first := GameData.machine_part(kind, 1)
 		var second := GameData.machine_part(kind, 2)
 		if owned.is_empty() and GameState.part_count(first) == 0 and GameState.part_count(second) == 0:
 			continue
+		shown += 1
 		body.add_child(_section_title(str(GameData.machines[kind]["name"])))
-		if GameState.part_count(first) > 0 or GameState.part_count(second) > 0:
-			body.add_child(_part_row(first))
-			body.add_child(_part_row(second))
 		var levels := {}
 		for m in owned:
 			levels[int(m["level"])] = levels.get(int(m["level"]), []) + [m]
@@ -1176,30 +1201,26 @@ func _workshop_machines(body: VBoxContainer) -> void:
 		keys.sort()
 		for lv in keys:
 			var list: Array = levels[lv]
-			var row := HBoxContainer.new()
-			row.add_theme_constant_override("separation", 14)
-			var tokens: Array = ["machine:%s:%d" % [kind, lv], "t:x%d" % list.size()]
 			var pair := GameState.machine_pair(kind, lv)
-			if not pair.is_empty():
-				tokens.append_array([">", "machine:%s:%d" % [kind, lv + 1]])
 			var spare := list.filter(func(m): return int(m["slot"]) < 0)
-			var pics := Picto.row(tokens, 84.0, BROWN)
-			pics.alignment = BoxContainer.ALIGNMENT_BEGIN
-			pics.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			row.add_child(pics)
+			var hint: Array = []
+			var buttons := HBoxContainer.new()
+			buttons.add_theme_constant_override("separation", 10)
 			if not spare.is_empty():
-				var place := Button.new()
-				place.text = "Place"
-				UiKit.style_button(place, "blue", 30, 22)
-				place.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-				var spare_uid := int(spare[0]["uid"])
-				place.pressed.connect(func():
-					GameState.place_machine(spare_uid)
-					_rebuild_workshop())
-				row.add_child(place)
+				var place := _merge_button(func():
+					GameState.place_machine(int(spare[0]["uid"]))
+					_rebuild_workshop(), "Place")
+				buttons.add_child(place)
 			if not pair.is_empty():
-				row.add_child(_merge_button(func(): _merge_machines(pair[0], pair[1])))
-			body.add_child(_card(row, 18))
+				hint = ["machine:%s:%d" % [kind, lv], "+", "machine:%s:%d" % [kind, lv], "=", "machine:%s:%d" % [kind, lv + 1]]
+				buttons.add_child(_merge_button(func(): _merge_machines(pair[0], pair[1])))
+			body.add_child(_workshop_row(["machine:%s:%d" % [kind, lv]], "Level %d  x%d" % [lv, list.size()], hint,
+					buttons if buttons.get_child_count() > 0 else null))
+		if GameState.part_count(first) > 0 or GameState.part_count(second) > 0:
+			body.add_child(_part_row(first))
+			body.add_child(_part_row(second))
+	if shown == 0:
+		body.add_child(_label("Buy parts in the market to build stations.", 30, SOFT))
 
 
 ## A part, how many the player has, what two of them make, and a merge button.
@@ -1207,23 +1228,17 @@ func _part_row(part: String) -> Control:
 	var count := GameState.part_count(part)
 	var makes := GameData.part_makes(part)
 	var result := "station:" + makes.trim_prefix("machine:") if makes.begins_with("machine:") else makes
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
-	var pics := Picto.row([part, "t:x%d" % count, ">", part, "+", part, "=", result], 76.0, BROWN)
-	pics.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(pics)
 	var merge := _merge_button(func():
 		GameState.merge_parts(part)
 		_rebuild_workshop())
 	merge.disabled = count < 2
-	row.add_child(merge)
-	return _card(row, 18)
+	return _workshop_row([part], "%s x%d" % [GameData.display_name(part), count], [part, "+", part, "=", result], merge)
 
 
-## A green merge button: two pictures joining.
-func _merge_button(on_press: Callable) -> Button:
+## A green merge button.
+func _merge_button(on_press: Callable, text := "Merge") -> Button:
 	var button := Button.new()
-	button.text = "Merge"
+	button.text = text
 	UiKit.style_button(button, "green", 30, 22)
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	button.pressed.connect(on_press)
@@ -1243,11 +1258,17 @@ func _choose_stall_kind() -> void:
 			continue
 		var b := Button.new()
 		UiKit.style_button(b, "blue", 26, 10)
-		b.custom_minimum_size = Vector2(240, 200)
+		b.custom_minimum_size = Vector2(240, 230)
 		var pic := Picto.stall(kind, 150.0)
-		pic.set_anchors_preset(Control.PRESET_CENTER)
-		pic.position = Vector2(40, 16)
+		pic.position = Vector2(45, 10)
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(pic)
+		var name_label := _title(str(GameData.shops[kind]["name"]), 26, Color.WHITE, false)
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_label.position = Vector2(0, 170)
+		name_label.size = Vector2(240, 40)
+		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(name_label)
 		b.pressed.connect(func():
 			GameState.build_stall(kind)
 			_stall_dock.show_uid(int(GameState.stalls_of(kind)[-1]["uid"]))

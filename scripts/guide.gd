@@ -166,8 +166,8 @@ func _build_steps() -> void:
 			"done": func(): return _stall_queue(VEG) == 0,
 		},
 		{
-			"title": "Machines",
-			"text": "Machines cook for you. The cutting board cuts the apple and carrot, then the salad bowl makes the salad.",
+			"title": "Stations",
+			"text": "Stations cook for you. The cutting board cuts the apple and carrot, then the salad bowl makes the salad.",
 			"pictures": [["apple", "+", "carrot", ">", "station:" + BOARD, ">", STICKS],
 					[STICKS, "+", "lemon", ">", "station:" + BOWL, ">", DISH]],
 			"holes": func(): return [_hole(_tile(BOARD), false), _hole(_tile(BOWL), false)],
@@ -203,7 +203,7 @@ func _build_steps() -> void:
 		},
 		{
 			"title": "Wait a moment",
-			"text": "Each machine works on its own timer. This takes a few seconds.",
+			"text": "Each station works on its own timer. This takes a few seconds.",
 			"update": func():
 				if GameState.machine_done(_machine(BOARD)):
 					_set_text("Ready! Tap the cutting board to collect the plate."),

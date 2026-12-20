@@ -23,7 +23,7 @@
     ],
     "main_chain": "vegetables",
     "side_chain": "herbs",
-    "sprite": "ui/juice/shop_stall.png"
+    "sprite": "shops/vegetable_stall.png"
   },
   {
     "id": "dairy",

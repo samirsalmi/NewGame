@@ -87,7 +87,7 @@ MACHINES = [
     ("grill", "Grill", 50, 15000, 1.2, 60, "Iron bars", "Grill grate", 10),
     ("ice_cream_maker", "Ice cream maker", 60, 20000, 1.5, 60, "Ice cubes", "Churn tub", 12),
 ]
-STALL_SPRITES = {"fruit_stall": "ui/juice/shop_stall.png", "vegetable_stall": "ui/juice/shop_stall.png"}
+STALL_SPRITES = {"fruit_stall": "ui/juice/shop_stall.png", "vegetable_stall": "shops/vegetable_stall.png"}
 MACHINE_SPRITES = {"cutting_board": "stations/cutting_board.png", "oven": "stations/oven.png",
                    "stove": "machines/stove.png", "mixing_bowl": "machines/mixing_bowl.png"}
 

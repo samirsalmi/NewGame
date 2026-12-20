@@ -48,11 +48,17 @@ func setup(stall_uid: int) -> void:
 	add_child(stack)
 	_picture = TextureRect.new()
 	_picture.texture = GameData.texture(kind)
-	_picture.custom_minimum_size = Vector2(170, 190)
+	_picture.custom_minimum_size = Vector2(170, 162)
 	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(_picture)
+	var name_label := UiKit.label(str(GameData.shops.get(kind, {}).get("name", kind)), 22, Color("6b3b1f"))
+	name_label.add_theme_font_override("font", UiKit.FONT_BOLD)
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_label.clip_text = true
+	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.add_child(name_label)
 	if kind in SHARED_ART:
 		var chain_badge := _chain_badge()
 		_picture.add_child(chain_badge)

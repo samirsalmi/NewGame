@@ -761,7 +761,10 @@ func _test_screen() -> void:
 	await get_tree().process_frame
 	await _tap(_main._workshop_button)
 	await get_tree().process_frame
-	check(_main._overlay != null and _find_button(_main._overlay, "Machines") != null, "the workshop button opens the workshop")
+	check(_main._overlay != null and _find_button(_main._overlay, "Stations") != null, "the workshop button opens the workshop")
+	var stuck: Array = _main._overlay.find_children("*", "Control", true, false).filter(func(c):
+		return not c is BaseButton and not c is ScrollContainer and not c is ScrollBar and c.mouse_filter == Control.MOUSE_FILTER_STOP and _inside_scroll(c))
+	check(stuck.is_empty(), "nothing inside a panel's scroll area blocks a finger drag (%s)" % str(stuck.map(func(c): return c.get_class())))
 	# The planks' and frames' Merge buttons are off (none to merge); the stalls' one is on
 	var merges: Array = _main._overlay.find_children("*", "Button", true, false).filter(func(b): return b.text == "Merge" and not b.disabled)
 	check(merges.size() == 1, "two level 1 fruit stalls show a merge button")
@@ -816,10 +819,19 @@ func _test_pictures() -> void:
 			func(): _main._show_workshop("stalls"), func(): _main._show_workshop("machines")]:
 		open.call()
 		await get_tree().process_frame
-		check(_longest_words(_main._overlay) <= 2, "a panel has no sentences (%d words: %s)" % [_longest_words(_main._overlay), _wordiest(_main._overlay)])
+		check(_longest_words(_main._overlay) <= 4, "a panel has no sentences (%d words: %s)" % [_longest_words(_main._overlay), _wordiest(_main._overlay)])
 		_main._close_panel(false)
 	_main._info.show_item("apple")
 	check(_longest_words(_main._info) <= 1, "the info ribbon shows pictures, not words")
+
+
+func _inside_scroll(node: Node) -> bool:
+	var p := node.get_parent()
+	while p:
+		if p is ScrollContainer:
+			return true
+		p = p.get_parent()
+	return false
 
 
 func _wordiest(node: Node) -> String:
