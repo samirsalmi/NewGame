@@ -28,6 +28,8 @@ var _figure_texture: Texture2D
 var _icon: TextureRect
 var _pay: Label
 var _price: Control
+var _xp_row: PanelContainer
+var _xp: Label
 var _order_box: PanelContainer
 var _waiting: Control      # a clock while the next guest is on the way
 var _send_away: TextureButton
@@ -108,6 +110,27 @@ func _ready() -> void:
 	_pay.size = Vector2(TAG_SIZE.x - knob.x * 2.0 - 4, TAG_SIZE.y - 6)
 	tag.add_child(_pay)
 	_price = tag
+	# This level's orders show the XP they give on a small badge over the
+	# picture's top-left corner (customers outside the set pay coins only)
+	_xp_row = PanelContainer.new()
+	_xp_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var badge := UiKit.box(Color("2f6fb0"), 18, 0, 3, Color("f4e3c0"))
+	badge.content_margin_left = 8
+	badge.content_margin_right = 6
+	badge.content_margin_top = 2
+	badge.content_margin_bottom = 2
+	_xp_row.add_theme_stylebox_override("panel", badge)
+	_xp_row.position = Vector2(-22, -20)
+	_xp_row.z_index = 2
+	var xp_line := HBoxContainer.new()
+	xp_line.add_theme_constant_override("separation", 2)
+	xp_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	xp_line.add_child(GlyphScript.new("star", 30.0))
+	_xp = UiKit.label("", 26, Color.WHITE)
+	_xp.add_theme_font_override("font", UiKit.FONT_BOLD)
+	xp_line.add_child(_xp)
+	_xp_row.add_child(xp_line)
+	_icon.add_child(_xp_row)
 	_waiting = CenterContainer.new()
 	_waiting.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_waiting.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -184,6 +207,10 @@ func refresh() -> void:
 		_figure.queue_redraw()
 		_icon.texture = GameData.texture(_order)
 		_pay.text = str(GameData.order_price(_order))
+	var gives := GameState.seat_xp(seat) if has_order else 0
+	_xp_row.visible = gives > 0
+	_xp.text = "%d XP " % gives
+	_xp_row.reset_size()
 	var ready := has_order and GameState.board.has(_order)
 	if ready and not _ready_tick.visible:
 		_ready_tick.scale = Vector2(0.2, 0.2)

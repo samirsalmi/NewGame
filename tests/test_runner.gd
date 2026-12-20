@@ -32,6 +32,7 @@ func _ready() -> void:
 	await _test_screen()
 	await _test_pictures()
 	await _test_fun()
+	_test_batches()
 	await _test_guide()
 	print("\n%d checks, %d failed" % [_checks, _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -58,6 +59,19 @@ func fresh(level := 1) -> void:
 	GS.board.fill("")
 	for i in GS.seats.size():
 		GS.seats[i] = {"arrive_at": GS.now() + 9999.0}
+
+
+## Finishes the current level, as serving all of its orders would.
+func level_up(times := 1) -> void:
+	for k in times:
+		GS._add_xp(GS.xp_needed() - GS.xp)
+
+
+## Makes `orders` this level's set, nothing served yet.
+func set_batch(orders: Array) -> void:
+	GS.batch = []
+	for id in orders:
+		GS.batch.append({"order": id, "xp": GD.order_xp(id), "done": false})
 
 
 func count_on_board(id: String) -> int:
@@ -330,6 +344,134 @@ func _test_stalls() -> void:
 
 # --- Workshop, market and bolts ----------------------------------------------
 
+# --- Orders per level, helpful taps, energy for bolts --------------------------
+
+func _test_batches() -> void:
+	section("orders per level")
+	check(GS.batch_size(1) == 3 and GS.batch_size(8) == 3 and GS.batch_size(9) == 4 and GS.batch_size(41) == 8 and GS.batch_size(90) == 8,
+			"3 orders at level 1, one more every 8 levels, 8 at most")
+	fresh(1)
+	GS._new_batch()
+	check(GS.batch.size() == 3, "level 1 has 3 orders")
+	var total := 0
+	for e in GS.batch:
+		total += int(e["xp"])
+		check(int(e["xp"]) == GD.order_xp(e["order"]), "%s gives its own XP" % e["order"])
+	check(GS.xp_needed() == total, "the level needs the total of its orders' XP, %d" % total)
+	check(GS.batch.any(func(e): return e["order"] == "carrot_and_apple_salad"), "the dish that opens at level 1 is in the set")
+	for lvl in [5, 12, 30]:
+		fresh(lvl)
+		for kind in GD.shop_order:
+			if int(GD.shops[kind]["unlock_level"]) <= lvl and not GS.owns_stall_kind(kind):
+				GS._add_stall(kind, 1)
+		for kind in GD.machine_order:
+			if int(GD.machines[kind]["unlock_level"]) <= lvl and GS.machines_of(kind).is_empty():
+				GS._add_machine(kind, 1)
+		GS._new_batch()
+		check(GS.batch.size() == GS.batch_size(lvl), "level %d has %d orders" % [lvl, GS.batch_size(lvl)])
+		var dishes: Array = GS.batch.filter(func(e): return GD.is_dish(e["order"]))
+		check(dishes.all(func(e): return GS.available_dishes().has(e["order"])), "level %d asks only for dishes the player can make" % lvl)
+		check(dishes.size() >= 2, "level %d's set has dishes: %d" % [lvl, dishes.size()])
+
+	# Serving: this level's orders give XP, other customers coins only
+	fresh(1)
+	set_batch(["onion", "lemon"])
+	GS.seats[0] = {"order": "onion", "look": 1, "batch": 0}
+	GS.seats[1] = {"order": "carrot", "look": 2}
+	GS.board[0] = "carrot"
+	GS.board[1] = "onion"
+	check(GS.seat_xp(0) == GD.order_xp("onion") and GS.seat_xp(1) == 0, "the card shows XP only on this level's orders")
+	var coins_before: int = GS.coins
+	GS.serve(1, 0)
+	check(GS.xp == 0 and GS.coins > coins_before, "a customer outside the set pays coins and no XP")
+	GS.serve(0, 1)
+	check(GS.xp == GD.order_xp("onion") and GS.batch[0]["done"] and GS.batch_left() == 1, "serving a set order gives its XP")
+	GS.seats[2] = {"arrive_at": GS.now() - 1.0}
+	GS.catch_up()
+	check(GS.order_of(2) == "lemon" and int(GS.seats[2].get("batch", -1)) == 1, "the next customer brings the set's next order")
+	GS.board[2] = "lemon"
+	GS.serve(2, 2)
+	check(GS.level == 2 and GS.xp == 0 and GS.batch.size() == 3 and GS.batch_left() == 3,
+			"serving the whole set levels up, and level 2 gets a new set")
+	check(GS.seats.filter(func(st): return st.has("batch")).size() == mini(3, GS.seats.filter(func(st): return st.has("order")).size()),
+			"the new set takes the seats of coins-only customers")
+	GS.claim_all_rewards()
+
+	# One swap per level
+	fresh(3)
+	set_batch(["onion", "lemon", "carrot"])
+	GS.seats[0] = {"order": "onion", "look": 1, "batch": 0}
+	GS.dismiss(0)
+	check(GS.batch_swapped and GS.batch[0]["order"] != "onion" and not GS.seats[0].has("order"), "sending a set customer away swaps their order")
+	GS.seats[1] = {"order": "lemon", "look": 2, "batch": 1}
+	GS.dismiss(1)
+	check(GS.order_of(1) == "lemon", "only one swap per level")
+	GS.seats[2] = {"order": "carrot", "look": 3}
+	GS.dismiss(2)
+	check(GS.order_of(2) == "", "coins-only customers can always be sent away")
+	level_up()
+	check(not GS.batch_swapped, "a new level gives a new swap")
+	GS.claim_all_rewards()
+
+	# Saving keeps the set; an old save gets a fresh one
+	fresh(2)
+	set_batch(["onion", "lemon", "carrot"])
+	GS.batch[1]["done"] = true
+	GS.seats[0] = {"order": "onion", "look": 1, "batch": 0}
+	GS.save_game()
+	GS.batch = []
+	GS.load_game()
+	check(GS.batch.size() == 3 and GS.batch[1]["done"] and GS.xp == GD.order_xp("lemon") and int(GS.seats[0].get("batch", -1)) == 0,
+			"the set, what's served and the seats come back")
+	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(GS.save_path))
+	raw.erase("batch")
+	raw["xp"] = 50
+	var file := FileAccess.open(GS.save_path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(raw))
+	file.close()
+	GS.load_game()
+	check(GS.batch.size() == 3 and GS.xp == 0, "a save from before sets of orders starts this level's set")
+
+	section("helpful taps")
+	check(is_equal_approx(GS.helpful_chance(1), 0.8) and is_equal_approx(GS.helpful_chance(40), 0.4) and is_equal_approx(GS.helpful_chance(80), 0.4)
+			and GS.helpful_chance(20) < 0.8 and GS.helpful_chance(20) > 0.4, "8 in 10 helpful taps at level 1, 4 in 10 from level 40")
+	fresh(1)
+	set_batch(["lemon"])
+	var need: Dictionary = GS.needed_items()
+	check(need.has("lemon"), "what the orders need is known")
+	GS.board[0] = "lemon"
+	check(not GS.needed_items().has("lemon"), "an item on the board isn't needed again")
+	GS.board[0] = ""
+	set_batch(["carrot_and_apple_salad"])
+	need = GS.needed_items()
+	check(need.has("lemon") and need.has("carrot") and need.has("apple"), "a dish's needs include its prep item's ingredients")
+	var helpful := 0
+	var plain := 0
+	var lemon_chain: String = GD.items["lemon"]["chain"]
+	set_batch(["lemon"])
+	GS.rng.seed = 7
+	for k in 400:
+		var id: String = GS.roll_tap("fruit_stall", 1)
+		if GD.items[id]["chain"] == lemon_chain and GD.tier(id) <= GD.tier("lemon"):
+			helpful += 1
+	GS.level = 40
+	for k in 400:
+		var id: String = GS.roll_tap("fruit_stall", 1)
+		if GD.items[id]["chain"] == lemon_chain and GD.tier(id) <= GD.tier("lemon"):
+			plain += 1
+	check(helpful > plain, "early taps help more than late ones: %d vs %d of 400" % [helpful, plain])
+
+	section("energy for bolts")
+	fresh(5)
+	GS.bolts = 120
+	var energy_before: int = GS.energy
+	GS.buy_energy_pack()
+	check(GS.bolts == 70 and GS.energy == energy_before + 50 and GS.coins == 1000, "50 energy for 50 bolts, no coins")
+	GS.buy_energy_pack()
+	check(GS.bolts == 20 and GS.energy == energy_before + 100, "the second pack costs the same")
+	GS.buy_energy_pack()
+	check(GS.bolts == 20 and GS.energy == energy_before + 100, "with too few bolts nothing is bought")
+
 func _test_fun() -> void:
 	section("energy tasks and the wheel")
 	fresh(5)
@@ -482,7 +624,7 @@ func _test_workshop() -> void:
 	# Bolts and gifts from levelling up
 	fresh(1)
 	GS.bolts = 0
-	GS._add_xp(GD.xp_to_next(1) + GD.xp_to_next(2) + GD.xp_to_next(3) + GD.xp_to_next(4))
+	level_up(4)
 	check(GS.bolts == 0 and GS.part_count("iron_plate") == 0 and not GS.rewards.is_empty(), "level-up gifts wait to be claimed")
 	var first_reward: Dictionary = GS.rewards[0]
 	var coins_then: int = GS.coins
@@ -500,7 +642,7 @@ func _test_workshop() -> void:
 	GS._add_stall("butcher", 1)
 	check(GS.available_dishes().has("chicken_soup"), "with the Butcher and a stove, chicken soup can be ordered")
 	fresh(5)
-	GS._add_xp(GD.xp_to_next(5))
+	level_up()
 	GS.claim_all_rewards()
 	check(GS.level == 6 and GS.stalls_of("dairy").size() == 1 and GS.part_count("iron_bars") == 2,
 			"level 6 brings a free dairy stall and 2 grill pieces")
@@ -509,10 +651,10 @@ func _test_workshop() -> void:
 	# Station pieces as level rewards: two the level before a station opens,
 	# two the level it opens, and four merge into the station
 	fresh(1)
-	GS._add_xp(GD.xp_to_next(GS.level))
+	level_up()
 	GS.claim_all_rewards()
 	check(GS.level == 2 and GS.part_count("iron_plate") == 2 and GS.machines_of("stove").is_empty(), "level 2 gives 2 stove pieces")
-	GS._add_xp(GD.xp_to_next(GS.level))
+	level_up()
 	GS.claim_all_rewards()
 	check(GS.level == 3 and GS.part_count("iron_plate") == 4 and GS.stalls_of("butcher").size() == 1,
 			"level 3 gives 2 more and the first Butcher stall")
@@ -533,7 +675,8 @@ func _test_customers() -> void:
 	section("customers")
 	fresh()
 	GS.coins = 100
-	GS.seats[0] = {"order": "carrot", "look": 1}
+	set_batch(["carrot", "lemon"])
+	GS.seats[0] = {"order": "carrot", "look": 1, "batch": 0}
 	GS.board[0] = "potato"
 	GS.serve(0, 0)
 	check(GS.board[0] == "potato" and GS.order_of(0) == "carrot", "wrong item refused")
@@ -551,7 +694,8 @@ func _test_customers() -> void:
 	check(GS.order_of(0) != "", "next customer sits down")
 
 	fresh()
-	GS.seats[1] = {"order": "carrot_and_apple_salad", "look": 2}
+	set_batch(["carrot_and_apple_salad"])
+	GS.seats[1] = {"order": "carrot_and_apple_salad", "look": 2, "batch": 0}
 	GS.board[7] = "carrot_and_apple_salad"
 	var coins_before: int = GS.coins
 	var energy_before: int = GS.energy
@@ -562,7 +706,7 @@ func _test_customers() -> void:
 	check(GS.coins == coins_before + 33 + 10, "and the claimed level gift of 10, got %d" % (GS.coins - coins_before))
 	check(GS.level == 2 and GS.xp == 0, "the salad's 8 XP gives exactly one level, got level %d xp %d" % [GS.level, GS.xp])
 	check(GS.energy == energy_before + 20 and GS.bolts == 6, "one level gift of 20 energy and 6 bolts")
-	GS._add_xp(GD.xp_to_next(2) + GD.xp_to_next(3))
+	level_up(2)
 	var merged: Array = GS.merged_rewards()
 	check(merged[0]["kind"] == "coins" and int(merged[0]["n"]) == 15 + 20 and merged.filter(func(r): return r["kind"] == "coins").size() == 1,
 			"two levels' coins show as one reward, 15 + 20 = 35")
@@ -796,7 +940,9 @@ func _test_screen() -> void:
 
 	var salad_cell: int = GS.board.find("")
 	GS.board[salad_cell] = "carrot_and_apple_salad"
-	GS.seats[0] = {"order": "carrot_and_apple_salad", "look": 3}
+	set_batch(["carrot_and_apple_salad"])
+	GS.seats[0] = {"order": "carrot_and_apple_salad", "look": 3, "batch": 0}
+	GS.xp = 0
 	GS.changed.emit()
 	await get_tree().process_frame
 	var coins_before: int = GS.coins

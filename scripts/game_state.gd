@@ -53,6 +53,8 @@ var wheel_at := 0.0              # when the next free wheel spin is ready
 var request: Array = []          # what the neighbour asks for, while that task is open
 var crates: Array = []           # the 9 crates' contents, while that task is open
 var crates_opened: Array = []    # which crates the player opened
+var batch: Array = []            # this level's orders: {"order": id, "xp": int, "done": bool}
+var batch_swapped := false       # the one free swap of this level is used
 var found: Dictionary = {}       # every item, prep item and dish the player has had (id -> true)
 
 # While the first-sale guide runs (not saved): what each stall kind drops
@@ -138,6 +140,8 @@ func new_game() -> void:
 	crates_opened = []
 	guide_drops = {}
 	guide_seat = -1
+	batch = []
+	_new_batch()
 	_fill_seats()
 	_layout_dirty = false
 	layout_changed.emit()
@@ -162,6 +166,7 @@ func save_game() -> void:
 		"rewards": rewards,
 		"fun_at": fun_at, "fun_index": fun_index, "wheel_at": wheel_at,
 		"request": request, "crates": crates, "crates_opened": crates_opened,
+		"batch": batch, "batch_swapped": batch_swapped,
 	}
 	var file := FileAccess.open(save_path, FileAccess.WRITE)
 	if file == null:
@@ -252,6 +257,7 @@ func load_game() -> bool:
 			found[str(id)] = true
 	_find_held()
 	_ensure_start_kit()
+	_load_batch(data)
 	_layout_dirty = false
 	layout_changed.emit()
 	return true
@@ -359,6 +365,8 @@ func _from_version_1(data: Dictionary) -> void:
 	bolts = 0
 	for l in range(2, level + 1):
 		bolts += GameData.bolts_for_level(l)
+	_new_batch()
+	_seat_batch()
 	_layout_dirty = false
 	layout_changed.emit()
 
@@ -686,9 +694,77 @@ func stall_tap(uid: int) -> void:
 	if free:
 		free_tap_at = now() + float(rule("free_tap_hours", 4)) * 3600.0
 	_take_stock(s)
-	board[cell] = GameData.roll_drop(kind, int(s["level"]), rng)
+	board[cell] = roll_tap(kind, int(s["level"]))
 	item_added.emit(cell)
 	_changed()
+
+
+## How often a stall tap is steered towards what the orders need: often at
+## first, less as the levels go up, so later on luck matters more.
+func helpful_chance(at_level: int) -> float:
+	var r: Dictionary = rule("helpful_drop_chance", {})
+	var start := float(r.get("start", 0.8))
+	var end := float(r.get("end", 0.4))
+	var end_level := maxi(2, int(r.get("end_level", 40)))
+	var t := clampf(float(at_level - 1) / float(end_level - 1), 0.0, 1.0)
+	return lerpf(start, end, t)
+
+
+## The chain items the open orders still need and the board doesn't hold:
+## this level's unserved orders and every waiting customer's, with the
+## ingredients of their dishes and prep items. Item id -> true.
+func needed_items() -> Dictionary:
+	var orders: Array = []
+	for e in batch:
+		if not e["done"]:
+			orders.append(e["order"])
+	for seat in seats:
+		if seat.has("order"):
+			orders.append(seat["order"])
+	var counts := holdings()
+	var need := {}
+	for id in orders:
+		_collect_needs(id, counts, need, 0)
+	return need
+
+
+func _collect_needs(id: String, counts: Dictionary, need: Dictionary, depth: int) -> void:
+	if depth > 4:
+		return
+	if counts.get(id, 0) > 0:
+		return
+	if GameData.is_item(id):
+		need[id] = true
+	elif GameData.is_recipe(id):
+		for ingredient in GameData.entry(id)["ingredients"]:
+			_collect_needs(ingredient, counts, need, depth + 1)
+
+
+## One stall tap's item. With helpful_chance() it is an item on the way to
+## something the orders need (that item, or a lower one of its chain);
+## otherwise the stall's usual odds.
+func roll_tap(kind: String, stall_level: int) -> String:
+	if rng.randf() < helpful_chance(level):
+		var shop: Dictionary = GameData.shops[kind]
+		var need := needed_items()
+		var ids: Array = []
+		var weights: Array = []
+		for side in [false, true]:
+			var chain: String = shop["side_chain" if side else "main_chain"]
+			var top := 0
+			for id in need:
+				if GameData.items[id]["chain"] == chain:
+					top = maxi(top, GameData.tier(id))
+			if top == 0:
+				continue
+			var odds := GameData.drop_odds(chain, stall_level, side)
+			for t in mini(top, odds.size()):
+				if float(odds[t]) > 0.0:
+					ids.append(GameData.chain_items[chain][t])
+					weights.append(float(odds[t]))
+		if not ids.is_empty():
+			return ids[rng.rand_weighted(PackedFloat32Array(weights))]
+	return GameData.roll_drop(kind, stall_level, rng)
 
 
 func _take_stock(s: Dictionary) -> void:
@@ -1252,6 +1328,10 @@ func guide_start(dish := "carrot_and_apple_salad") -> bool:
 	_fill_seats()
 	seats.insert(0, {"order": dish, "look": rng.randi_range(0, 999), "guide": true})
 	guide_seat = 0
+	# The guide's customer stands in for this level's order of the same dish.
+	for i in range(1, seats.size()):
+		if seats[i].has("batch") and seats[i].get("order", "") == dish:
+			seats[i] = {"order": _new_order(i), "look": rng.randi_range(0, 999)}
 	var cost := guide_cost()
 	guide_practice = coins < int(cost[0]) or energy < int(cost[1])
 	guide_drops = {}
@@ -1298,7 +1378,11 @@ func _fill_seats() -> bool:
 	for i in seats.size():
 		var seat: Dictionary = seats[i]
 		if not seat.has("order") and now() >= float(seat.get("arrive_at", 0)):
-			seats[i] = {"order": _new_order(i), "look": rng.randi_range(0, 999)}
+			var k := _unseated_batch()
+			if k >= 0:
+				seats[i] = {"order": batch[k]["order"], "look": rng.randi_range(0, 999), "batch": k}
+			else:
+				seats[i] = {"order": _new_order(i), "look": rng.randi_range(0, 999)}
 			dirty = true
 	return dirty
 
@@ -1444,7 +1528,7 @@ func serve(seat: int, from: int) -> void:
 		return
 	board[from] = ""
 	var paid := GameData.order_price(order)
-	var gained := GameData.order_xp(order)
+	var gained := _batch_xp_for(seat, order)
 	if seat == guide_seat:
 		if guide_practice:
 			paid = 0     # a practice round earns nothing
@@ -1467,8 +1551,199 @@ func dismiss(seat: int) -> void:
 	if seat == guide_seat:
 		toast.emit("This customer is part of the guide.")
 		return
+	if seats[seat].has("batch"):
+		if not _swap_batch(int(seats[seat]["batch"])):
+			return
 	_empty_seat(seat)
 	_changed()
+
+
+# --- This level's orders ---------------------------------------------------------
+# Each level has a set of orders made from what the player can make. Serving
+# them all is the level: its XP is the total of their XP, harder dishes giving
+# more. A dish that opens at this level is always in the set. One order per
+# level can be swapped for another. Customers beyond the set pay coins only.
+
+## How many orders a level's set has: 3 at level 1, one more every 8 levels.
+func batch_size(at_level: int) -> int:
+	var start := int(rule("batch_orders_start", 3))
+	var every := maxi(1, int(rule("batch_orders_every", 8)))
+	return mini(int(rule("batch_orders_max", 8)), start + (at_level - 1) / every)
+
+
+## The XP that finishes this level: the total of its orders.
+func xp_needed() -> int:
+	var total := 0
+	for entry in batch:
+		total += int(entry["xp"])
+	return total if total > 0 else GameData.xp_to_next(level)
+
+
+func batch_left() -> int:
+	return batch.filter(func(e): return not e["done"]).size()
+
+
+func batch_done_count() -> int:
+	return batch.size() - batch_left()
+
+
+## What a new customer could ask for at this level: chain items from the
+## player's stalls and the dishes they can make.
+func _order_choices() -> Dictionary:
+	var items: Array = []
+	var weights: Array = []
+	var min_tier := int(rule("order_min_tier", 2))
+	for kind in stall_kinds():
+		for chain in GameData.shops[kind]["chains"]:
+			var top := mini(GameData.max_tier(chain), min_tier + 1 + level / 2)
+			for t in range(min_tier, top + 1):
+				items.append(GameData.chain_items[chain][t - 1])
+				weights.append(1.0 / float(t - min_tier + 1))
+	return {"items": items, "weights": weights, "dishes": available_dishes()}
+
+
+## Makes this level's set of orders. Dishes that open at this level come first.
+func _new_batch() -> void:
+	batch_swapped = false
+	batch = []
+	var n := batch_size(level)
+	var choices := _order_choices()
+	var dishes: Array = choices["dishes"]
+	var share: Dictionary = rule("batch_dish_share", {})
+	var dish_share := minf(float(share.get("max", 1.0)),
+			float(share.get("start", 0.34)) + float(share.get("per_level", 0.06)) * (level - 1))
+	var dish_count := mini(n, int(round(n * dish_share))) if not dishes.is_empty() else 0
+	var picks: Array = []
+	for id in dishes:
+		if int(GameData.dishes[id]["unlock_level"]) == level and picks.size() < n:
+			picks.append(id)
+	dish_count = maxi(dish_count, picks.size())
+	var pool := dishes.filter(func(d): return not picks.has(d))
+	while picks.size() < dish_count and not dishes.is_empty():
+		if pool.is_empty():
+			pool = dishes.duplicate()
+		var d: String = pool[rng.randi_range(0, pool.size() - 1)]
+		pool.erase(d)
+		picks.append(d)
+	var items: Array = choices["items"]
+	var weights: Array = choices["weights"]
+	var tries := 0
+	while picks.size() < n and not items.is_empty():
+		var id: String = items[rng.rand_weighted(PackedFloat32Array(weights))]
+		tries += 1
+		if picks.has(id) and tries < 40:
+			continue
+		picks.append(id)
+	picks.shuffle()
+	for id in picks:
+		batch.append({"order": id, "xp": GameData.order_xp(id), "done": false})
+
+
+## The first order of the set that is neither served nor waiting at a seat, or -1.
+func _unseated_batch() -> int:
+	var seated := {}
+	for seat in seats:
+		if seat.has("batch"):
+			seated[int(seat["batch"])] = true
+		elif seat.get("guide", false):
+			for k in batch.size():
+				if batch[k]["order"] == seat.get("order", "") and not batch[k]["done"] and not seated.has(k):
+					seated[k] = true
+					break
+	for k in batch.size():
+		if not batch[k]["done"] and not seated.has(k):
+			return k
+	return -1
+
+
+## The XP the customer in `seat` gives when served (0: coins only).
+func seat_xp(seat: int) -> int:
+	if seat < 0 or seat >= seats.size():
+		return 0
+	var k := int(seats[seat].get("batch", -1))
+	if k < 0 and seat == guide_seat:
+		if guide_practice:
+			return 0
+		for j in batch.size():
+			if batch[j]["order"] == seats[seat].get("order", "") and not batch[j]["done"]:
+				return int(batch[j]["xp"])
+	if k < 0 or k >= batch.size() or batch[k]["done"]:
+		return 0
+	return int(batch[k]["xp"])
+
+
+## A new set of orders takes the seats of customers who pay coins only.
+func _seat_batch() -> void:
+	for i in seats.size():
+		var seat: Dictionary = seats[i]
+		if seat.get("guide", false) or seat.has("batch") or not seat.has("order"):
+			continue
+		var k := _unseated_batch()
+		if k < 0:
+			return
+		seats[i] = {"order": batch[k]["order"], "look": rng.randi_range(0, 999), "batch": k}
+
+
+## The XP serving `seat` gives: its order's XP if it is one of this level's
+## set, otherwise none. The guide's customer counts if the set has its dish.
+func _batch_xp_for(seat: int, order: String) -> int:
+	var k := int(seats[seat].get("batch", -1))
+	if k < 0 and seat == guide_seat:
+		if guide_practice:
+			return 0
+		for j in batch.size():
+			if batch[j]["order"] == order and not batch[j]["done"]:
+				k = j
+				break
+	if k < 0 or k >= batch.size() or batch[k]["done"]:
+		return 0
+	batch[k]["done"] = true
+	return int(batch[k]["xp"])
+
+
+## Swaps one of this level's orders for another (once per level).
+func _swap_batch(k: int) -> bool:
+	if batch_swapped:
+		toast.emit("You already swapped an order this level. Serve this one to level up.")
+		return false
+	var old: String = batch[k]["order"]
+	var choices := _order_choices()
+	var pool: Array = choices["dishes"] if GameData.is_dish(old) else choices["items"]
+	pool = pool.filter(func(id): return id != old and not batch.any(func(e): return e["order"] == id))
+	if pool.is_empty():
+		pool = (choices["dishes"] + choices["items"]).filter(func(id): return id != old)
+	if pool.is_empty():
+		toast.emit("There's nothing to swap this order for yet.")
+		return false
+	var id: String = pool[rng.randi_range(0, pool.size() - 1)]
+	batch[k] = {"order": id, "xp": GameData.order_xp(id), "done": false}
+	batch_swapped = true
+	toast.emit("Order swapped. You get one swap per level.")
+	return true
+
+
+func _load_batch(data: Dictionary) -> void:
+	batch = []
+	for e in data.get("batch", []):
+		if e is Dictionary and _known(str(e.get("order", ""))):
+			batch.append({"order": str(e["order"]), "xp": int(e.get("xp", 1)), "done": bool(e.get("done", false))})
+	batch_swapped = bool(data.get("batch_swapped", false))
+	if batch.is_empty():
+		# A save from before sets of orders: this level starts a fresh set.
+		_new_batch()
+		xp = 0
+		for i in seats.size():
+			seats[i].erase("batch")
+		_seat_batch()
+	else:
+		xp = 0
+		for e in batch:
+			if e["done"]:
+				xp += int(e["xp"])
+	for i in seats.size():
+		var k := int(seats[i].get("batch", -1))
+		if k >= batch.size() or (k >= 0 and (batch[k]["done"] or batch[k]["order"] != seats[i].get("order", ""))):
+			seats[i].erase("batch")
 
 
 # --- Compost bin --------------------------------------------------------------
@@ -1534,9 +1809,10 @@ func sell_compost() -> void:
 
 func _add_xp(amount: int) -> void:
 	xp += amount
-	while xp >= GameData.xp_to_next(level):
-		xp -= GameData.xp_to_next(level)
+	while xp >= xp_needed():
+		xp -= xp_needed()
 		level += 1
+		_new_batch()
 		var gift_energy := int(rule("level_gift_energy", 20))
 		var gift_coins := int(rule("level_gift_coins_per_level", 10)) * level
 		var gift_bolts := GameData.bolts_for_level(level)
@@ -1556,6 +1832,7 @@ func _add_xp(amount: int) -> void:
 			if pieces > 0:
 				rewards.append({"kind": "part", "id": GameData.machine_part(kind, 1), "n": pieces})
 		leveled_up.emit(level, unlocks_at(level), gift_coins, gift_energy, gift_bolts)
+		_seat_batch()
 	_fill_seats()
 
 
@@ -1852,18 +2129,23 @@ func unlocks_at(at_level: int) -> Array:
 
 # --- Store -----------------------------------------------------------------
 
+## An energy pack costs bolts, always the same price.
 func energy_pack_price() -> int:
-	return int(rule("energy_pack_first_price", 50)) * int(pow(2, packs_bought))
+	return int(rule("energy_pack_bolts", 50))
+
+
+func energy_pack_amount() -> int:
+	return int(rule("energy_pack_amount", 50))
 
 
 func buy_energy_pack() -> void:
 	catch_up()
 	var price := energy_pack_price()
-	if coins < price:
-		toast.emit("You need %d coins." % price)
+	if bolts < price:
+		toast.emit("You need %d bolts. You earn bolts by levelling up." % price)
 		return
-	coins -= price
-	energy += int(rule("energy_pack_amount", 20))
+	bolts -= price
+	energy += energy_pack_amount()
 	packs_bought += 1
 	_changed()
 

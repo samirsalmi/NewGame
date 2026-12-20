@@ -513,8 +513,8 @@ func _select(index: int) -> void:
 
 func _refresh_top_bar() -> void:
 	_level_number.text = str(GameState.level)
-	_xp_text.text = "%d / %d XP" % [GameState.xp, GameData.xp_to_next(GameState.level)]
-	_xp_bar.max_value = GameData.xp_to_next(GameState.level)
+	_xp_text.text = "%d / %d XP" % [GameState.xp, GameState.xp_needed()]
+	_xp_bar.max_value = GameState.xp_needed()
 	_xp_bar.value = GameState.xp
 	_coins_button.text = str(GameState.coins)
 	var text := str(GameState.energy)
@@ -1316,8 +1316,8 @@ func _show_market() -> void:
 	body.add_theme_constant_override("separation", 18)
 	var cards: Array = []
 	var pack_price := GameState.energy_pack_price()
-	cards.append(_store_row(["energy:+%d" % int(GameState.rule("energy_pack_amount", 20))],
-			[">", "coin:%d" % (pack_price * 2)], pack_price, func(): GameState.buy_energy_pack(), false, "Energy"))
+	cards.append(_store_row(["energy:+%d" % GameState.energy_pack_amount()],
+			[], pack_price, func(): GameState.buy_energy_pack(), true, "Energy"))
 	if GameState.cells_for_sale():
 		cards.append(_store_row(["tile"], ["lock", "t:x%d" % GameState.locked_cells_left()],
 				int(GameState.rule("cell_price", 100)), func(): GameState.buy_cell(), false, "Board cell"))

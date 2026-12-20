@@ -8,8 +8,7 @@
   "cells_for_sale_level": 5,
   "cell_price": 100,
   "free_tap_hours": 4,
-  "energy_pack_amount": 20,
-  "energy_pack_first_price": 50,
+  "energy_pack_amount": 50,
   "customer_seats": [
     {
       "level": 1,
@@ -146,5 +145,19 @@
     "coins:10",
     "none",
     "none"
-  ]
+  ],
+  "energy_pack_bolts": 50,
+  "batch_orders_start": 3,
+  "batch_orders_every": 8,
+  "batch_orders_max": 8,
+  "batch_dish_share": {
+    "start": 0.34,
+    "per_level": 0.06,
+    "max": 1.0
+  },
+  "helpful_drop_chance": {
+    "start": 0.8,
+    "end": 0.4,
+    "end_level": 40
+  }
 }
