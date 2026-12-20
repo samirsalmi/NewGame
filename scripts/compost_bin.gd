@@ -22,7 +22,7 @@ var _hovering := false
 func _init() -> void:
 	# An icon with the other buttons beside the stations: the bin, a thin fill
 	# bar under it, and a badge with the bags to sell. No words.
-	custom_minimum_size = Vector2(92, 100)
+	custom_minimum_size = Vector2(100, 132)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_empty_tex = Juice.texture("compost_empty")
@@ -31,6 +31,7 @@ func _init() -> void:
 	# Under the stall: the bin's picture on the left, its bar and hint beside it.
 	var across := VBoxContainer.new()
 	across.add_theme_constant_override("separation", 2)
+	across.alignment = BoxContainer.ALIGNMENT_CENTER
 	across.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(across)
 	var stack := VBoxContainer.new()
@@ -39,7 +40,7 @@ func _init() -> void:
 	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_picture = TextureRect.new()
-	_picture.custom_minimum_size = Vector2(88, 80)
+	_picture.custom_minimum_size = Vector2(96, 92)
 	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE

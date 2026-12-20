@@ -759,9 +759,10 @@ func _test_screen() -> void:
 	check(dock.current_kind() == "fruit_stall" and dock.tiles[0].visible and not dock.tiles[1].visible, "one stall shows at a time")
 	var screen_w := float(ProjectSettings.get_setting("display/window/size/viewport_width"))
 	check(dock.get_global_rect().end.x <= grid.get_global_rect().position.x
-			and grid.get_global_rect().end.x <= _main._bin.get_global_rect().position.x + 1.0
-			and grid.get_global_rect().end.x <= _main._market_button.get_global_rect().position.x + 1.0,
-			"the stall, the row of stations, then the buttons and compost bin stacked on the right")
+			and grid.get_global_rect().end.y <= _main._market_button.get_global_rect().position.y + 1.0
+			and grid.get_global_rect().end.y <= _main._bin.get_global_rect().position.y + 1.0
+			and _main._market_button.get_global_rect().size.y >= 120.0,
+			"the stall, then the row of stations with big square buttons under it")
 	check(grid.tiles[0].size.x >= 115.0, "station slots are at least 115 wide, got %d" % grid.tiles[0].size.x)
 	check(_main._cells[0].size.x >= 140.0, "the board reaches across the screen, cells %d wide" % _main._cells[0].size.x)
 	# A drag that never becomes a swipe takes nothing out of the stall

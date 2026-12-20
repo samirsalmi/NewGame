@@ -28,7 +28,8 @@ const PILL_ICON := 80.0
 const PANEL_WIDTH := 1040.0
 const CLOSE_SIDE := 104.0
 const TILE_SIDE := 196.0
-const DOCK_HEIGHT := 372.0
+const DOCK_HEIGHT := 352.0
+const SQUARE_BUTTON := 132.0
 const SIDE_BUTTON := 92.0
 const MARKET_CARD := Vector2(286, 390)    # one card in the market's rows of three              # the big tiles in item, dish and station panels
 const CLIP_SIZE := Vector2(66, 205)   # the frame's red side clip, at its own size
@@ -40,10 +41,10 @@ var _cards: Array = []
 var _bin: Control
 var _stall_dock: Control         # one stall at a time; swipe sideways for the kind, up or down for copies
 var _grid: Control               # the station grid of machines
-var _market_button: TextureButton
+var _market_button: Control
 var _rewards_button: TextureButton
 var _rewards_count: Label
-var _workshop_button: TextureButton
+var _workshop_button: Control
 var _info: Control
 var _selected := -1             # the board cell whose item is selected, or -1
 var _level_number: Label
@@ -302,18 +303,23 @@ func _build_dock() -> Control:
 	# station grid of machines, then the compost bin.
 	# The stall sits over the compost bin on the left; the station grid takes
 	# the rest of the width, so its slots are big enough for a thumb.
-	# The stall on the left, the stations in one row of five in the middle,
-	# and the market, Organize, workshop and compost bin stacked on the right.
+	# The stall on the left; beside it the stations in one row of five, and
+	# under them the market, Organize, workshop and compost bin as big squares.
 	var dock := HBoxContainer.new()
 	dock.add_theme_constant_override("separation", 10)
 	dock.custom_minimum_size = Vector2(0, DOCK_HEIGHT)
 	_stall_dock = StallDockScript.new()
 	_stall_dock.info_target = _show_shop_info
 	dock.add_child(_stall_dock)
+	var right := VBoxContainer.new()
+	right.add_theme_constant_override("separation", 10)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dock.add_child(right)
 	_grid = StationGridScript.new()
 	_grid.opened.connect(_show_machine)
-	dock.add_child(_grid)
-	dock.add_child(_build_side_buttons())
+	_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.add_child(_grid)
+	right.add_child(_build_side_buttons())
 	# The item ribbon is gone from the screen; tapping a selected item again
 	# opens its panel. It stays built (hidden) for the guide's and tests' use.
 	_info = InfoStripScript.new()
@@ -324,12 +330,11 @@ func _build_dock() -> Control:
 
 
 func _build_side_buttons() -> Control:
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 6)
-	column.alignment = BoxContainer.ALIGNMENT_CENTER
-	_market_button = _round_button("button_market", _show_market)
+	var column := HBoxContainer.new()
+	column.add_theme_constant_override("separation", 10)
+	_market_button = _square_button("button_market", _show_market)
 	column.add_child(_market_button)
-	var organize := _round_button("organize_basket", func():
+	var organize := _square_button("organize_basket", func():
 		_select(-1)
 		GameState.organize())
 	var glow := Control.new()   # a soft gold glow that breathes behind the basket
@@ -343,9 +348,11 @@ func _build_side_buttons() -> Control:
 	organize.add_child(glow)
 	_organize_glow = glow
 	column.add_child(organize)
-	_workshop_button = _round_button("button_workshop", func(): _show_workshop())
+	_workshop_button = _square_button("button_workshop", func(): _show_workshop())
 	column.add_child(_workshop_button)
 	_bin = CompostBinScript.new()
+	_bin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bin.add_theme_stylebox_override("panel", _square_style())
 	column.add_child(_bin)
 	_refresh_rewards_button()
 	GameState.changed.connect(_refresh_rewards_button)
@@ -376,6 +383,34 @@ func _refresh_rewards_button() -> void:
 	var n := GameState.rewards.size()
 	_rewards_button.visible = n > 0
 	_rewards_count.text = str(n)
+
+
+## A big square button under the stations, with its picture in the middle.
+func _square_button(art: String, on_press: Callable) -> Button:
+	var button := Button.new()
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.custom_minimum_size = Vector2(0, SQUARE_BUTTON)
+	for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		button.add_theme_stylebox_override(state, _square_style(state == "pressed" or state == "hover_pressed"))
+	var pic := Juice.picture(art, Vector2(SQUARE_BUTTON - 24, SQUARE_BUTTON - 24))
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(pic)
+	button.resized.connect(func(): pic.position = (button.size - pic.size) / 2.0)
+	button.pressed.connect(func():
+		button.pivot_offset = button.size / 2.0
+		button.scale = Vector2(0.9, 0.9)
+		button.create_tween().tween_property(button, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK)
+		on_press.call())
+	return button
+
+
+## The cream, honey-edged square behind the buttons under the stations.
+func _square_style(pressed := false) -> StyleBox:
+	var style := UiKit.box(Color("f3dfb4") if pressed else Color("fff4dc"), 24, 0, 3, Color(HONEY, 0.9))
+	style.shadow_color = Color(BROWN, 0.25)
+	style.shadow_size = 0 if pressed else 4
+	style.shadow_offset = Vector2(0, 4)
+	return style
 
 
 ## A round honey-wood picture button (the market and the workshop).
