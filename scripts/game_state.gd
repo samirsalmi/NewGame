@@ -710,17 +710,14 @@ func helpful_chance(at_level: int) -> float:
 	return lerpf(start, end, t)
 
 
-## The chain items the open orders still need and the board doesn't hold:
-## this level's unserved orders and every waiting customer's, with the
-## ingredients of their dishes and prep items. Item id -> true.
+## The chain items this level's unserved orders still need and the board
+## doesn't hold, with the ingredients of their dishes and prep items
+## (customers who pay coins only don't count). Item id -> true.
 func needed_items() -> Dictionary:
 	var orders: Array = []
 	for e in batch:
 		if not e["done"]:
 			orders.append(e["order"])
-	for seat in seats:
-		if seat.has("order"):
-			orders.append(seat["order"])
 	var counts := holdings()
 	var need := {}
 	for id in orders:
@@ -740,31 +737,33 @@ func _collect_needs(id: String, counts: Dictionary, need: Dictionary, depth: int
 			_collect_needs(ingredient, counts, need, depth + 1)
 
 
-## One stall tap's item. With helpful_chance() it is an item on the way to
-## something the orders need (that item, or a lower one of its chain);
-## otherwise the stall's usual odds.
+## One stall tap's item. The chain is the stall's main one or, a quarter of
+## the time, its side one. With helpful_chance() the item is on the way to
+## something this level's orders need from that chain (that item, or a lower
+## one); otherwise it follows the stall's usual odds.
 func roll_tap(kind: String, stall_level: int) -> String:
+	# The main chain or the side chain, with the stall's usual share (a
+	# quarter for the side chain), whether or not the tap is steered
+	var shop: Dictionary = GameData.shops[kind]
+	var side := rng.randf() < GameData.side_share()
+	var chain: String = shop["side_chain" if side else "main_chain"]
+	var odds := GameData.drop_odds(chain, stall_level, side)
+	var ids: Array = []
+	var weights: Array = []
 	if rng.randf() < helpful_chance(level):
-		var shop: Dictionary = GameData.shops[kind]
-		var need := needed_items()
-		var ids: Array = []
-		var weights: Array = []
-		for side in [false, true]:
-			var chain: String = shop["side_chain" if side else "main_chain"]
-			var top := 0
-			for id in need:
-				if GameData.items[id]["chain"] == chain:
-					top = maxi(top, GameData.tier(id))
-			if top == 0:
-				continue
-			var odds := GameData.drop_odds(chain, stall_level, side)
-			for t in mini(top, odds.size()):
-				if float(odds[t]) > 0.0:
-					ids.append(GameData.chain_items[chain][t])
-					weights.append(float(odds[t]))
-		if not ids.is_empty():
-			return ids[rng.rand_weighted(PackedFloat32Array(weights))]
-	return GameData.roll_drop(kind, stall_level, rng)
+		var top := 0
+		for id in needed_items():
+			if GameData.items[id]["chain"] == chain:
+				top = maxi(top, GameData.tier(id))
+		for t in mini(top, odds.size()):
+			if float(odds[t]) > 0.0:
+				ids.append(GameData.chain_items[chain][t])
+				weights.append(float(odds[t]))
+	if ids.is_empty():
+		for t in odds.size():
+			ids.append(GameData.chain_items[chain][t])
+			weights.append(float(odds[t]))
+	return ids[rng.rand_weighted(PackedFloat32Array(weights))]
 
 
 func _take_stock(s: Dictionary) -> void:
@@ -1469,6 +1468,14 @@ func _merges_needed(id: String, counts: Dictionary, depth: int) -> int:
 	return mini(total, 99)
 
 
+## True if every stall an order draws on has a copy with items left.
+func _order_in_stock(id: String) -> bool:
+	for kind in order_stalls(id):
+		if not stalls.any(func(st): return st["kind"] == kind and int(st["stock"]) > 0):
+			return false
+	return true
+
+
 ## Picks what a new customer asks for. Early on that is mostly chain items;
 ## more dishes as the level grows. Sometimes, if no other waiting customer can be served
 ## from the board (or one more merge), this one can.
@@ -1512,6 +1519,16 @@ func _new_order(seat: int) -> String:
 					easy.append(item_choices[k])
 			return easy[rng.randi_range(0, easy.size() - 1)] if not easy.is_empty() else item_choices[0]
 
+	# Mostly ask for what stalls with stock can make, so an empty stall sends
+	# the player to the others
+	var empty := float(rule("empty_stall_order_weight", 0.15))
+	for k in item_weights.size():
+		if not _order_in_stock(item_choices[k]):
+			item_weights[k] = float(item_weights[k]) * empty
+	if not dish_choices.is_empty() and rng.randf() > empty:
+		var stocked: Array = dish_choices.filter(func(d): return _order_in_stock(d))
+		if not stocked.is_empty() or item_choices.any(func(id): return _order_in_stock(id)):
+			dish_choices = stocked
 	var share: Dictionary = rule("dish_order_share", {})
 	var dish_share := minf(float(share.get("max", 0.6)),
 			float(share.get("start", 0.2)) + float(share.get("per_level", 0.05)) * (level - 1))
@@ -1620,25 +1637,91 @@ func _new_batch() -> void:
 		if int(GameData.dishes[id]["unlock_level"]) == level and picks.size() < n:
 			picks.append(id)
 	dish_count = maxi(dish_count, picks.size())
-	var pool := dishes.filter(func(d): return not picks.has(d))
-	while picks.size() < dish_count and not dishes.is_empty():
-		if pool.is_empty():
-			pool = dishes.duplicate()
-		var d: String = pool[rng.randi_range(0, pool.size() - 1)]
-		pool.erase(d)
-		picks.append(d)
+	# Each pick leans away from stalls the set already leans on, so when one
+	# stall runs dry another order still needs a different one.
+	var limit := int(ceil(n / 2.0))
+	var uses := {}
+	for id in picks:
+		_count_stalls(id, uses)
 	var items: Array = choices["items"]
 	var weights: Array = choices["weights"]
-	var tries := 0
+	while picks.size() < dish_count and not dishes.is_empty():
+		var fresh: Array = dishes.filter(func(d): return not picks.has(d))
+		var d := _spread_pick(fresh if not fresh.is_empty() else dishes, [], uses, limit)
+		# When every dish leans on a stall the set already leans on, an
+		# ingredient order from another stall takes the slot instead.
+		if _stall_load(d, uses) > limit and items.any(func(id): return _stall_load(id, uses) <= limit):
+			break
+		picks.append(d)
+		_count_stalls(d, uses)
 	while picks.size() < n and not items.is_empty():
-		var id: String = items[rng.rand_weighted(PackedFloat32Array(weights))]
-		tries += 1
-		if picks.has(id) and tries < 40:
-			continue
+		var fresh_items: Array = []
+		var fresh_weights: Array = []
+		for k in items.size():
+			if not picks.has(items[k]):
+				fresh_items.append(items[k])
+				fresh_weights.append(weights[k])
+		if fresh_items.is_empty():
+			fresh_items = items
+			fresh_weights = weights
+		var id := _spread_pick(fresh_items, fresh_weights, uses, limit)
 		picks.append(id)
+		_count_stalls(id, uses)
 	picks.shuffle()
 	for id in picks:
 		batch.append({"order": id, "xp": GameData.order_xp(id), "done": false})
+
+
+## The kinds of stall an order draws on: the stalls of its chain items, and
+## of its dish's and prep items' ingredients. Kind -> true.
+func order_stalls(id: String) -> Dictionary:
+	var kinds := {}
+	_add_order_stalls(id, kinds, 0)
+	return kinds
+
+
+func _add_order_stalls(id: String, kinds: Dictionary, depth: int) -> void:
+	if depth > 4:
+		return
+	if GameData.is_item(id):
+		kinds[GameData.chains[GameData.items[id]["chain"]]["shop"]] = true
+	elif GameData.is_recipe(id):
+		for ingredient in GameData.entry(id)["ingredients"]:
+			_add_order_stalls(ingredient, kinds, depth + 1)
+
+
+func _count_stalls(id: String, uses: Dictionary) -> void:
+	for kind in order_stalls(id):
+		uses[kind] = int(uses.get(kind, 0)) + 1
+
+
+## How many of the set's orders the busiest of `id`'s stalls would feed with `id` added.
+func _stall_load(id: String, uses: Dictionary) -> int:
+	var load := 0
+	for kind in order_stalls(id):
+		load = maxi(load, int(uses.get(kind, 0)) + 1)
+	return load
+
+
+## Picks one of `pool` (by `weights`, or evenly if none) that keeps every
+## stall under `limit` orders of the set; if none can, the one that leans
+## least on the busiest stall.
+func _spread_pick(pool: Array, weights: Array, uses: Dictionary, limit: int) -> String:
+	var ok: Array = []
+	var ok_weights: Array = []
+	var best := ""
+	var best_load := 1 << 30
+	for k in pool.size():
+		var load := _stall_load(pool[k], uses)
+		if load <= limit:
+			ok.append(pool[k])
+			ok_weights.append(float(weights[k]) if not weights.is_empty() else 1.0)
+		if load < best_load or (load == best_load and rng.randf() < 0.5):
+			best_load = load
+			best = pool[k]
+	if ok.is_empty():
+		return best
+	return ok[rng.rand_weighted(PackedFloat32Array(ok_weights))]
 
 
 ## The first order of the set that is neither served nor waiting at a seat, or -1.

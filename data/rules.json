@@ -160,5 +160,6 @@
     "end": 0.4,
     "end_level": 40
   },
-  "fillable_customer_share": 0.5
+  "fillable_customer_share": 0.5,
+  "empty_stall_order_weight": 0.15
 }

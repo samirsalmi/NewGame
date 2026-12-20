@@ -460,6 +460,58 @@ func _test_batches() -> void:
 		if GD.items[id]["chain"] == lemon_chain and GD.tier(id) <= GD.tier("lemon"):
 			plain += 1
 	check(helpful > plain, "early taps help more than late ones: %d vs %d of 400" % [helpful, plain])
+	# Steering keeps the stall's usual split: herbs about 1 tap in 4 at the
+	# vegetable stall, even when an order only needs a herb
+	GS.level = 1
+	var herb_chain: String = GD.shops["vegetable_stall"]["side_chain"]
+	set_batch([GD.chain_items[herb_chain][1]])
+	var herbs := 0
+	for k in 800:
+		if GD.items[GS.roll_tap("vegetable_stall", 1)]["chain"] == herb_chain:
+			herbs += 1
+	check(herbs > 140 and herbs < 260, "about 1 tap in 4 is a herb even when only a herb is needed: %d of 800" % herbs)
+	# Customers who pay coins only don't steer taps
+	set_batch([])
+	GS.seats[0] = {"order": GD.chain_items[herb_chain][2], "look": 1}
+	check(GS.needed_items().is_empty(), "coins-only customers' orders don't steer taps")
+
+	section("orders spread across stalls")
+	check(GS.order_stalls("carrot_and_apple_salad").has("fruit_stall") and GS.order_stalls("carrot_and_apple_salad").has("vegetable_stall"),
+			"the salad draws on the fruit and vegetable stalls")
+	for lvl in [3, 6, 10, 15]:
+		for trial in 20:
+			fresh(lvl)
+			for kind in GD.shop_order:
+				if int(GD.shops[kind]["unlock_level"]) <= lvl and not GS.owns_stall_kind(kind):
+					GS._add_stall(kind, 1)
+			for kind in GD.machine_order:
+				if int(GD.machines[kind]["unlock_level"]) <= lvl and GS.machines_of(kind).is_empty():
+					GS._add_machine(kind, 1)
+			GS._new_batch()
+			var uses := {}
+			for e in GS.batch:
+				for kind in GS.order_stalls(e["order"]):
+					uses[kind] = int(uses.get(kind, 0)) + 1
+			check(uses.size() >= 2, "level %d's set uses 2 or more kinds of stall" % lvl)
+			var busiest := 0
+			for kind in uses:
+				busiest = maxi(busiest, int(uses[kind]))
+			check(busiest < GS.batch.size() or GS.batch.size() <= 1, "level %d: no stall feeds every order of the set (%s)" % [lvl, uses])
+
+	section("extra customers follow the stock")
+	fresh(5)
+	GS._add_stall("butcher", 1)
+	for st in GS.stalls:
+		if st["kind"] == "vegetable_stall":
+			st["stock"] = 0
+	GS.board.fill("")
+	GS.seats[0] = {"order": "onion", "look": 0}
+	GS.board[0] = "onion"
+	var from_empty := 0
+	for k in 400:
+		if GS.order_stalls(GS._new_order(1)).has("vegetable_stall"):
+			from_empty += 1
+	check(from_empty < 120, "with the vegetable stall empty, few new extra customers need it: %d of 400" % from_empty)
 
 	section("energy for bolts")
 	fresh(5)
