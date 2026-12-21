@@ -81,7 +81,7 @@ func count_on_board(id: String) -> int:
 # --- Data ------------------------------------------------------------------
 
 ## Pictures still to come (none right now).
-const AWAITING_ART: Array = ["tomato_sauce", "burger_bun", "tortilla", "custard", "caramel", "pesto", "steamed_rice", "fresh_pasta", "noodles", "dumpling_wrapper", "smoked_mackerel", "watermelon_mint_juice", "shakshuka", "rice_pudding", "meatballs_in_tomato_sauce", "spaghetti_bolognese", "beef_burrito", "chicken_tacos", "chicken_burger", "fish_tacos", "creme_caramel", "strawberry_milkshake", "iced_coffee", "iced_tea", "chocolate_mousse", "baklava", "tiramisu", "egg_fried_rice", "vegetable_stir_fry", "beef_stir_fry", "sweet_and_sour_chicken", "honey_glazed_duck", "shrimp_noodles", "wok", "wok_blank", "gas_ring", "pasta_maker", "steel_rollers", "hand_crank", "smoker", "smoker_barrel", "smoker_chimney", "steamer", "bamboo_ring", "bamboo_lid"]
+const AWAITING_ART: Array = []
 
 
 func _test_data() -> void:
