@@ -11,7 +11,7 @@ const UiKit := preload("res://scripts/ui_kit.gd")
 const GlyphScript := preload("res://scripts/glyph.gd")
 const Juice := preload("res://scripts/juice.gd")
 const CARD_TOP := 78.0       # the person's head rises above the card
-const FIGURE_WIDTH := 172.0   # smaller than before, so a double order fits beside the person
+const FIGURE_WIDTH := 212.0   # a little smaller than before, so a double order fits beside the person
 const ICON := 100.0
 const TAP_DISTANCE := 24.0
 const TAG_SIZE := Vector2(150, 61)
@@ -45,7 +45,7 @@ var _time := 0.0
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(470, 350)
+	custom_minimum_size = Vector2(500, 350)
 	mouse_filter = Control.MOUSE_FILTER_PASS   # lets the row scroll when dragged
 
 

@@ -607,6 +607,12 @@ func _test_batches() -> void:
 	GS.seats[2] = GS._batch_seat(0)
 	check(GS.order2_of(2) == "lemonade" and GS.seat_xp(2) == int(GS.batch[0]["xp"]), "a set's double order shows both items and their XP")
 
+	section("level badge milestones")
+	var MainScript: GDScript = load("res://scripts/main.gd")
+	check(MainScript.badge_tier(1) == 0 and MainScript.badge_tier(9) == 0 and MainScript.badge_tier(10) == 1 and MainScript.badge_tier(25) == 2
+			and MainScript.badge_tier(40) == 3 and MainScript.badge_tier(60) == 4 and MainScript.badge_tier(80) == 5 and MainScript.badge_tier(100) == 6,
+			"the level badge changes at levels 10, 25, 40, 60, 80 and 100")
+
 	section("energy for bolts")
 	fresh(5)
 	GS.bolts = 120
@@ -1101,12 +1107,13 @@ func _test_screen() -> void:
 	check(int(GS.machines[1]["slot"]) == 4, "holding then dragging the salad bowl to another slot moves it")
 	await _hold_drag(grid.tiles[4], grid.tiles[1])
 	check(int(GS.machines[1]["slot"]) == 1, "and back")
-	# The storage crate: drop a station on it to put it away, tap to put it back
-	await _hold_drag(grid.tiles[1], _main._crate)
-	check(int(GS.machines[1]["slot"]) < 0 and GS.stored_machines().size() == 1, "a station dropped on the crate goes into storage")
-	await _tap(_main._crate)
+	# The inventory: drop a station on the workshop button to put it away
+	await _hold_drag(grid.tiles[1], _main._workshop_button)
+	check(int(GS.machines[1]["slot"]) < 0 and GS.stored_machines().size() == 1, "a station dropped on the workshop button goes into the inventory")
+	_main._show_workshop("inventory")
 	await get_tree().process_frame
-	check(_main._overlay != null, "tapping the crate opens the storage panel")
+	check(_main._overlay != null and _main._workshop_tab == "inventory", "the workshop has an Inventory tab")
+	_main._workshop_tab = "stalls"
 	GS.place_machine(int(GS.machines[1]["uid"]))
 	_main._close_panel()
 	await get_tree().process_frame

@@ -6,7 +6,6 @@ const CellScript := preload("res://scripts/cell.gd")
 const CustomerCardScript := preload("res://scripts/customer_card.gd")
 const StallDockScript := preload("res://scripts/stall_dock.gd")
 const StationGridScript := preload("res://scripts/station_grid.gd")
-const StorageCrateScript := preload("res://scripts/storage_crate.gd")
 const BackdropScript := preload("res://scripts/backdrop.gd")
 const GlyphScript := preload("res://scripts/glyph.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
@@ -42,7 +41,6 @@ var _cards: Array = []
 var _bin: Control
 var _stall_dock: Control         # one stall at a time; swipe sideways for the kind, up or down for copies
 var _grid: Control               # the station grid of machines
-var _crate: Control             # the storage crate beside the station grid
 var _market_button: Control
 var _rewards_button: TextureButton
 var _rewards_count: Label
@@ -52,6 +50,8 @@ var _fun_badge: Control
 var _info: Control
 var _selected := -1             # the board cell whose item is selected, or -1
 var _level_number: Label
+var _level_badge: TextureRect
+var _badge_tier := -1
 var _xp_bar: ProgressBar
 var _xp_text: Label
 var _coins_button: Button
@@ -178,6 +178,7 @@ func _build_top_bar() -> Control:
 	_xp_bar.add_child(_xp_text)
 	level.add_child(_xp_bar)
 	var badge := Juice.picture("level_shield", Vector2(92, 104))
+	_level_badge = badge
 	_level_number = UiKit.label("1", 42, Color.WHITE, true)
 	_level_number.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_level_number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -325,17 +326,10 @@ func _build_dock() -> Control:
 	right.add_theme_constant_override("separation", 10)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dock.add_child(right)
-	var stations := HBoxContainer.new()   # the station grid, and the storage crate beside it
-	stations.add_theme_constant_override("separation", 8)
-	stations.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right.add_child(stations)
 	_grid = StationGridScript.new()
 	_grid.opened.connect(_show_machine)
 	_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	stations.add_child(_grid)
-	_crate = StorageCrateScript.new()
-	_crate.opened.connect(func(): _show_storage())
-	stations.add_child(_crate)
+	right.add_child(_grid)
 	right.add_child(_build_side_buttons())
 	# The item ribbon is gone from the screen; tapping a selected item again
 	# opens its panel. It stays built (hidden) for the guide's and tests' use.
@@ -366,6 +360,12 @@ func _build_side_buttons() -> Control:
 	column.add_child(organize)
 	column.add_child(_market_button)   # reorder first, then the market
 	_workshop_button = _square_button("button_workshop", func(): _show_workshop())
+	# Drop a held station on the workshop button to put it in the inventory
+	_workshop_button.set_drag_forwarding(Callable(),
+			func(_at: Vector2, data: Variant) -> bool: return data is Dictionary and data.get("type") == "machine",
+			func(_at: Vector2, data: Variant) -> void:
+				if GameState.store_machine(int(data["uid"])):
+					show_toast("Stored. Find it in the workshop's Inventory tab."))
 	column.add_child(_workshop_button)
 	_fun_button = _square_button("fun/task_board", func(): _show_fun())
 	_fun_badge = Juice.Badge.new(48.0)
@@ -526,6 +526,7 @@ func _select(index: int) -> void:
 
 func _refresh_top_bar() -> void:
 	_level_number.text = str(GameState.level)
+	_refresh_level_badge()
 	_xp_text.text = "%d / %d XP" % [GameState.xp, GameState.xp_needed()]
 	_xp_bar.max_value = GameState.xp_needed()
 	_xp_bar.value = GameState.xp
@@ -536,6 +537,49 @@ func _refresh_top_bar() -> void:
 		text += "  %d:%02d" % [wait / 60, wait % 60]
 	_energy_button.text = text
 	_bolts_button.text = str(GameState.bolts)
+
+
+## The level badge changes look at each milestone: wood, bronze, silver,
+## gold, emerald, diamond, then a crowned badge at level 100. Pictures go in
+## assets/ui/levels/badge_<n>.png; until one exists the blue shield is tinted.
+const BADGE_TIERS := [1, 10, 25, 40, 60, 80, 100]
+const BADGE_TINTS := [Color("c9935b"), Color("e0a36a"), Color("dfe6ee"), Color("ffd75a"), Color("6fe0a0"),
+		Color("bdf3ff"), Color("ffb3f0")]
+const BADGE_OUTLINES := [Color("5a3518"), Color("6b3a14"), Color("4f5d6b"), Color("8a5a00"), Color("16653a"),
+		Color("1f6b8a"), Color("7a1f6b")]
+
+
+static func badge_tier(at_level: int) -> int:
+	var tier := 0
+	for k in BADGE_TIERS.size():
+		if at_level >= int(BADGE_TIERS[k]):
+			tier = k
+	return tier
+
+
+func _refresh_level_badge() -> void:
+	if _level_badge == null:
+		return
+	var tier := badge_tier(GameState.level)
+	if tier == _badge_tier:
+		return
+	var first := _badge_tier < 0
+	_badge_tier = tier
+	var path := "res://assets/ui/levels/badge_%d.png" % (tier + 1)
+	if ResourceLoader.exists(path):
+		_level_badge.texture = load(path)
+		_level_badge.self_modulate = Color.WHITE
+	else:
+		_level_badge.texture = Juice.texture("level_shield")
+		_level_badge.self_modulate = BADGE_TINTS[tier] if tier > 0 else Color.WHITE
+	_level_number.add_theme_color_override("font_outline_color", Color("1d4f80") if tier == 0 else BADGE_OUTLINES[tier])
+	if not first:
+		# A new milestone: the badge pops and sparkles
+		_level_badge.pivot_offset = _level_badge.size / 2.0
+		_level_badge.scale = Vector2(1.5, 1.5)
+		_level_badge.create_tween().tween_property(_level_badge, "scale", Vector2.ONE, 0.5) \
+				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		Juice.sparkle_burst(_fx, _level_badge.get_global_rect().get_center(), 14, 160.0, 60.0)
 
 
 func show_toast(text: String) -> void:
@@ -1340,39 +1384,36 @@ func _show_shop_info(uid: int) -> void:
 	_open_panel(str(shop["name"]), body)
 
 
-# --- The storage crate ------------------------------------------------------------
+# --- The workshop's inventory ------------------------------------------------------
 
-## The stations in the storage crate, each with a button to put it back on the grid.
-func _show_storage() -> void:
-	_remember(func(): _show_storage())
-	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 18)
+## The workshop's Inventory tab: stored stations, each with a button to put it
+## back on the grid.
+func _workshop_inventory(body: VBoxContainer) -> void:
 	var stored: Array = GameState.stored_machines()
 	if stored.is_empty():
-		var hint := _title("Hold a station and drop it on the crate to store it here.", 32, BROWN, true)
+		var hint := _title("Hold a station and drop it on the workshop button to store it here.", 32, BROWN, true)
 		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		hint.custom_minimum_size = Vector2(PANEL_WIDTH - 260, 0)
 		body.add_child(_card(hint))
-	else:
-		var cards: Array = []
-		for m in stored:
-			var column := VBoxContainer.new()
-			column.add_theme_constant_override("separation", 8)
-			var pic := Picto.row(["machine:%s:%d" % [m["kind"], int(m["level"])]], 130.0, BROWN)
-			pic.custom_minimum_size = Vector2(0, 140)
-			column.add_child(pic)
-			var name := _title(str(GameData.machines[m["kind"]]["name"]), 30, BROWN, true)
-			name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			column.add_child(name)
-			var uid := int(m["uid"])
-			var place := _merge_button(func():
-				GameState.place_machine(uid)
-				_show_storage(), "Place")
-			place.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-			column.add_child(place)
-			cards.append(_card(column, 18))
-		body.add_child(_tile_grid(cards, 3))
-	_open_panel("Storage", body)
+		return
+	var cards: Array = []
+	for m in stored:
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", 8)
+		var pic := Picto.row(["machine:%s:%d" % [m["kind"], int(m["level"])]], 130.0, BROWN)
+		pic.custom_minimum_size = Vector2(0, 140)
+		column.add_child(pic)
+		var name := _title(str(GameData.machines[m["kind"]]["name"]), 30, BROWN, true)
+		name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(name)
+		var uid := int(m["uid"])
+		var place := _merge_button(func():
+			GameState.place_machine(uid)
+			_rebuild_workshop(), "Place")
+		place.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		column.add_child(place)
+		cards.append(_card(column, 18))
+	body.add_child(_tile_grid(cards, 3))
 
 
 # --- The market ------------------------------------------------------------------
@@ -1540,7 +1581,7 @@ func _show_workshop(tab := "") -> void:
 	var tabs := HBoxContainer.new()
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	tabs.add_theme_constant_override("separation", 16)
-	for t in [["stalls", "Stalls"], ["machines", "Stations"]]:
+	for t in [["stalls", "Stalls"], ["machines", "Stations"], ["inventory", "Inventory"]]:
 		var b := Button.new()
 		b.text = t[1]
 		UiKit.style_button(b, "green" if _workshop_tab == t[0] else "blue", 38, 40)
@@ -1550,6 +1591,8 @@ func _show_workshop(tab := "") -> void:
 	body.add_child(tabs)
 	if _workshop_tab == "stalls":
 		_workshop_stalls(body)
+	elif _workshop_tab == "inventory":
+		_workshop_inventory(body)
 	else:
 		_workshop_machines(body)
 	_open_panel("Workshop", body)
