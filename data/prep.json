@@ -23,7 +23,7 @@
       "onion"
     ],
     "machine_level": 1,
-    "unlock_level": 2,
+    "unlock_level": 3,
     "seconds": 8,
     "sprite": "prep/slaw_mix.png",
     "value": 49.72
@@ -38,7 +38,7 @@
       "carrot"
     ],
     "machine_level": 1,
-    "unlock_level": 3,
+    "unlock_level": 4,
     "seconds": 8,
     "sprite": "prep/soup_vegetables.png",
     "value": 15.02
@@ -52,7 +52,7 @@
       "onion"
     ],
     "machine_level": 1,
-    "unlock_level": 7,
+    "unlock_level": 10,
     "seconds": 15,
     "sprite": "prep/lamb_cubes.png",
     "value": 68.15
@@ -67,7 +67,7 @@
       "cabbage"
     ],
     "machine_level": 1,
-    "unlock_level": 16,
+    "unlock_level": 24,
     "seconds": 10,
     "sprite": "prep/burger_toppings.png",
     "value": 59.42
@@ -80,7 +80,7 @@
       "potato"
     ],
     "machine_level": 1,
-    "unlock_level": 20,
+    "unlock_level": 30,
     "seconds": 4,
     "sprite": "prep/potato_wedges.png",
     "value": 4.2
@@ -95,7 +95,7 @@
       "pumpkin"
     ],
     "machine_level": 2,
-    "unlock_level": 20,
+    "unlock_level": 30,
     "seconds": 12,
     "sprite": "prep/skewer_vegetables.png",
     "value": 255.21
@@ -109,7 +109,7 @@
       "onion"
     ],
     "machine_level": 1,
-    "unlock_level": 21,
+    "unlock_level": 31,
     "seconds": 8,
     "sprite": "prep/salsa_mix.png",
     "value": 20.52
@@ -124,7 +124,7 @@
       "banana"
     ],
     "machine_level": 1,
-    "unlock_level": 28,
+    "unlock_level": 42,
     "seconds": 8,
     "sprite": "prep/fruit_chunks.png",
     "value": 29.34
@@ -139,7 +139,7 @@
       "olive_oil"
     ],
     "machine_level": 1,
-    "unlock_level": 19,
+    "unlock_level": 28,
     "seconds": 60,
     "sprite": "prep/tomato_sauce.png",
     "value": 146.04
@@ -154,7 +154,7 @@
       "salt"
     ],
     "machine_level": 1,
-    "unlock_level": 21,
+    "unlock_level": 31,
     "seconds": 30,
     "sprite": "prep/tortilla.png",
     "value": 131.82
@@ -168,7 +168,7 @@
       "salt"
     ],
     "machine_level": 1,
-    "unlock_level": 24,
+    "unlock_level": 36,
     "seconds": 60,
     "sprite": "prep/steamed_rice.png",
     "value": 30.78
@@ -183,7 +183,7 @@
       "sugar"
     ],
     "machine_level": 1,
-    "unlock_level": 31,
+    "unlock_level": 46,
     "seconds": 60,
     "sprite": "prep/custard.png",
     "value": 20.23
@@ -197,7 +197,7 @@
       "butter"
     ],
     "machine_level": 1,
-    "unlock_level": 31,
+    "unlock_level": 46,
     "seconds": 45,
     "sprite": "prep/caramel.png",
     "value": 41.01
@@ -212,7 +212,7 @@
       "black_pepper"
     ],
     "machine_level": 1,
-    "unlock_level": 16,
+    "unlock_level": 24,
     "seconds": 30,
     "sprite": "prep/burger_mix.png",
     "value": 27.5
@@ -227,7 +227,7 @@
       "milk"
     ],
     "machine_level": 1,
-    "unlock_level": 17,
+    "unlock_level": 25,
     "seconds": 20,
     "sprite": "prep/pancake_batter.png",
     "value": 13.3
@@ -242,7 +242,7 @@
       "salt"
     ],
     "machine_level": 1,
-    "unlock_level": 20,
+    "unlock_level": 30,
     "seconds": 15,
     "sprite": "prep/frying_batter.png",
     "value": 13.3
@@ -256,7 +256,7 @@
       "salt"
     ],
     "machine_level": 1,
-    "unlock_level": 27,
+    "unlock_level": 40,
     "seconds": 20,
     "sprite": "prep/bread_dough.png",
     "value": 9.3
@@ -271,7 +271,7 @@
       "butter"
     ],
     "machine_level": 1,
-    "unlock_level": 39,
+    "unlock_level": 58,
     "seconds": 25,
     "sprite": "prep/cookie_dough.png",
     "value": 47.31
@@ -286,7 +286,7 @@
       "sugar"
     ],
     "machine_level": 2,
-    "unlock_level": 44,
+    "unlock_level": 66,
     "seconds": 40,
     "sprite": "prep/ice_cream_base.png",
     "value": 29.46
@@ -300,7 +300,7 @@
       "sugar"
     ],
     "machine_level": 1,
-    "unlock_level": 47,
+    "unlock_level": 70,
     "seconds": 15,
     "sprite": "prep/whipped_cream.png",
     "value": 26.46
@@ -316,7 +316,7 @@
       "butter"
     ],
     "machine_level": 2,
-    "unlock_level": 62,
+    "unlock_level": 93,
     "seconds": 45,
     "sprite": "prep/cake_batter.png",
     "value": 51.31
@@ -331,7 +331,7 @@
       "parmesan_wedge"
     ],
     "machine_level": 1,
-    "unlock_level": 66,
+    "unlock_level": 99,
     "seconds": 30,
     "sprite": "prep/pesto.png",
     "value": 393.05
@@ -345,7 +345,7 @@
       "egg"
     ],
     "machine_level": 1,
-    "unlock_level": 30,
+    "unlock_level": 45,
     "seconds": 120,
     "sprite": "prep/burger_bun.png",
     "value": 13.3
@@ -359,7 +359,7 @@
       "egg"
     ],
     "machine_level": 1,
-    "unlock_level": 66,
+    "unlock_level": 99,
     "seconds": 60,
     "sprite": "prep/fresh_pasta.png",
     "value": 10.3
@@ -373,7 +373,7 @@
       "salt"
     ],
     "machine_level": 1,
-    "unlock_level": 73,
+    "unlock_level": 109,
     "seconds": 60,
     "sprite": "prep/noodles.png",
     "value": 9.3
@@ -388,7 +388,7 @@
       "salt"
     ],
     "machine_level": 1,
-    "unlock_level": 90,
+    "unlock_level": 135,
     "seconds": 60,
     "sprite": "prep/dumpling_wrapper.png",
     "value": 13.3
@@ -402,7 +402,7 @@
       "salt"
     ],
     "machine_level": 1,
-    "unlock_level": 85,
+    "unlock_level": 127,
     "seconds": 600,
     "sprite": "prep/smoked_mackerel.png",
     "value": 45.0

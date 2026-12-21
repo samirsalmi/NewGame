@@ -66,11 +66,11 @@ OLD_SPRITES = {
 SHOPS = [
     ("fruit_stall", "Fruit stall", "Fruit", 1, "fruit", "nuts"),
     ("vegetable_stall", "Vegetable stall", "Vegetables", 1, "vegetables", "herbs"),
-    ("butcher", "Butcher", "Butcher", 4, "red_meat", "poultry"),
-    ("dairy", "Dairy", "Dairy", 9, "milk_and_cheese", "fresh_cheese"),
-    ("grocer", "Grocer", "Grocer", 15, "pantry", "spices"),
-    ("fishmonger", "Fishmonger", "Fish", 28, "fish", "seafood"),
-    ("cafe", "Café supplier", "Café", 34, "coffee", "tea"),
+    ("butcher", "Butcher", "Butcher", 6, "red_meat", "poultry"),
+    ("dairy", "Dairy", "Dairy", 13, "milk_and_cheese", "fresh_cheese"),
+    ("grocer", "Grocer", "Grocer", 22, "pantry", "spices"),
+    ("fishmonger", "Fishmonger", "Fish", 42, "fish", "seafood"),
+    ("cafe", "Café supplier", "Café", 51, "coffee", "tea"),
 ]
 
 # machine id, name, first copy coins, pace, shortest time (s), first part,

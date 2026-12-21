@@ -241,7 +241,8 @@ func refresh() -> void:
 	var second := GameState.order2_of(seat) if has_order else ""
 	_order_box2.visible = second != ""
 	_price.visible = has_order
-	_send_away.visible = has_order
+	# Only customers who pay coins only can be sent away; this level's orders stay
+	_send_away.visible = has_order and not GameState.seats[seat].has("batch") and seat != GameState.guide_seat
 	_figure.visible = has_order
 	_waiting.visible = not has_order
 	_card.modulate.a = 1.0 if has_order else 0.6

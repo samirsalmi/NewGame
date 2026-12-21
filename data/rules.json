@@ -176,10 +176,11 @@
   "xp_growth_per_level": 0.08,
   "order_tier_step_levels": 20,
   "double_orders": {
-    "from_level": 12,
-    "full_level": 50,
+    "from_level": 18,
+    "full_level": 75,
     "start": 0.25,
     "end": 0.5
   },
-  "max_level": 130
+  "max_level": 250,
+  "gap_level_planks": 3
 }

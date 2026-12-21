@@ -390,7 +390,7 @@ func _ensure_start_kit() -> void:
 		var second := GameData.machine_part(kind, 2)
 		if machine_kind_unlocked(kind) and machines_of(kind).is_empty() and part_count(first) == 0 \
 				and part_count(second) == 0 and not kind in rule("start_machines", []):
-			_give_part(first, 2 * int(rule("station_pieces_per_level", 2)))
+			_give_part(first, int(rule("station_pieces", 4)))
 
 
 func request_save() -> void:
@@ -1722,8 +1722,8 @@ func dismiss(seat: int) -> void:
 		toast.emit("This customer is part of the guide.")
 		return
 	if seats[seat].has("batch"):
-		if not _swap_batch(int(seats[seat]["batch"])):
-			return
+		toast.emit("This order counts toward your level, so it stays.")
+		return
 	_empty_seat(seat)
 	_changed()
 
@@ -1976,27 +1976,6 @@ func _batch_xp_for(seat: int, order: String) -> int:
 	return int(batch[k]["xp"])
 
 
-## Swaps one of this level's orders for another (once per level).
-func _swap_batch(k: int) -> bool:
-	if batch_swapped:
-		toast.emit("You already swapped an order this level. Serve this one to level up.")
-		return false
-	var old: String = batch[k]["order"]
-	var choices := _order_choices()
-	var pool: Array = choices["dishes"] if GameData.is_dish(old) else choices["items"]
-	pool = pool.filter(func(id): return id != old and not batch.any(func(e): return e["order"] == id))
-	if pool.is_empty():
-		pool = (choices["dishes"] + choices["items"]).filter(func(id): return id != old)
-	if pool.is_empty():
-		toast.emit("There's nothing to swap this order for yet.")
-		return false
-	var id: String = pool[rng.randi_range(0, pool.size() - 1)]
-	batch[k] = {"order": id, "xp": batch_order_xp(id), "done": false}   # a swap is a single order
-	batch_swapped = true
-	toast.emit("Order swapped. You get one swap per level.")
-	return true
-
-
 func _load_batch(data: Dictionary) -> void:
 	batch = []
 	for e in data.get("batch", []):
@@ -2096,14 +2075,22 @@ func _add_xp(amount: int) -> void:
 		var gift_energy := int(rule("level_gift_energy", 20))
 		var gift_coins := int(rule("level_gift_coins_per_level", 10)) * level
 		var gift_bolts := GameData.bolts_for_level(level)
-		# The gifts wait in the rewards panel for the player to claim one by
-		# one. A new kind of stall comes with its first stall. A station's
-		# first pieces come the level before it opens and the level it opens,
-		# so the player can merge them into the station as its recipes unlock.
+		# A level that opens nothing new gives double coins and bolts, and
+		# a bundle of planks for the workshop.
+		var gap := is_gap_level(level)
+		if gap:
+			gift_coins *= 2
+			gift_bolts *= 2
+		# The gifts wait in the rewards panel for the player to claim. A new
+		# kind of stall comes with its first stall. A station's four first
+		# pieces come one a level, the last on the level its first recipe
+		# opens, so the player can merge it just as the recipe unlocks.
 		rewards.append({"kind": "coins", "n": gift_coins})
 		rewards.append({"kind": "energy_fill", "n": 1})
 		if gift_bolts > 0:
 			rewards.append({"kind": "bolts", "n": gift_bolts})
+		if gap:
+			rewards.append({"kind": "part", "id": GameData.PLANKS, "n": int(rule("gap_level_planks", 3))})
 		for kind in GameData.shop_order:
 			if int(GameData.shops[kind]["unlock_level"]) == level and not owns_stall_kind(kind):
 				rewards.append({"kind": "stall", "id": kind})
@@ -2376,12 +2363,32 @@ func merged_rewards() -> Array:
 
 ## How many first pieces of a station a level-up to `at_level` gives: some
 ## the level before the station opens and the rest the level it opens.
+## How many of a station's first pieces a level-up gives: one on each of
+## the 4 levels up to the one its first recipe opens (the first of those
+## levels gives the rest when there are fewer than 4 since level 2).
 func station_pieces_at(kind: String, at_level: int) -> int:
 	var opens := int(GameData.machines[kind]["unlock_level"])
 	if opens <= 1 or kind in rule("start_machines", []):
 		return 0
-	var each := int(rule("station_pieces_per_level", 2))
-	return each if at_level == opens - 1 or at_level == opens else 0
+	var total := int(rule("station_pieces", 4))
+	var first := maxi(2, opens - total + 1)
+	if at_level < first or at_level > opens:
+		return 0
+	if at_level == first:
+		return total - (opens - first)
+	return 1
+
+
+## A level that opens no new dish, prep item, station or stall.
+func is_gap_level(at_level: int) -> bool:
+	for kind in GameData.shop_order:
+		if int(GameData.shops[kind]["unlock_level"]) == at_level:
+			return false
+	for list in [GameData.dishes, GameData.prep]:
+		for id in list:
+			if int(list[id]["unlock_level"]) == at_level:
+				return false
+	return true
 
 
 ## What becomes available at a level, as picture lines (see picto.gd) for

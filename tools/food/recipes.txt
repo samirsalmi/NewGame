@@ -1,181 +1,181 @@
 Prep item list (28)
 Prep item | Machine | Ingredients | Machine level | Player level | Time at level 1
 Carrot and apple sticks | Cutting board | Carrot, Apple | 1 | 1 | 5 s
-Slaw mix | Cutting board | Cabbage, Carrot, Onion | 1 | 2 | 8 s
-Soup vegetables | Cutting board | Onion, Potato, Carrot | 1 | 3 | 8 s
-Lamb cubes | Cutting board | Lamb shoulder, Onion | 1 | 7 | 15 s
-Burger toppings | Cutting board | Tomato, Onion, Cabbage | 1 | 16 | 10 s
-Potato wedges | Cutting board | Potato | 1 | 20 | 4 s
-Skewer vegetables | Cutting board | Bell pepper, Onion, Pumpkin | 2 | 20 | 12 s
-Salsa mix | Cutting board | Tomato, Onion | 1 | 21 | 8 s
-Fruit chunks | Cutting board | Watermelon, Apple, Banana | 1 | 28 | 8 s
-Tomato sauce | Stove | Tomato, Garlic, Olive oil | 1 | 19 | 1 min
-Tortilla | Stove | Flour, Olive oil, Salt | 1 | 21 | 30 s
-Steamed rice | Stove | Rice, Salt | 1 | 24 | 1 min
-Custard | Stove | Milk, Egg, Sugar | 1 | 31 | 1 min
-Caramel | Stove | Sugar, Butter | 1 | 31 | 45 s
-Burger mix | Mixing bowl | Beef mince, Onion, Black pepper | 1 | 16 | 30 s
-Pancake batter | Mixing bowl | Flour, Egg, Milk | 1 | 17 | 20 s
-Frying batter | Mixing bowl | Flour, Egg, Salt | 1 | 20 | 15 s
-Bread dough | Mixing bowl | Flour, Salt | 1 | 27 | 20 s
-Cookie dough | Mixing bowl | Flour, Sugar, Butter | 1 | 39 | 25 s
-Ice cream base | Mixing bowl | Milk, Cream, Sugar | 2 | 44 | 40 s
-Whipped cream | Mixing bowl | Cream, Sugar | 1 | 47 | 15 s
-Cake batter | Mixing bowl | Flour, Sugar, Egg, Butter | 2 | 62 | 45 s
-Pesto | Mixing bowl | Basil, Olive oil, Parmesan wedge | 1 | 66 | 30 s
-Burger bun | Oven | Bread dough, Egg | 1 | 30 | 2 min
-Fresh pasta | Pasta maker | Flour, Egg | 1 | 66 | 1 min
-Noodles | Pasta maker | Flour, Salt | 1 | 73 | 1 min
-Dumpling wrapper | Pasta maker | Flour, Egg, Salt | 1 | 90 | 1 min
-Smoked mackerel | Smoker | Mackerel, Salt | 1 | 85 | 10 min
+Slaw mix | Cutting board | Cabbage, Carrot, Onion | 1 | 3 | 8 s
+Soup vegetables | Cutting board | Onion, Potato, Carrot | 1 | 4 | 8 s
+Lamb cubes | Cutting board | Lamb shoulder, Onion | 1 | 10 | 15 s
+Burger toppings | Cutting board | Tomato, Onion, Cabbage | 1 | 24 | 10 s
+Potato wedges | Cutting board | Potato | 1 | 30 | 4 s
+Skewer vegetables | Cutting board | Bell pepper, Onion, Pumpkin | 2 | 30 | 12 s
+Salsa mix | Cutting board | Tomato, Onion | 1 | 31 | 8 s
+Fruit chunks | Cutting board | Watermelon, Apple, Banana | 1 | 42 | 8 s
+Tomato sauce | Stove | Tomato, Garlic, Olive oil | 1 | 28 | 1 min
+Tortilla | Stove | Flour, Olive oil, Salt | 1 | 31 | 30 s
+Steamed rice | Stove | Rice, Salt | 1 | 36 | 1 min
+Custard | Stove | Milk, Egg, Sugar | 1 | 46 | 1 min
+Caramel | Stove | Sugar, Butter | 1 | 46 | 45 s
+Burger mix | Mixing bowl | Beef mince, Onion, Black pepper | 1 | 24 | 30 s
+Pancake batter | Mixing bowl | Flour, Egg, Milk | 1 | 25 | 20 s
+Frying batter | Mixing bowl | Flour, Egg, Salt | 1 | 30 | 15 s
+Bread dough | Mixing bowl | Flour, Salt | 1 | 40 | 20 s
+Cookie dough | Mixing bowl | Flour, Sugar, Butter | 1 | 58 | 25 s
+Ice cream base | Mixing bowl | Milk, Cream, Sugar | 2 | 66 | 40 s
+Whipped cream | Mixing bowl | Cream, Sugar | 1 | 70 | 15 s
+Cake batter | Mixing bowl | Flour, Sugar, Egg, Butter | 2 | 93 | 45 s
+Pesto | Mixing bowl | Basil, Olive oil, Parmesan wedge | 1 | 99 | 30 s
+Burger bun | Oven | Bread dough, Egg | 1 | 45 | 2 min
+Fresh pasta | Pasta maker | Flour, Egg | 1 | 99 | 1 min
+Noodles | Pasta maker | Flour, Salt | 1 | 109 | 1 min
+Dumpling wrapper | Pasta maker | Flour, Egg, Salt | 1 | 135 | 1 min
+Smoked mackerel | Smoker | Mackerel, Salt | 1 | 127 | 10 min
 
 Dishes (112), by machine. Prep items are in italics.
 Salad bowl
 Dish | Ingredients | Machine level | Player level | Time at level 1 | Price
 Carrot and apple salad | Carrot and apple sticks + Lemon | 1 | 1 | 10 s | 66
-Lemon slaw | Slaw mix + Lemon + Parsley | 1 | 2 | 45 s | 170
-Greek salad | Tomato + Feta + Onion + Olive oil | 1 | 23 | 1 min | 240
-Fruit salad | Fruit chunks + Mint | 1 | 28 | 20 s | 105
-Tomato salsa | Salsa mix + Lemon + Parsley | 1 | 30 | 15 s | 83
-Yogurt fruit bowl | Fruit chunks + Yogurt + Almonds | 2 | 38 | 30 s | 155
-Goat cheese salad | Goat cheese + Cabbage + Walnuts | 2 | 42 | 5 min | 520
-Caprese salad | Tomato + Mozzarella + Basil + Olive oil | 2 | 61 | 10 min | 1,040
-Smoked mackerel salad | Smoked mackerel + Cabbage + Potato wedges + Lemon | 5 | 85 | 1 min 40 s | 346
+Lemon slaw | Slaw mix + Lemon + Parsley | 1 | 3 | 45 s | 170
+Greek salad | Tomato + Feta + Onion + Olive oil | 1 | 34 | 1 min | 240
+Fruit salad | Fruit chunks + Mint | 1 | 42 | 20 s | 105
+Tomato salsa | Salsa mix + Lemon + Parsley | 1 | 45 | 15 s | 83
+Yogurt fruit bowl | Fruit chunks + Yogurt + Almonds | 2 | 57 | 30 s | 155
+Goat cheese salad | Goat cheese + Cabbage + Walnuts | 2 | 63 | 5 min | 520
+Caprese salad | Tomato + Mozzarella + Basil + Olive oil | 2 | 91 | 10 min | 1,040
+Smoked mackerel salad | Smoked mackerel + Cabbage + Potato wedges + Lemon | 5 | 127 | 1 min 40 s | 346
 
 Stove
 Dish | Ingredients | Machine level | Player level | Time at level 1 | Price
-Vegetable soup | Soup vegetables + Parsley | 1 | 3 | 20 s | 54
-Omelette | Egg + Onion + Parsley | 1 | 4 | 20 s | 27
-Chicken soup | Soup vegetables + Chicken breast + Parsley | 1 | 5 | 45 s | 160
-Mashed potatoes | Potato + Butter + Milk | 1 | 9 | 20 s | 105
-Beef stew | Soup vegetables + Beef ribs + Rosemary | 1 | 10 | 7 min | 820
-Shakshuka | Egg + Tomato + Bell pepper + Onion | 1 | 11 | 4 min 27 s | 735
-Pumpkin soup | Pumpkin + Onion + Cream | 1 | 16 | 1 min 30 s | 290
-Pancakes | Pancake batter + Butter | 1 | 17 | 30 s | 120
-Rice pudding | Rice + Milk + Sugar + Cinnamon | 1 | 17 | 1 min 5 s | 248
-Meatballs in tomato sauce | Burger mix + Tomato sauce | 2 | 19 | 3 min 48 s | 651
-Spaghetti bolognese | Pasta + Beef mince + Tomato sauce | 2 | 22 | 5 min 9 s | 823
-Beef burrito | Tortilla + Beef mince + Steamed rice + Cheddar | 2 | 24 | 5 min 40 s | 885
-Pasta pomodoro | Pasta + Tomato + Basil | 2 | 25 | 2 min | 340
-Mac and cheese | Pasta + Cheddar + Milk + Butter | 2 | 39 | 4 min | 555
-Saffron risotto | Rice + Saffron + Parmesan wedge + Butter | 4 | 65 | 45 min | 2,460
-Pesto pasta | Fresh pasta + Pesto | 5 | 66 | 11 min 23 s | 1,513
-Pasta alfredo | Fresh pasta + Cream + Parmesan wedge + Butter | 5 | 68 | 8 min 2 s | 1,157
-Scallops in garlic cream | Scallops + Garlic + Cream + Parsley | 3 | 69 | 7 min | 845
-Ricotta ravioli | Fresh pasta + Ricotta + Tomato sauce | 5 | 71 | 3 min 48 s | 652
-Seafood linguine | Fresh pasta + Shrimp + Mussels + Garlic | 5 | 75 | 2 min 10 s | 423
-Seafood paella | Rice + Shrimp + Mussels + Saffron + Bell pepper | 5 | 92 | 45 min | 2,950
+Vegetable soup | Soup vegetables + Parsley | 1 | 4 | 20 s | 54
+Omelette | Egg + Onion + Parsley | 1 | 6 | 20 s | 27
+Chicken soup | Soup vegetables + Chicken breast + Parsley | 1 | 7 | 45 s | 160
+Mashed potatoes | Potato + Butter + Milk | 1 | 13 | 20 s | 105
+Beef stew | Soup vegetables + Beef ribs + Rosemary | 1 | 15 | 7 min | 820
+Shakshuka | Egg + Tomato + Bell pepper + Onion | 1 | 16 | 4 min 27 s | 735
+Pumpkin soup | Pumpkin + Onion + Cream | 1 | 24 | 1 min 30 s | 290
+Pancakes | Pancake batter + Butter | 1 | 25 | 30 s | 120
+Rice pudding | Rice + Milk + Sugar + Cinnamon | 1 | 25 | 1 min 5 s | 248
+Meatballs in tomato sauce | Burger mix + Tomato sauce | 2 | 28 | 3 min 48 s | 651
+Spaghetti bolognese | Pasta + Beef mince + Tomato sauce | 2 | 33 | 5 min 9 s | 823
+Beef burrito | Tortilla + Beef mince + Steamed rice + Cheddar | 2 | 36 | 5 min 40 s | 885
+Pasta pomodoro | Pasta + Tomato + Basil | 2 | 37 | 2 min | 340
+Mac and cheese | Pasta + Cheddar + Milk + Butter | 2 | 58 | 4 min | 555
+Saffron risotto | Rice + Saffron + Parmesan wedge + Butter | 4 | 97 | 45 min | 2,460
+Pesto pasta | Fresh pasta + Pesto | 5 | 99 | 11 min 23 s | 1,513
+Pasta alfredo | Fresh pasta + Cream + Parmesan wedge + Butter | 5 | 102 | 8 min 2 s | 1,157
+Scallops in garlic cream | Scallops + Garlic + Cream + Parsley | 3 | 103 | 7 min | 845
+Ricotta ravioli | Fresh pasta + Ricotta + Tomato sauce | 5 | 106 | 3 min 48 s | 652
+Seafood linguine | Fresh pasta + Shrimp + Mussels + Garlic | 5 | 112 | 2 min 10 s | 423
+Seafood paella | Rice + Shrimp + Mussels + Saffron + Bell pepper | 5 | 138 | 45 min | 2,950
 
 Grill
 Dish | Ingredients | Machine level | Player level | Time at level 1 | Price
-Lamb kebabs | Lamb cubes + Parsley | 1 | 7 | 2 min | 300
-Cheeseburger | Burger mix + Burger toppings + Cheddar | 1 | 16 | 3 min | 435
-Chicken skewers | Chicken breast + Skewer vegetables + Garlic | 1 | 20 | 7 min | 855
-Chicken tacos | Tortilla + Chicken breast + Salsa mix | 1 | 21 | 3 min 42 s | 637
-Grilled sardines | Sardine + Lemon + Parsley | 1 | 28 | 1 min | 82
-Chicken burger | Burger bun + Chicken breast + Burger toppings | 2 | 30 | 1 min 37 s | 339
-Grilled vegetables | Skewer vegetables + Olive oil | 1 | 31 | 15 min | 1,130
-Herb steak | Sirloin steak + Rosemary + Black pepper + Potato wedges | 3 | 46 | 45 min | 2,950
-BBQ beef ribs | Beef ribs + Honey + Garlic + Black pepper | 3 | 51 | 30 min | 1,850
-Grilled sea bass | Sea bass + Lemon + Parsley + Olive oil | 3 | 53 | 15 min | 1,420
-Grilled rack of lamb | Rack of lamb + Rosemary + Garlic + Potato wedges | 5 | 76 | 4 h | 9,930
-Grilled lobster | Lobster + Butter + Parsley + Lemon + Asparagus | 5 | 97 | 2 h | 5,590
+Lamb kebabs | Lamb cubes + Parsley | 1 | 10 | 2 min | 300
+Cheeseburger | Burger mix + Burger toppings + Cheddar | 1 | 24 | 3 min | 435
+Chicken skewers | Chicken breast + Skewer vegetables + Garlic | 1 | 30 | 7 min | 855
+Chicken tacos | Tortilla + Chicken breast + Salsa mix | 1 | 31 | 3 min 42 s | 637
+Grilled sardines | Sardine + Lemon + Parsley | 1 | 42 | 1 min | 82
+Chicken burger | Burger bun + Chicken breast + Burger toppings | 2 | 45 | 1 min 37 s | 339
+Grilled vegetables | Skewer vegetables + Olive oil | 1 | 46 | 15 min | 1,130
+Herb steak | Sirloin steak + Rosemary + Black pepper + Potato wedges | 3 | 69 | 45 min | 2,950
+BBQ beef ribs | Beef ribs + Honey + Garlic + Black pepper | 3 | 76 | 30 min | 1,850
+Grilled sea bass | Sea bass + Lemon + Parsley + Olive oil | 3 | 79 | 15 min | 1,420
+Grilled rack of lamb | Rack of lamb + Rosemary + Garlic + Potato wedges | 5 | 114 | 4 h | 9,930
+Grilled lobster | Lobster + Butter + Parsley + Lemon + Asparagus | 5 | 145 | 2 h | 5,590
 
 Juicer
 Dish | Ingredients | Machine level | Player level | Time at level 1 | Price
-Apple juice | Apple | 1 | 12 | 5 s | 26
-Orange juice | Orange | 1 | 13 | 20 s | 115
-Watermelon mint juice | Watermelon + Mint | 1 | 13 | 5 s | 31
-Apple and carrot juice | Apple + Carrot | 1 | 14 | 5 s | 53
-Banana milkshake | Banana + Milk | 1 | 15 | 10 s | 65
-Lemonade | Lemon + Sugar + Mint | 1 | 16 | 10 s | 71
-Strawberry milkshake | Strawberry + Milk + Vanilla | 1 | 18 | 2 min 38 s | 491
-Strawberry smoothie | Strawberry + Yogurt + Banana | 2 | 27 | 2 min | 400
-Mango lassi | Mango + Yogurt + Sugar | 2 | 43 | 4 min | 715
-Raspberry and mango smoothie | Raspberries + Mango + Yogurt | 3 | 59 | 30 min | 2,420
+Apple juice | Apple | 1 | 18 | 5 s | 26
+Orange juice | Orange | 1 | 19 | 20 s | 115
+Watermelon mint juice | Watermelon + Mint | 1 | 19 | 5 s | 31
+Apple and carrot juice | Apple + Carrot | 1 | 21 | 5 s | 53
+Banana milkshake | Banana + Milk | 1 | 22 | 10 s | 65
+Lemonade | Lemon + Sugar + Mint | 1 | 24 | 10 s | 71
+Strawberry milkshake | Strawberry + Milk + Vanilla | 1 | 27 | 2 min 38 s | 491
+Strawberry smoothie | Strawberry + Yogurt + Banana | 2 | 40 | 2 min | 400
+Mango lassi | Mango + Yogurt + Sugar | 2 | 64 | 4 min | 715
+Raspberry and mango smoothie | Raspberries + Mango + Yogurt | 3 | 88 | 30 min | 2,420
 
 Mixing bowl
 Dish | Ingredients | Machine level | Player level | Time at level 1 | Price
-Chocolate mousse | Cream + Cocoa powder + Egg | 2 | 39 | 31 s | 143
-Tiramisu | Ground coffee + Cream cheese + Cocoa powder + Whipped cream | 3 | 52 | 2 min 59 s | 540
+Chocolate mousse | Cream + Cocoa powder + Egg | 2 | 58 | 31 s | 143
+Tiramisu | Ground coffee + Cream cheese + Cocoa powder + Whipped cream | 3 | 78 | 2 min 59 s | 540
 
 Fryer
 Dish | Ingredients | Machine level | Player level | Time at level 1 | Price
-French fries | Potato wedges + Salt | 1 | 20 | 15 s | 22
-Fried chicken | Chicken breast + Frying batter + Black pepper | 1 | 20 | 30 s | 180
-Onion rings | Onion + Frying batter | 1 | 21 | 15 s | 43
-Fried calamari | Squid + Frying batter + Lemon | 2 | 28 | 45 s | 205
-Fish and chips | Cod + Frying batter + Potato wedges | 2 | 28 | 2 min | 470
-Fish tacos | Tortilla + Cod + Frying batter + Cabbage | 1 | 33 | 6 min 49 s | 1,021
-Sugar doughnuts | Bread dough + Sugar | 1 | 37 | 15 s | 68
-Apple fritters | Frying batter + Apple + Cinnamon | 2 | 45 | 30 s | 160
+French fries | Potato wedges + Salt | 1 | 30 | 15 s | 22
+Fried chicken | Chicken breast + Frying batter + Black pepper | 1 | 30 | 30 s | 180
+Onion rings | Onion + Frying batter | 1 | 31 | 15 s | 43
+Fried calamari | Squid + Frying batter + Lemon | 2 | 42 | 45 s | 205
+Fish and chips | Cod + Frying batter + Potato wedges | 2 | 42 | 2 min | 470
+Fish tacos | Tortilla + Cod + Frying batter + Cabbage | 1 | 49 | 6 min 49 s | 1,021
+Sugar doughnuts | Bread dough + Sugar | 1 | 55 | 15 s | 68
+Apple fritters | Frying batter + Apple + Cinnamon | 2 | 67 | 30 s | 160
 
 Oven
 Dish | Ingredients | Machine level | Player level | Time at level 1 | Price
-Roast potatoes | Potato wedges + Rosemary + Salt | 1 | 26 | 2 min | 105
-Bread loaf | Bread dough | 1 | 27 | 2 min | 28
-Roast chicken | Whole chicken + Soup vegetables + Rosemary + Garlic | 1 | 29 | 5 min | 455
-Creme caramel | Custard + Caramel | 1 | 31 | 59 s | 230
-Margherita pizza | Bread dough + Tomato + Mozzarella + Basil | 2 | 32 | 10 min | 615
-Lasagne | Pasta + Beef mince + Tomato + Ricotta | 2 | 36 | 15 min | 900
-Butter cookies | Cookie dough | 1 | 39 | 2 min | 140
-Cinnamon rolls | Bread dough + Cinnamon + Sugar | 2 | 41 | 2 min | 165
-Apple pie | Cookie dough + Apple + Cinnamon | 2 | 48 | 3 min | 295
-Baklava | Cookie dough + Walnuts + Pistachios + Honey | 2 | 49 | 9 min 19 s | 1,296
-Roast turkey | Turkey + Soup vegetables + Rosemary + Butter | 3 | 50 | 20 min | 1,090
-Baked brie | Brie + Honey + Walnuts | 2 | 54 | 10 min | 760
-Cheesecake | Cookie dough + Cream cheese + Strawberry | 3 | 57 | 10 min | 690
-Strawberry tart | Cookie dough + Strawberry + Whipped cream | 3 | 60 | 10 min | 700
-Baked salmon | Salmon + Lemon + Butter + Parsley | 4 | 61 | 1 h | 2,540
-Strawberry cream cake | Cake batter + Whipped cream + Strawberry | 3 | 62 | 10 min | 730
-Chocolate cake | Cake batter + Cocoa powder + Cream | 3 | 67 | 4 min | 395
-Roast leg of lamb | Leg of lamb + Potato wedges + Rosemary + Garlic | 4 | 70 | 1 h | 2,470
+Roast potatoes | Potato wedges + Rosemary + Salt | 1 | 39 | 2 min | 105
+Bread loaf | Bread dough | 1 | 40 | 2 min | 28
+Roast chicken | Whole chicken + Soup vegetables + Rosemary + Garlic | 1 | 43 | 5 min | 455
+Creme caramel | Custard + Caramel | 1 | 46 | 59 s | 230
+Margherita pizza | Bread dough + Tomato + Mozzarella + Basil | 2 | 48 | 10 min | 615
+Lasagne | Pasta + Beef mince + Tomato + Ricotta | 2 | 54 | 15 min | 900
+Butter cookies | Cookie dough | 1 | 58 | 2 min | 140
+Cinnamon rolls | Bread dough + Cinnamon + Sugar | 2 | 61 | 2 min | 165
+Apple pie | Cookie dough + Apple + Cinnamon | 2 | 72 | 3 min | 295
+Baklava | Cookie dough + Walnuts + Pistachios + Honey | 2 | 73 | 9 min 19 s | 1,296
+Roast turkey | Turkey + Soup vegetables + Rosemary + Butter | 3 | 75 | 20 min | 1,090
+Baked brie | Brie + Honey + Walnuts | 2 | 81 | 10 min | 760
+Cheesecake | Cookie dough + Cream cheese + Strawberry | 3 | 85 | 10 min | 690
+Strawberry tart | Cookie dough + Strawberry + Whipped cream | 3 | 90 | 10 min | 700
+Baked salmon | Salmon + Lemon + Butter + Parsley | 4 | 91 | 1 h | 2,540
+Strawberry cream cake | Cake batter + Whipped cream + Strawberry | 3 | 93 | 10 min | 730
+Chocolate cake | Cake batter + Cocoa powder + Cream | 3 | 100 | 4 min | 395
+Roast leg of lamb | Leg of lamb + Potato wedges + Rosemary + Garlic | 4 | 105 | 1 h | 2,470
 
 Coffee machine
 Dish | Ingredients | Machine level | Player level | Time at level 1 | Price
-Espresso | Coffee beans | 1 | 34 | 5 s | 30
-Cup of tea | Tea leaves | 1 | 34 | 5 s | 30
-Cappuccino | Bag of beans + Milk | 1 | 35 | 20 s | 140
-Mint tea | Green tea + Mint + Sugar | 1 | 37 | 15 s | 120
-Iced tea | Black tea + Lemon + Mint | 1 | 40 | 50 s | 205
-Iced coffee | Ground coffee + Milk + Sugar | 1 | 41 | 2 min 4 s | 408
-Hot chocolate | Milk + Cocoa powder + Whipped cream | 2 | 47 | 30 s | 190
-Matcha latte | Matcha + Milk + Sugar | 3 | 61 | 2 min | 490
-Vanilla latte | Coffee tin + Milk + Vanilla | 4 | 74 | 10 min | 1,460
+Espresso | Coffee beans | 1 | 51 | 5 s | 30
+Cup of tea | Tea leaves | 1 | 51 | 5 s | 30
+Cappuccino | Bag of beans + Milk | 1 | 52 | 20 s | 140
+Mint tea | Green tea + Mint + Sugar | 1 | 55 | 15 s | 120
+Iced tea | Black tea + Lemon + Mint | 1 | 60 | 50 s | 205
+Iced coffee | Ground coffee + Milk + Sugar | 1 | 61 | 2 min 4 s | 408
+Hot chocolate | Milk + Cocoa powder + Whipped cream | 2 | 70 | 30 s | 190
+Matcha latte | Matcha + Milk + Sugar | 3 | 91 | 2 min | 490
+Vanilla latte | Coffee tin + Milk + Vanilla | 4 | 111 | 10 min | 1,460
 
 Ice cream maker
 Dish | Ingredients | Machine level | Player level | Time at level 1 | Price
-Vanilla ice cream | Ice cream base + Vanilla | 1 | 44 | 1 min 30 s | 225
-Strawberry ice cream | Ice cream base + Strawberry | 1 | 45 | 3 min | 335
-Mango sorbet | Mango + Sugar + Lemon | 2 | 61 | 7 min | 710
-Chocolate ice cream | Ice cream base + Cocoa powder | 2 | 64 | 1 min | 190
-Pistachio ice cream | Ice cream base + Pistachios | 3 | 69 | 2 min | 260
-Banana split | Ice cream base + Banana + Whipped cream + Almonds | 4 | 77 | 5 min | 485
+Vanilla ice cream | Ice cream base + Vanilla | 1 | 66 | 1 min 30 s | 225
+Strawberry ice cream | Ice cream base + Strawberry | 1 | 67 | 3 min | 335
+Mango sorbet | Mango + Sugar + Lemon | 2 | 91 | 7 min | 710
+Chocolate ice cream | Ice cream base + Cocoa powder | 2 | 96 | 1 min | 190
+Pistachio ice cream | Ice cream base + Pistachios | 3 | 103 | 2 min | 260
+Banana split | Ice cream base + Banana + Whipped cream + Almonds | 4 | 115 | 5 min | 485
 
 Wok
 Dish | Ingredients | Machine level | Player level | Time at level 1 | Price
-Egg fried rice | Steamed rice + Egg + Onion | 1 | 56 | 30 s | 138
-Vegetable stir fry | Skewer vegetables + Garlic + Olive oil | 1 | 58 | 10 min 38 s | 1,435
-Beef stir fry | Beef strips + Bell pepper + Garlic | 1 | 61 | 4 min 48 s | 780
-Sweet and sour chicken | Chicken breast + Frying batter + Honey + Bell pepper | 1 | 63 | 13 min 30 s | 1,724
-Honey glazed duck | Duck + Honey + Steamed rice | 2 | 72 | 13 min 11 s | 1,693
-Shrimp noodles | Noodles + Shrimp + Garlic | 2 | 73 | 1 min 42 s | 351
+Egg fried rice | Steamed rice + Egg + Onion | 1 | 84 | 30 s | 138
+Vegetable stir fry | Skewer vegetables + Garlic + Olive oil | 1 | 87 | 10 min 38 s | 1,435
+Beef stir fry | Beef strips + Bell pepper + Garlic | 1 | 91 | 4 min 48 s | 780
+Sweet and sour chicken | Chicken breast + Frying batter + Honey + Bell pepper | 1 | 94 | 13 min 30 s | 1,724
+Honey glazed duck | Duck + Honey + Steamed rice | 2 | 108 | 13 min 11 s | 1,693
+Shrimp noodles | Noodles + Shrimp + Garlic | 2 | 109 | 1 min 42 s | 351
 
 Smoker
 Dish | Ingredients | Machine level | Player level | Time at level 1 | Price
-Smoked drumsticks | Drumstick + Honey + Black pepper | 1 | 78 | 6 min 57 s | 1,036
-Smoked salmon | Salmon + Salt + Black pepper | 1 | 80 | 11 min 21 s | 1,509
-Smoked lamb shoulder | Lamb shoulder + Rosemary + Garlic | 1 | 83 | 1 min 49 s | 371
-BBQ beef burger | Burger bun + Burger mix + Honey | 1 | 87 | 7 min 41 s | 1,118
+Smoked drumsticks | Drumstick + Honey + Black pepper | 1 | 117 | 6 min 57 s | 1,036
+Smoked salmon | Salmon + Salt + Black pepper | 1 | 120 | 11 min 21 s | 1,509
+Smoked lamb shoulder | Lamb shoulder + Rosemary + Garlic | 1 | 124 | 1 min 49 s | 371
+BBQ beef burger | Burger bun + Burger mix + Honey | 1 | 130 | 7 min 41 s | 1,118
 
 Steamer
 Dish | Ingredients | Machine level | Player level | Time at level 1 | Price
-Vegetable dumplings | Dumpling wrapper + Cabbage + Carrot | 1 | 90 | 58 s | 229
-Shrimp dumplings | Dumpling wrapper + Shrimp + Garlic | 1 | 91 | 1 min 48 s | 366
-Chicken bao buns | Bread dough + Chicken breast + Honey | 1 | 93 | 7 min 13 s | 1,066
-Steamed sea bass | Sea bass + Garlic + Lemon | 1 | 94 | 4 min 24 s | 729
-Mango sticky rice | Steamed rice + Mango + Cream | 1 | 96 | 5 min 2 s | 808
-Lobster dumplings | Dumpling wrapper + Lobster + Butter | 1 | 98 | 10 min 56 s | 1,467
-Royal seafood platter | Lobster + Scallops + Shrimp + Mussels | 1 | 100 | 19 min 40 s | 2,303
+Vegetable dumplings | Dumpling wrapper + Cabbage + Carrot | 1 | 135 | 58 s | 229
+Shrimp dumplings | Dumpling wrapper + Shrimp + Garlic | 1 | 136 | 1 min 48 s | 366
+Chicken bao buns | Bread dough + Chicken breast + Honey | 1 | 139 | 7 min 13 s | 1,066
+Steamed sea bass | Sea bass + Garlic + Lemon | 1 | 141 | 4 min 24 s | 729
+Mango sticky rice | Steamed rice + Mango + Cream | 1 | 144 | 5 min 2 s | 808
+Lobster dumplings | Dumpling wrapper + Lobster + Butter | 1 | 147 | 10 min 56 s | 1,467
+Royal seafood platter | Lobster + Scallops + Shrimp + Mussels | 1 | 150 | 19 min 40 s | 2,303
 
 ## The farm

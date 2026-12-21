@@ -91,18 +91,18 @@ func _test_data() -> void:
 			"81 items, 28 prep items, 112 dishes, 14 machines, 7 stalls, 14 chains")
 	check(GD.chain_items["poultry"][0] == "egg" and GD.chain_items["poultry"][1] == "drumstick" and GD.items["egg"]["chain"] == "poultry",
 			"two eggs merge into a drumstick, at the Butcher")
-	check(GD.shops["butcher"]["unlock_level"] == 4 and GD.shops["dairy"]["unlock_level"] == 9 and GD.shops["cafe"]["unlock_level"] == 34,
-			"stalls open from level 1 to 34")
+	check(GD.shops["butcher"]["unlock_level"] == 6 and GD.shops["dairy"]["unlock_level"] == 13 and GD.shops["cafe"]["unlock_level"] == 51,
+			"stalls open from level 1 to 51")
 	var opens := {}
 	for kind in GD.machine_order:
 		opens[kind] = int(GD.machines[kind]["unlock_level"])
-	check(opens == {"cutting_board": 1, "salad_bowl": 1, "stove": 3, "grill": 7, "juicer": 12, "mixing_bowl": 16, "fryer": 20,
-			"oven": 26, "coffee_machine": 34, "ice_cream_maker": 44, "wok": 56, "pasta_maker": 66, "smoker": 78, "steamer": 90},
-			"stations open from level 1 to 90: %s" % opens)
+	check(opens == {"cutting_board": 1, "salad_bowl": 1, "stove": 4, "grill": 10, "juicer": 18, "mixing_bowl": 24, "fryer": 30,
+			"oven": 39, "coffee_machine": 51, "ice_cream_maker": 66, "wok": 84, "pasta_maker": 99, "smoker": 117, "steamer": 135},
+			"stations open from level 1 to 135: %s" % opens)
 	var new_dish_levels := {}
 	for id in GD.dishes:
 		new_dish_levels[int(GD.dishes[id]["unlock_level"])] = true
-	check(new_dish_levels.size() >= 85 and new_dish_levels.has(100), "most levels up to 100 bring a new dish (%d of 100)" % new_dish_levels.size())
+	check(new_dish_levels.size() >= 85 and new_dish_levels.has(150), "new dishes come up to level 150 (on %d levels)" % new_dish_levels.size())
 	for id in GD.dishes:
 		var r: Dictionary = GD.dishes[id]
 		var needs := int(GD.machines[r["machine"]]["unlock_level"])
@@ -250,10 +250,10 @@ func _test_machines() -> void:
 	GS.board[0] = "cabbage"
 	GS.machine_drop(board_uid, 0)
 	check(GS.board[0] == "cabbage", "slaw mix is locked below level 2")
-	fresh(2)
+	fresh(int(GD.prep["slaw_mix"]["unlock_level"]))
 	GS.board[0] = "cabbage"
 	GS.machine_drop(board_uid, 0)
-	check(GS.board[0] == "", "at level 2 the cabbage goes on for slaw mix")
+	check(GS.board[0] == "", "once the slaw opens the cabbage goes on for slaw mix")
 	GS.machine_take_back(board_uid, 0)
 	check(count_on_board("cabbage") == 1 and GS.machine(board_uid)["contents"].is_empty(), "an ingredient can be taken back")
 	fresh(int(GD.dishes["yogurt_fruit_bowl"]["unlock_level"]))
@@ -289,7 +289,7 @@ func _test_machines() -> void:
 	for list in [GD.prep, GD.dishes]:
 		for id in list:
 			var r: Dictionary = list[id]
-			fresh(100)
+			fresh(150)
 			GS.machines = []
 			var m: Dictionary = GS._add_machine(r["machine"], int(r["machine_level"]))
 			load_machine(m["uid"], r["ingredients"])
@@ -420,21 +420,15 @@ func _test_batches() -> void:
 			"the new set takes the seats of coins-only customers")
 	GS.claim_all_rewards()
 
-	# One swap per level
+	# This level's orders can't be sent away; coins-only customers can
 	fresh(3)
 	set_batch(["onion", "lemon", "carrot"])
 	GS.seats[0] = {"order": "onion", "look": 1, "batch": 0}
 	GS.dismiss(0)
-	check(GS.batch_swapped and GS.batch[0]["order"] != "onion" and not GS.seats[0].has("order"), "sending a set customer away swaps their order")
-	GS.seats[1] = {"order": "lemon", "look": 2, "batch": 1}
-	GS.dismiss(1)
-	check(GS.order_of(1) == "lemon", "only one swap per level")
+	check(GS.order_of(0) == "onion" and GS.batch[0]["order"] == "onion", "a customer with one of this level's orders stays")
 	GS.seats[2] = {"order": "carrot", "look": 3}
 	GS.dismiss(2)
-	check(GS.order_of(2) == "", "coins-only customers can always be sent away")
-	level_up()
-	check(not GS.batch_swapped, "a new level gives a new swap")
-	GS.claim_all_rewards()
+	check(GS.order_of(2) == "", "coins-only customers can be sent away")
 
 	# Saving keeps the set; an old save gets a fresh one
 	fresh(2)
@@ -564,9 +558,9 @@ func _test_batches() -> void:
 	GS.seat_moved.disconnect(on_move)
 
 	section("double orders")
-	check(GS.double_chance(11) == 0.0 and is_equal_approx(GS.double_chance(12), 0.25) and is_equal_approx(GS.double_chance(50), 0.5),
-			"double orders from level 12: 1 in 4, up to 1 in 2 by level 50")
-	fresh(20)
+	check(GS.double_chance(17) == 0.0 and is_equal_approx(GS.double_chance(18), 0.25) and is_equal_approx(GS.double_chance(75), 0.5),
+			"double orders from level 18, when the juicer opens: 1 in 4, up to 1 in 2 by level 75")
+	fresh(30)
 	GS._add_stall("butcher", 1)
 	GS._add_stall("dairy", 1)
 	GS._add_stall("grocer", 1)
@@ -609,16 +603,16 @@ func _test_batches() -> void:
 
 	section("level badge milestones")
 	var MainScript: GDScript = load("res://scripts/main.gd")
-	check(MainScript.badge_tier(1) == 0 and MainScript.badge_tier(4) == 0 and MainScript.badge_tier(5) == 1 and MainScript.badge_tier(10) == 2
-			and MainScript.badge_tier(75) == 8 and MainScript.badge_tier(129) == 10 and MainScript.badge_tier(130) == 11,
-			"12 level badges, the last one at the max level 130")
+	check(MainScript.badge_tier(1) == 0 and MainScript.badge_tier(2) == 0 and MainScript.badge_tier(3) == 1 and MainScript.badge_tier(10) == 3
+			and MainScript.badge_tier(80) == 8 and MainScript.badge_tier(249) == 10 and MainScript.badge_tier(250) == 11,
+			"12 level badges, closer together early on, the last one at the max level 250")
 	for k in 12:
 		check(ResourceLoader.exists("res://assets/ui/levels/badge_%d.png" % (k + 1)), "badge %d has its picture" % (k + 1))
-	fresh(129)
+	fresh(249)
 	level_up()
-	check(GS.level == 130 and GS.at_max_level(), "level 130 is the last")
+	check(GS.level == 250 and GS.at_max_level(), "level 250 is the last")
 	GS._add_xp(100000)
-	check(GS.level == 130, "past the max level XP no longer levels up")
+	check(GS.level == 250, "past the max level XP no longer levels up")
 	GS.claim_all_rewards()
 
 	section("energy for bolts")
@@ -792,23 +786,26 @@ func _test_workshop() -> void:
 	check(first_reward["kind"] == "coins" and GS.coins == coins_then + int(first_reward["n"]), "claiming one reward gives just that one")
 	GS.claim_all_rewards()
 	check(GS.rewards.is_empty(), "claiming them all empties the list")
-	check(GS.level == 5 and GS.bolts == 6 + 6 + 7 + 7, "levels 2 to 5 give 6, 6, 7 and 7 bolts, got %d" % GS.bolts)
-	check(GS.part_count("iron_plate") == 4 and GS.part_count("iron_bars") == 0, "the stove's 4 pieces came at levels 2 and 3, the grill's not yet")
+	var expect := 0
+	for l in range(2, 6):
+		expect += GD.bolts_for_level(l) * (2 if GS.is_gap_level(l) else 1)
+	check(GS.level == 5 and GS.bolts == expect, "levels 2 to 5 give their bolts, double on levels that open nothing: %d, got %d" % [expect, GS.bolts])
+	check(GS.part_count("iron_plate") == 4 and GS.part_count("iron_bars") == 0, "the stove's 4 pieces came by level 4, the grill's not yet")
 	# Orders only for dishes whose stalls and stations the player has
-	fresh(5)
+	fresh(int(GD.dishes["chicken_soup"]["unlock_level"]))
 	GS._add_machine("stove", 1)
 	GS.found["chicken_breast"] = true
 	check(not GS.available_dishes().has("chicken_soup"), "no chicken soup orders without a Butcher stall")
 	GS._add_stall("butcher", 1)
 	check(GS.available_dishes().has("chicken_soup"), "with the Butcher and a stove, chicken soup can be ordered")
-	fresh(5)
+	fresh(6)
+	level_up(4)
+	GS.claim_all_rewards()
+	check(GS.level == 10 and GS.part_count("iron_bars") == 4, "levels 7 to 10 bring the grill's 4 pieces, one each")
+	fresh(12)
 	level_up()
 	GS.claim_all_rewards()
-	check(GS.level == 6 and GS.part_count("iron_bars") == 2, "level 6 brings 2 grill pieces")
-	fresh(8)
-	level_up()
-	GS.claim_all_rewards()
-	check(GS.level == 9 and GS.stalls_of("dairy").size() == 1, "level 9 brings a free dairy stall")
+	check(GS.level == 13 and GS.stalls_of("dairy").size() == 1, "level 13 brings a free dairy stall")
 
 
 	# Station pieces as level rewards: two the level before a station opens,
@@ -819,18 +816,25 @@ func _test_workshop() -> void:
 	check(GS.level == 2 and GS.part_count("iron_plate") == 2 and GS.machines_of("stove").is_empty(), "level 2 gives 2 stove pieces")
 	level_up()
 	GS.claim_all_rewards()
-	check(GS.level == 3 and GS.part_count("iron_plate") == 4 and GS.stalls_of("butcher").is_empty(),
-			"level 3 gives 2 more")
+	check(GS.level == 3 and GS.part_count("iron_plate") == 3, "level 3 gives 1 more")
+	level_up()
+	GS.claim_all_rewards()
+	check(GS.level == 4 and GS.part_count("iron_plate") == 4, "level 4, where the stove's first recipe opens, gives the last")
 	GS.merge_parts("iron_plate")
 	GS.merge_parts("iron_plate")
 	GS.merge_parts("burner_ring")
 	check(GS.machines_of("stove").size() == 1, "4 pieces merge into the stove just as the vegetable soup opens")
-	level_up()
+	level_up(2)
 	GS.claim_all_rewards()
-	check(GS.level == 4 and GS.stalls_of("butcher").size() == 1, "level 4 brings the first Butcher stall")
+	check(GS.level == 6 and GS.stalls_of("butcher").size() == 1, "level 6 brings the first Butcher stall")
+	for kind in GD.machine_order:
+		var total := 0
+		for l in range(2, 251):
+			total += GS.station_pieces_at(kind, l)
+		check(total == (0 if kind in GS.rule("start_machines", []) else 4), "%s: its 4 pieces all come by its first recipe's level" % kind)
 	for kind in GD.machine_order:
 		var opens := int(GD.machines[kind]["unlock_level"])
-		var first := 99
+		var first := 999
 		for r in GD.recipes_for(kind):
 			first = mini(first, int(r["unlock_level"]))
 		check(opens == first, "%s opens at its first recipe's level" % kind)
@@ -869,9 +873,10 @@ func _test_customers() -> void:
 	# The salad gives 8 XP: exactly the 8 that level 1 needs.
 	check(GS.coins == coins_before + 33, "the salad pays half its 66, so 33, got %d" % (GS.coins - coins_before))
 	GS.claim_all_rewards()
-	check(GS.coins == coins_before + 33 + 10, "and the claimed level gift of 10, got %d" % (GS.coins - coins_before))
+	check(GS.coins == coins_before + 33 + 20, "and the claimed level gift, doubled on a level with nothing new: 20, got %d" % (GS.coins - coins_before))
 	check(GS.level == 2 and GS.xp == 0, "the salad's 8 XP gives exactly one level, got level %d xp %d" % [GS.level, GS.xp])
-	check(GS.energy == maxi(energy_before, GS.energy_cap()) and GS.bolts == 6, "one level gift fills energy to the top and gives 6 bolts")
+	check(GS.energy == maxi(energy_before, GS.energy_cap()) and GS.bolts == 12 and GS.part_count("planks") == 3,
+			"level 2 opens nothing new: energy to the top, double bolts (12) and 3 planks")
 	level_up(2)
 	var merged: Array = GS.merged_rewards()
 	check(merged[0]["kind"] == "coins" and int(merged[0]["n"]) == 15 + 20 and merged.filter(func(r): return r["kind"] == "coins").size() == 1,

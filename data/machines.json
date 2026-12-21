@@ -50,7 +50,7 @@
   {
     "id": "stove",
     "name": "Stove",
-    "unlock_level": 3,
+    "unlock_level": 4,
     "price": 400,
     "pace": 1.2,
     "shortest": 20,
@@ -74,7 +74,7 @@
   {
     "id": "grill",
     "name": "Grill",
-    "unlock_level": 7,
+    "unlock_level": 10,
     "price": 800,
     "pace": 1.2,
     "shortest": 60,
@@ -98,7 +98,7 @@
   {
     "id": "juicer",
     "name": "Juicer",
-    "unlock_level": 12,
+    "unlock_level": 18,
     "price": 2500,
     "pace": 0.8,
     "shortest": 5,
@@ -122,7 +122,7 @@
   {
     "id": "mixing_bowl",
     "name": "Mixing bowl",
-    "unlock_level": 16,
+    "unlock_level": 24,
     "price": 1000,
     "pace": 1.0,
     "shortest": 0,
@@ -146,7 +146,7 @@
   {
     "id": "fryer",
     "name": "Fryer",
-    "unlock_level": 20,
+    "unlock_level": 30,
     "price": 1500,
     "pace": 0.8,
     "shortest": 15,
@@ -170,7 +170,7 @@
   {
     "id": "oven",
     "name": "Oven",
-    "unlock_level": 26,
+    "unlock_level": 39,
     "price": 2000,
     "pace": 2.0,
     "shortest": 120,
@@ -194,7 +194,7 @@
   {
     "id": "coffee_machine",
     "name": "Coffee machine",
-    "unlock_level": 34,
+    "unlock_level": 51,
     "price": 2500,
     "pace": 0.6,
     "shortest": 5,
@@ -218,7 +218,7 @@
   {
     "id": "ice_cream_maker",
     "name": "Ice cream maker",
-    "unlock_level": 44,
+    "unlock_level": 66,
     "price": 6000,
     "pace": 1.5,
     "shortest": 60,
@@ -242,7 +242,7 @@
   {
     "id": "wok",
     "name": "Wok",
-    "unlock_level": 56,
+    "unlock_level": 84,
     "price": 8000,
     "pace": 1.0,
     "shortest": 10,
@@ -266,7 +266,7 @@
   {
     "id": "pasta_maker",
     "name": "Pasta maker",
-    "unlock_level": 66,
+    "unlock_level": 99,
     "price": 10000,
     "pace": 1.2,
     "shortest": 30,
@@ -290,7 +290,7 @@
   {
     "id": "smoker",
     "name": "Smoker",
-    "unlock_level": 78,
+    "unlock_level": 117,
     "price": 14000,
     "pace": 2.0,
     "shortest": 300,
@@ -314,7 +314,7 @@
   {
     "id": "steamer",
     "name": "Steamer",
-    "unlock_level": 90,
+    "unlock_level": 135,
     "price": 18000,
     "pace": 1.0,
     "shortest": 30,

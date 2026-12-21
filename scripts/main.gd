@@ -526,6 +526,7 @@ func _select(index: int) -> void:
 
 func _refresh_top_bar() -> void:
 	_level_number.text = str(GameState.level)
+	_level_number.visible = not GameState.at_max_level()   # the max-level crest shows without a number
 	_refresh_level_badge()
 	if GameState.at_max_level():
 		_xp_text.text = "MAX"
@@ -548,7 +549,7 @@ func _refresh_top_bar() -> void:
 ## The level badge changes look at each milestone, from a wooden shield at
 ## level 1 to the golden crest at the max level (assets/ui/levels/badge_<n>.png,
 ## cut from source_sheets/ui_level_badges.jpg, plainest first).
-const BADGE_TIERS := [1, 5, 10, 20, 30, 40, 50, 60, 75, 90, 110, 130]
+const BADGE_TIERS := [1, 3, 6, 10, 16, 25, 38, 55, 80, 115, 165, 250]
 const BADGE_OUTLINES := [Color("5a3518"), Color("1f4f55"), Color("7a4a3a"), Color("8a5a00"), Color("1d3f80"),
 		Color("1d3f80"), Color("2a2266"), Color("16653a"), Color("1f6b8a"), Color("7a1020"), Color("5a1f6b"), Color("8a5a00")]
 

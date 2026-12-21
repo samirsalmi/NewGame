@@ -29,7 +29,7 @@
     "id": "butcher",
     "name": "Butcher",
     "short_name": "Butcher",
-    "unlock_level": 4,
+    "unlock_level": 6,
     "chains": [
       "red_meat",
       "poultry"
@@ -42,7 +42,7 @@
     "id": "dairy",
     "name": "Dairy",
     "short_name": "Dairy",
-    "unlock_level": 9,
+    "unlock_level": 13,
     "chains": [
       "milk_and_cheese",
       "fresh_cheese"
@@ -55,7 +55,7 @@
     "id": "grocer",
     "name": "Grocer",
     "short_name": "Grocer",
-    "unlock_level": 15,
+    "unlock_level": 22,
     "chains": [
       "pantry",
       "spices"
@@ -68,7 +68,7 @@
     "id": "fishmonger",
     "name": "Fishmonger",
     "short_name": "Fish",
-    "unlock_level": 28,
+    "unlock_level": 42,
     "chains": [
       "fish",
       "seafood"
@@ -81,7 +81,7 @@
     "id": "cafe",
     "name": "Café supplier",
     "short_name": "Café",
-    "unlock_level": 34,
+    "unlock_level": 51,
     "chains": [
       "coffee",
       "tea"

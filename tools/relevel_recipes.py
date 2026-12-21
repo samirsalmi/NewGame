@@ -1,4 +1,4 @@
-"""Spreads the recipes over levels 1 to 100 and adds the new recipes.
+"""Spreads the recipes over levels 1 to 100 (then stretched by 1.5 to level 150, by hand, Dec 21) and adds the new recipes.
 
 Reads tools/food/recipes.txt, adds NEW_PREP and NEW_DISHES, gives every recipe
 a player level (no earlier than its station, its stalls and its prep items
