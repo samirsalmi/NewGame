@@ -563,6 +563,50 @@ func _test_batches() -> void:
 	check(moved[0] == -1, "nobody moves when nothing new is ready")
 	GS.seat_moved.disconnect(on_move)
 
+	section("double orders")
+	check(GS.double_chance(11) == 0.0 and is_equal_approx(GS.double_chance(12), 0.25) and is_equal_approx(GS.double_chance(50), 0.5),
+			"double orders from level 12: 1 in 4, up to 1 in 2 by level 50")
+	fresh(20)
+	GS._add_stall("butcher", 1)
+	GS._add_stall("dairy", 1)
+	GS._add_stall("grocer", 1)
+	for kind in ["stove", "grill", "juicer", "mixing_bowl", "fryer"]:
+		GS._add_machine(kind, 1)
+	var doubles := 0
+	var mains_only := true
+	for k in 200:
+		var side: String = GS._companion_for("chicken_soup")
+		if side != "":
+			doubles += 1
+			mains_only = mains_only and GD.dishes[side]["course"] != "main"
+	check(doubles > 20 and doubles < 110 and mains_only, "a main dish sometimes comes with a dessert or a drink: %d of 200" % doubles)
+	check(GS._companion_for("lemonade") == "" and GS._companion_for("onion") == "", "drinks, desserts and ingredients come alone")
+	GS.seats[0] = {"order": "chicken_soup", "order2": "lemonade", "got": [], "look": 0}
+	check(GS.seat_price(0) == GD.order_price("chicken_soup") + GD.order_price("lemonade"), "a double order pays both prices together")
+	check(GS.wanted_ids().has("lemonade") and GS.wanted_ids().has("chicken_soup"), "both items count as wanted")
+	GS.board[0] = "lemonade"
+	check(not GS.seat_ready(0), "with only the drink on the board the order isn't ready")
+	var coins_now: int = GS.coins
+	GS.serve(0, 0)
+	check(GS.board[0] == "" and GS.seat_got(0, "lemonade") and GS.coins == coins_now and GS.order_of(0) == "chicken_soup",
+			"handing over the drink first: the customer keeps it and waits for the dish")
+	check(GS.seat_wants(0) == ["chicken_soup"], "now they want only the dish")
+	GS.board[3] = "chicken_soup"
+	check(GS.seat_ready(0), "with the dish on the board too the order is ready")
+	check(GS.serve_all(0) and GS.order_of(0) == "" and GS.coins == coins_now + GD.order_price("chicken_soup") + GD.order_price("lemonade"),
+			"the Serve button hands it over and the customer pays for both")
+	GS.seats[0] = {"order": "chicken_soup", "order2": "lemonade", "got": [], "look": 1}
+	GS.board[5] = "chicken_soup"
+	check(not GS.serve_all(0) and GS.board[5] == "chicken_soup", "Serve does nothing while something is missing")
+	GS.board[6] = "lemonade"
+	check(GS.serve_all(0) and GS.board[5] == "" and GS.board[6] == "", "and serves both once the board has them")
+	# A double order in this level's set gives both XP
+	set_batch(["chicken_soup"])
+	GS.batch[0]["order2"] = "lemonade"
+	GS.batch[0]["xp"] = GS.batch_order_xp("chicken_soup") + GS.batch_order_xp("lemonade")
+	GS.seats[2] = GS._batch_seat(0)
+	check(GS.order2_of(2) == "lemonade" and GS.seat_xp(2) == int(GS.batch[0]["xp"]), "a set's double order shows both items and their XP")
+
 	section("energy for bolts")
 	fresh(5)
 	GS.bolts = 120

@@ -174,5 +174,11 @@
     "cafe": 6
   },
   "xp_growth_per_level": 0.08,
-  "order_tier_step_levels": 20
+  "order_tier_step_levels": 20,
+  "double_orders": {
+    "from_level": 12,
+    "full_level": 50,
+    "start": 0.25,
+    "end": 0.5
+  }
 }

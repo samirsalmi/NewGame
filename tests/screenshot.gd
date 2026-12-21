@@ -49,6 +49,14 @@ func _ready() -> void:
 		main._select(8)
 		for k in 20:
 			await get_tree().process_frame
+	if "--double" in OS.get_cmdline_user_args():
+		# A double order, half handed over, and a single one ready to serve
+		GS.seats[0] = {"order": "omelette", "order2": "apple_juice", "got": ["apple_juice"], "look": 3}
+		GS.seats[1] = {"order": "chicken_soup", "order2": "lemonade", "got": [], "look": 5}
+		GS.board[4] = "omelette"
+		GS.changed.emit()
+		for k in 30:
+			await get_tree().process_frame
 	if "--merge" in OS.get_cmdline_user_args():
 		GS.move_item(1, 2)
 		for k in 6:

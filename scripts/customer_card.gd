@@ -11,7 +11,8 @@ const UiKit := preload("res://scripts/ui_kit.gd")
 const GlyphScript := preload("res://scripts/glyph.gd")
 const Juice := preload("res://scripts/juice.gd")
 const CARD_TOP := 78.0       # the person's head rises above the card
-const FIGURE_WIDTH := 236.0
+const FIGURE_WIDTH := 172.0   # smaller than before, so a double order fits beside the person
+const ICON := 100.0
 const TAP_DISTANCE := 24.0
 const TAG_SIZE := Vector2(150, 61)
 const BROWN := Color("4a2c1a")
@@ -31,6 +32,11 @@ var _price: Control
 var _xp_row: PanelContainer
 var _xp: Label
 var _order_box: PanelContainer
+var _order_box2: PanelContainer   # the dessert or drink of a double order
+var _icon2: TextureRect
+var _boxes: HBoxContainer
+var _serve: TextureButton
+var _got_marks: Array = []        # a tick on each box whose item the customer already has
 var _waiting: Control      # a clock while the next guest is on the way
 var _send_away: TextureButton
 var _ready_tick: Control     # glowing tick: the wanted item is on the board
@@ -81,14 +87,17 @@ func _ready() -> void:
 	top_gap.custom_minimum_size = Vector2(0, 22)
 	top_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	order.add_child(top_gap)
-	_order_box = PanelContainer.new()
-	_order_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_order_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_order_box.add_theme_stylebox_override("panel", UiKit.art_box("slot", 8, 8))
-	order.add_child(_order_box)
-	_icon = UiKit.picture(null, 124)
-	_icon.material = Juice.shine_material()
-	_order_box.add_child(_icon)
+	# One box per wanted item: two for a double order (a dish with a dessert
+	# or a drink), side by side
+	_boxes = HBoxContainer.new()
+	_boxes.alignment = BoxContainer.ALIGNMENT_CENTER
+	_boxes.add_theme_constant_override("separation", 8)
+	_boxes.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	order.add_child(_boxes)
+	_order_box = _make_box()
+	_icon = _order_box.get_child(0)
+	_order_box2 = _make_box()
+	_icon2 = _order_box2.get_child(0)
 	# The reward on a small cream pill, the coin sitting in its round knob
 	var tag := TextureRect.new()
 	tag.texture = Juice.texture("pill")
@@ -131,6 +140,20 @@ func _ready() -> void:
 	xp_line.add_child(_xp)
 	_xp_row.add_child(xp_line)
 	_icon.add_child(_xp_row)
+
+	# The Serve button: a see-through green button over the order boxes once
+	# the board holds everything; a tap sells (dragging still works too)
+	_serve = TextureButton.new()
+	var serve_art := "res://assets/ui/serve_button.png"
+	_serve.texture_normal = load(serve_art)
+	_serve.ignore_texture_size = true
+	_serve.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	_serve.size = Vector2(92, 92)
+	_serve.modulate = Color(1, 1, 1, 0.82)
+	_serve.visible = false
+	_serve.z_index = 4
+	_serve.pressed.connect(func(): GameState.serve_all(seat))
+	_body.add_child(_serve)
 	_waiting = CenterContainer.new()
 	_waiting.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_waiting.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -162,6 +185,25 @@ func _ready() -> void:
 	resized.connect(_place)
 	_place()
 	refresh()
+
+
+## One light order box with its picture (and a hidden tick for an item handed over).
+func _make_box() -> PanelContainer:
+	var box := PanelContainer.new()
+	box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_stylebox_override("panel", UiKit.art_box("slot", 6, 6))
+	var icon := UiKit.picture(null, ICON)
+	icon.material = Juice.shine_material()
+	box.add_child(icon)
+	var got := GlyphScript.new("check", 44.0)
+	got.position = Vector2(ICON - 40, ICON - 40)
+	got.visible = false
+	got.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.add_child(got)
+	_got_marks.append(got)
+	_boxes.add_child(box)
+	return box
 
 
 func _place() -> void:
@@ -196,6 +238,8 @@ func refresh() -> void:
 	_order = GameState.order_of(seat)
 	var has_order := _order != ""
 	_order_box.visible = has_order
+	var second := GameState.order2_of(seat) if has_order else ""
+	_order_box2.visible = second != ""
 	_price.visible = has_order
 	_send_away.visible = has_order
 	_figure.visible = has_order
@@ -206,12 +250,26 @@ func refresh() -> void:
 		_figure_texture = _figures[look % _figures.size()] if not _figures.is_empty() else null
 		_figure.queue_redraw()
 		_icon.texture = GameData.texture(_order)
-		_pay.text = str(GameData.order_price(_order))
+		if second != "":
+			_icon2.texture = GameData.texture(second)
+		_pay.text = str(GameState.seat_price(seat))
+	_got_marks[0].visible = has_order and GameState.seat_got(seat, _order)
+	_got_marks[1].visible = second != "" and GameState.seat_got(seat, second)
+	_icon.modulate.a = 0.55 if _got_marks[0].visible else 1.0
+	_icon2.modulate.a = 0.55 if _got_marks[1].visible else 1.0
 	var gives := GameState.seat_xp(seat) if has_order else 0
 	_xp_row.visible = gives > 0
 	_xp.text = "%d XP " % gives
 	_xp_row.reset_size()
-	var ready := has_order and GameState.board.has(_order)
+	var ready := has_order and GameState.seat_ready(seat)
+	if ready and not _serve.visible:
+		_serve.visible = true
+		_serve.scale = Vector2(0.3, 0.3)
+		_serve.pivot_offset = _serve.size / 2.0
+		_serve.create_tween().tween_property(_serve, "scale", Vector2.ONE, 0.3) \
+				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_serve.visible = ready
+	ready = false   # the Serve button now does the green tick's job
 	if ready and not _ready_tick.visible:
 		_ready_tick.scale = Vector2(0.2, 0.2)
 		_ready_tick.create_tween().tween_property(_ready_tick, "scale", Vector2.ONE, 0.3) \
@@ -225,6 +283,13 @@ func _process(delta: float) -> void:
 	if _icon and _icon.visible:
 		_icon.pivot_offset = _icon.size / 2.0
 		_icon.scale = Vector2.ONE * (1.0 + 0.04 * sin(_time * 2.6 + seat))
+	if _serve and _serve.visible:
+		var area := _boxes.get_global_rect()
+		_serve.global_position = area.get_center() - _serve.size / 2.0 + Vector2(0, -6.0 * absf(sin(_time * 3.0)))
+		_serve.modulate.a = 0.72 + 0.12 * sin(_time * 4.0)
+	if _icon2 and _icon2.visible:
+		_icon2.pivot_offset = _icon2.size / 2.0
+		_icon2.scale = Vector2.ONE * (1.0 + 0.04 * sin(_time * 2.6 + seat + 1.3))
 	if _ready_tick and _ready_tick.visible and _order_box:
 		var box := _order_box.get_global_rect()
 		_ready_tick.global_position = Vector2(box.end.x - 34, box.position.y - 18)
@@ -244,13 +309,13 @@ func slide_in(dx: float, delay := 0.0) -> void:
 	_slide.tween_property(_body, "position:x", 0.0, 0.32).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
-## The middle of the order box, on screen.
+## The middle of the order boxes, on screen.
 func order_centre() -> Vector2:
-	return _order_box.get_global_rect().get_center()
+	return _boxes.get_global_rect().get_center()
 
 
 func celebrate() -> void:
-	Juice.sparkle_burst(self, _order_box.position + _card.position + _order_box.size / 2.0 + Vector2(0, 20), 10, 170.0, 64.0)
+	Juice.sparkle_burst(self, _boxes.position + _card.position + _boxes.size / 2.0 + Vector2(0, 20), 10, 170.0, 64.0)
 	pivot_offset = size / 2.0
 	scale = Vector2(1.1, 1.1)
 	var tween := create_tween()

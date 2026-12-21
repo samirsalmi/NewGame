@@ -11,6 +11,7 @@ signal served(seat: int, coins: int, xp: int)   # a customer paid
 signal leveled_up(level: int, unlocks: Array, gift_coins: int, gift_energy: int, gift_bolts: int)
 signal composted(bags_made: int)                # an item went into the compost bin
 signal compost_sold(bags: int, coins: int)      # bags of compost sold
+signal served_part(seat: int)                     # one item of a double order was handed over
 signal seat_moved(from: int)                     # a customer whose order is on the board moved to the front
 signal seat_left(seat: int)                      # a customer left; the ones after moved one seat left
 signal built(what: String)                      # the workshop made a part, a stall or a machine
@@ -425,7 +426,7 @@ func _bring_ready_forward() -> void:
 
 
 func _seat_ready(i: int) -> bool:
-	return seats[i].has("order") and board.has(seats[i]["order"])
+	return seat_ready(i)
 
 
 ## Runs every second and on start: refills energy and stall stock (also for
@@ -742,6 +743,8 @@ func needed_items() -> Dictionary:
 	for e in batch:
 		if not e["done"]:
 			orders.append(e["order"])
+			if e.get("order2", "") != "":
+				orders.append(e["order2"])
 	var counts := holdings()
 	var need := {}
 	for id in orders:
@@ -1425,9 +1428,14 @@ func _fill_seats() -> bool:
 		if not seat.has("order") and now() >= float(seat.get("arrive_at", 0)):
 			var k := _unseated_batch()
 			if k >= 0:
-				seats[i] = {"order": batch[k]["order"], "look": rng.randi_range(0, 999), "batch": k}
+				seats[i] = _batch_seat(k)
 			else:
-				seats[i] = {"order": _new_order(i), "look": rng.randi_range(0, 999)}
+				var main := _new_order(i)
+				seats[i] = {"order": main, "look": rng.randi_range(0, 999)}
+				var side := _companion_for(main)
+				if side != "":
+					seats[i]["order2"] = side
+					seats[i]["got"] = []
 			dirty = true
 	return dirty
 
@@ -1450,12 +1458,83 @@ func order_of(seat: int) -> String:
 	return str(seats[seat].get("order", ""))
 
 
+## The second item of a double order (a dessert or a drink), or "".
+func order2_of(seat: int) -> String:
+	if seat < 0 or seat >= seats.size():
+		return ""
+	return str(seats[seat].get("order2", ""))
+
+
+## What the customer in `seat` still waits for: one item, or the two of a
+## double order less what they already got.
+func seat_wants(seat: int) -> Array:
+	if seat < 0 or seat >= seats.size() or not seats[seat].has("order"):
+		return []
+	var wants: Array = [seats[seat]["order"]]
+	if seats[seat].get("order2", "") != "":
+		wants.append(seats[seat]["order2"])
+	for id in seats[seat].get("got", []):
+		wants.erase(id)
+	return wants
+
+
+## Whether the customer in `seat` already got `id` (one item of a double order).
+func seat_got(seat: int, id: String) -> bool:
+	return seat >= 0 and seat < seats.size() and seats[seat].get("got", []).has(id)
+
+
+## What the customer in `seat` pays: both items of a double order together.
+func seat_price(seat: int) -> int:
+	if order_of(seat) == "":
+		return 0
+	var price := GameData.order_price(order_of(seat))
+	if order2_of(seat) != "":
+		price += GameData.order_price(order2_of(seat))
+	return price
+
+
+## Whether the board holds everything the customer in `seat` still waits for.
+func seat_ready(seat: int) -> bool:
+	var wants := seat_wants(seat)
+	if wants.is_empty():
+		return false
+	var counts := holdings()
+	for id in wants:
+		if int(counts.get(id, 0)) <= 0:
+			return false
+		counts[id] = int(counts[id]) - 1
+	return true
+
+
 func wanted_ids() -> Dictionary:
 	var wanted := {}
-	for seat in seats:
-		if seat.has("order"):
-			wanted[seat["order"]] = true
+	for i in seats.size():
+		for id in seat_wants(i):
+			wanted[id] = true
 	return wanted
+
+
+## How often a main dish comes with a dessert or a drink: from level 12, one
+## customer in 4, growing to one in 2 by level 50.
+func double_chance(at_level: int) -> float:
+	var r: Dictionary = rule("double_orders", {})
+	var from := int(r.get("from_level", 12))
+	if at_level < from:
+		return 0.0
+	var t := clampf(float(at_level - from) / float(maxi(1, int(r.get("full_level", 50)) - from)), 0.0, 1.0)
+	return lerpf(float(r.get("start", 0.25)), float(r.get("end", 0.5)), t)
+
+
+## A dessert or a drink to go with a main dish, sometimes: "" when not.
+func _companion_for(main: String) -> String:
+	if not GameData.is_dish(main) or str(GameData.dishes[main].get("course", "main")) != "main":
+		return ""
+	if rng.randf() >= double_chance(level):
+		return ""
+	var sides: Array = available_dishes().filter(func(d): return str(GameData.dishes[d].get("course", "main")) != "main")
+	if sides.is_empty():
+		return ""
+	return sides[rng.randi_range(0, sides.size() - 1)]
 
 
 ## The dishes the player can make now, with the machines they own.
@@ -1588,11 +1667,20 @@ func serve(seat: int, from: int) -> void:
 	var order := order_of(seat)
 	if order == "" or not is_open(from) or board[from] == "":
 		return
-	if board[from] != order:
-		toast.emit("This customer wants %s." % GameData.display_name(order).to_lower())
+	var wants := seat_wants(seat)
+	if not wants.has(board[from]):
+		var names: Array = wants.map(func(id): return GameData.display_name(id).to_lower())
+		toast.emit("This customer wants %s." % " and ".join(names))
+		return
+	if wants.size() > 1:
+		# One item of a double order: the customer keeps it and waits for the other.
+		seats[seat]["got"].append(board[from])
+		board[from] = ""
+		served_part.emit(seat)
+		_changed()
 		return
 	board[from] = ""
-	var paid := GameData.order_price(order)
+	var paid := seat_price(seat)
 	var gained := _batch_xp_for(seat, order)
 	if seat == guide_seat:
 		if guide_practice:
@@ -1607,6 +1695,23 @@ func serve(seat: int, from: int) -> void:
 	if gained > 0:
 		_add_xp(gained)
 	_changed()
+
+
+## The Serve button: hands over everything the customer waits for, when the
+## board holds it all. Returns false when something is missing.
+func serve_all(seat: int) -> bool:
+	if not seat_ready(seat):
+		return false
+	for id in seat_wants(seat):
+		var from := -1
+		for i in board.size():
+			if board[i] == id and is_open(i):
+				from = i
+				break
+		if from < 0:
+			return false
+		serve(seat, from)
+	return true
 
 
 ## Tap the X on a customer to send them away; someone new comes in shortly.
@@ -1731,7 +1836,12 @@ func _new_batch() -> void:
 		_count_stalls(id, uses)
 	picks.shuffle()
 	for id in picks:
-		batch.append({"order": id, "xp": batch_order_xp(id), "done": false})
+		var entry := {"order": id, "xp": batch_order_xp(id), "done": false}
+		var side := _companion_for(id)
+		if side != "":
+			entry["order2"] = side
+			entry["xp"] = int(entry["xp"]) + batch_order_xp(side)
+		batch.append(entry)
 
 
 ## The kinds of stall an order draws on: the stalls of its chain items, and
@@ -1786,6 +1896,15 @@ func _spread_pick(pool: Array, weights: Array, uses: Dictionary, limit: int) -> 
 	return ok[rng.rand_weighted(PackedFloat32Array(ok_weights))]
 
 
+## A customer for this level's order `k`.
+func _batch_seat(k: int) -> Dictionary:
+	var seat := {"order": batch[k]["order"], "look": rng.randi_range(0, 999), "batch": k}
+	if str(batch[k].get("order2", "")) != "":
+		seat["order2"] = batch[k]["order2"]
+		seat["got"] = []
+	return seat
+
+
 ## The first order of the set that is neither served nor waiting at a seat, or -1.
 func _unseated_batch() -> int:
 	var seated := {}
@@ -1828,7 +1947,7 @@ func _seat_batch() -> void:
 		var k := _unseated_batch()
 		if k < 0:
 			return
-		seats[i] = {"order": batch[k]["order"], "look": rng.randi_range(0, 999), "batch": k}
+		seats[i] = _batch_seat(k)
 
 
 ## The XP serving `seat` gives: its order's XP if it is one of this level's
@@ -1863,7 +1982,7 @@ func _swap_batch(k: int) -> bool:
 		toast.emit("There's nothing to swap this order for yet.")
 		return false
 	var id: String = pool[rng.randi_range(0, pool.size() - 1)]
-	batch[k] = {"order": id, "xp": batch_order_xp(id), "done": false}
+	batch[k] = {"order": id, "xp": batch_order_xp(id), "done": false}   # a swap is a single order
 	batch_swapped = true
 	toast.emit("Order swapped. You get one swap per level.")
 	return true
@@ -1873,7 +1992,10 @@ func _load_batch(data: Dictionary) -> void:
 	batch = []
 	for e in data.get("batch", []):
 		if e is Dictionary and _known(str(e.get("order", ""))):
-			batch.append({"order": str(e["order"]), "xp": int(e.get("xp", 1)), "done": bool(e.get("done", false))})
+			var entry := {"order": str(e["order"]), "xp": int(e.get("xp", 1)), "done": bool(e.get("done", false))}
+			if e.get("order2", "") != "" and _known(str(e["order2"])):
+				entry["order2"] = str(e["order2"])
+			batch.append(entry)
 	batch_swapped = bool(data.get("batch_swapped", false))
 	if batch.is_empty():
 		# A save from before sets of orders: this level starts a fresh set.

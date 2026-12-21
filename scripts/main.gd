@@ -123,6 +123,9 @@ func _ready() -> void:
 	GameState.served.connect(_on_served)
 	GameState.seat_left.connect(_shift_cards)
 	GameState.seat_moved.connect(_bring_card_forward)
+	GameState.served_part.connect(func(seat: int):
+		if seat < _cards.size():
+			_thumbs_up(_cards[seat].order_centre()))
 	GameState.leveled_up.connect(_on_leveled_up)
 	_rebuild_dock()
 	_refresh()
@@ -598,7 +601,7 @@ func _bring_card_forward(from: int) -> void:
 	var step: float = _cards[0].size.x + float(_cards[0].get_parent().get_theme_constant("separation"))
 	var scroll := _customers_scroll()
 	var front := 0
-	while front < from and GameState.seats[front].has("order") and GameState.board.has(GameState.seats[front]["order"]):
+	while front < from and GameState.seat_ready(front):
 		front += 1
 	front = maxi(0, front - 1)
 	for card in _cards:
