@@ -40,6 +40,9 @@ func _ready() -> void:
 		if arg.begins_with("--guide="):
 			guide_step = int(arg.trim_prefix("--guide="))
 			GS.new_game()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--level="):
+			GS.level = int(arg.trim_prefix("--level="))
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	GS.changed.emit()

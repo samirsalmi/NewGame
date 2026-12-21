@@ -527,9 +527,15 @@ func _select(index: int) -> void:
 func _refresh_top_bar() -> void:
 	_level_number.text = str(GameState.level)
 	_refresh_level_badge()
-	_xp_text.text = "%d / %d XP" % [GameState.xp, GameState.xp_needed()]
-	_xp_bar.max_value = GameState.xp_needed()
-	_xp_bar.value = GameState.xp
+	if GameState.at_max_level():
+		_xp_text.text = "MAX"
+		_xp_bar.max_value = 1
+		_xp_bar.value = 1
+	else:
+		_xp_text.text = "%d / %d XP" % [GameState.xp, GameState.xp_needed()]
+		_xp_bar.max_value = GameState.xp_needed()
+	if not GameState.at_max_level():
+		_xp_bar.value = GameState.xp
 	_coins_button.text = str(GameState.coins)
 	var text := str(GameState.energy)
 	if GameState.energy < GameState.energy_cap():
@@ -539,14 +545,12 @@ func _refresh_top_bar() -> void:
 	_bolts_button.text = str(GameState.bolts)
 
 
-## The level badge changes look at each milestone: wood, bronze, silver,
-## gold, emerald, diamond, then a crowned badge at level 100. Pictures go in
-## assets/ui/levels/badge_<n>.png; until one exists the blue shield is tinted.
-const BADGE_TIERS := [1, 10, 25, 40, 60, 80, 100]
-const BADGE_TINTS := [Color("c9935b"), Color("e0a36a"), Color("dfe6ee"), Color("ffd75a"), Color("6fe0a0"),
-		Color("bdf3ff"), Color("ffb3f0")]
-const BADGE_OUTLINES := [Color("5a3518"), Color("6b3a14"), Color("4f5d6b"), Color("8a5a00"), Color("16653a"),
-		Color("1f6b8a"), Color("7a1f6b")]
+## The level badge changes look at each milestone, from a wooden shield at
+## level 1 to the golden crest at the max level (assets/ui/levels/badge_<n>.png,
+## cut from source_sheets/ui_level_badges.jpg, plainest first).
+const BADGE_TIERS := [1, 5, 10, 20, 30, 40, 50, 60, 75, 90, 110, 130]
+const BADGE_OUTLINES := [Color("5a3518"), Color("1f4f55"), Color("7a4a3a"), Color("8a5a00"), Color("1d3f80"),
+		Color("1d3f80"), Color("2a2266"), Color("16653a"), Color("1f6b8a"), Color("7a1020"), Color("5a1f6b"), Color("8a5a00")]
 
 
 static func badge_tier(at_level: int) -> int:
@@ -566,13 +570,8 @@ func _refresh_level_badge() -> void:
 	var first := _badge_tier < 0
 	_badge_tier = tier
 	var path := "res://assets/ui/levels/badge_%d.png" % (tier + 1)
-	if ResourceLoader.exists(path):
-		_level_badge.texture = load(path)
-		_level_badge.self_modulate = Color.WHITE
-	else:
-		_level_badge.texture = Juice.texture("level_shield")
-		_level_badge.self_modulate = BADGE_TINTS[tier] if tier > 0 else Color.WHITE
-	_level_number.add_theme_color_override("font_outline_color", Color("1d4f80") if tier == 0 else BADGE_OUTLINES[tier])
+	_level_badge.texture = load(path) if ResourceLoader.exists(path) else Juice.texture("level_shield")
+	_level_number.add_theme_color_override("font_outline_color", BADGE_OUTLINES[tier])
 	if not first:
 		# A new milestone: the badge pops and sparkles
 		_level_badge.pivot_offset = _level_badge.size / 2.0

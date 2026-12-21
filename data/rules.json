@@ -180,5 +180,6 @@
     "full_level": 50,
     "start": 0.25,
     "end": 0.5
-  }
+  },
+  "max_level": 130
 }

@@ -1734,6 +1734,15 @@ func dismiss(seat: int) -> void:
 # more. A dish that opens at this level is always in the set. One order per
 # level can be swapped for another. Customers beyond the set pay coins only.
 
+## The last level; its badge is the golden crest.
+func max_level() -> int:
+	return int(rule("max_level", 130))
+
+
+func at_max_level() -> bool:
+	return level >= max_level()
+
+
 ## How many orders a level's set has: 3 at level 1, one more every 8 levels.
 func batch_size(at_level: int) -> int:
 	var start := int(rule("batch_orders_start", 3))
@@ -2077,8 +2086,10 @@ func sell_compost() -> void:
 # --- Levels ----------------------------------------------------------------
 
 func _add_xp(amount: int) -> void:
+	if at_max_level():
+		return   # the last level: orders still pay coins, but no more levels
 	xp += amount
-	while xp >= xp_needed():
+	while xp >= xp_needed() and not at_max_level():
 		xp -= xp_needed()
 		level += 1
 		_new_batch()

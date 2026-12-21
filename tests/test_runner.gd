@@ -609,9 +609,17 @@ func _test_batches() -> void:
 
 	section("level badge milestones")
 	var MainScript: GDScript = load("res://scripts/main.gd")
-	check(MainScript.badge_tier(1) == 0 and MainScript.badge_tier(9) == 0 and MainScript.badge_tier(10) == 1 and MainScript.badge_tier(25) == 2
-			and MainScript.badge_tier(40) == 3 and MainScript.badge_tier(60) == 4 and MainScript.badge_tier(80) == 5 and MainScript.badge_tier(100) == 6,
-			"the level badge changes at levels 10, 25, 40, 60, 80 and 100")
+	check(MainScript.badge_tier(1) == 0 and MainScript.badge_tier(4) == 0 and MainScript.badge_tier(5) == 1 and MainScript.badge_tier(10) == 2
+			and MainScript.badge_tier(75) == 8 and MainScript.badge_tier(129) == 10 and MainScript.badge_tier(130) == 11,
+			"12 level badges, the last one at the max level 130")
+	for k in 12:
+		check(ResourceLoader.exists("res://assets/ui/levels/badge_%d.png" % (k + 1)), "badge %d has its picture" % (k + 1))
+	fresh(129)
+	level_up()
+	check(GS.level == 130 and GS.at_max_level(), "level 130 is the last")
+	GS._add_xp(100000)
+	check(GS.level == 130, "past the max level XP no longer levels up")
+	GS.claim_all_rewards()
 
 	section("energy for bolts")
 	fresh(5)
