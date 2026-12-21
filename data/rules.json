@@ -113,17 +113,17 @@
   "compost_prep_points": 20,
   "station_pieces_per_level": 2,
   "dish_coin_rate": 0.5,
-  "taps_cost_coins": false,
+  "taps_cost_coins": true,
   "fun_first_minutes": 10,
   "fun_task_hours": 2.5,
   "wheel_hours": 4,
   "wheel_prizes": [
     0,
+    5,
     10,
     20,
-    40,
-    60,
-    100
+    30,
+    50
   ],
   "wheel_weights": [
     25,
@@ -133,14 +133,14 @@
     10,
     5
   ],
-  "request_energy": 70,
+  "request_energy": 35,
   "crate_picks": 3,
   "crate_prizes": [
-    "energy:30",
-    "energy:20",
-    "energy:20",
+    "energy:15",
     "energy:10",
     "energy:10",
+    "energy:5",
+    "energy:5",
     "coins:20",
     "coins:10",
     "none",
@@ -148,8 +148,8 @@
   ],
   "energy_pack_bolts": 50,
   "batch_orders_start": 3,
-  "batch_orders_every": 8,
-  "batch_orders_max": 8,
+  "batch_orders_every": 6,
+  "batch_orders_max": 10,
   "batch_dish_share": {
     "start": 0.34,
     "per_level": 0.06,
@@ -162,6 +162,17 @@
   },
   "fillable_customer_share": 0.5,
   "empty_stall_order_weight": 0.15,
-  "round_energy_per_point": 4,
-  "round_energy_max": 80
+  "round_energy_per_point": 2,
+  "round_energy_max": 40,
+  "tap_coins": {
+    "fruit_stall": 1,
+    "vegetable_stall": 1,
+    "butcher": 2,
+    "dairy": 3,
+    "grocer": 4,
+    "fishmonger": 5,
+    "cafe": 6
+  },
+  "xp_growth_per_level": 0.08,
+  "order_tier_step_levels": 20
 }

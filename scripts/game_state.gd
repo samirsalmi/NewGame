@@ -1634,14 +1634,27 @@ func batch_done_count() -> int:
 func _order_choices() -> Dictionary:
 	var items: Array = []
 	var weights: Array = []
-	var min_tier := int(rule("order_min_tier", 2))
+	# The lowest tier asked for rises every few levels, so later levels ask
+	# for longer merges.
+	var base := int(rule("order_min_tier", 2)) + (level - 1) / maxi(1, int(rule("order_tier_step_levels", 20)))
 	for kind in stall_kinds():
 		for chain in GameData.shops[kind]["chains"]:
+			var min_tier := mini(base, GameData.max_tier(chain))
 			var top := mini(GameData.max_tier(chain), min_tier + 1 + level / 2)
 			for t in range(min_tier, top + 1):
 				items.append(GameData.chain_items[chain][t - 1])
 				weights.append(1.0 / float(t - min_tier + 1))
 	return {"items": items, "weights": weights, "dishes": available_dishes()}
+
+
+## How much more XP an order gives at this level than at level 1.
+func xp_factor(at_level: int) -> float:
+	return 1.0 + float(rule("xp_growth_per_level", 0.08)) * (at_level - 1)
+
+
+## The XP one of this level's orders gives: its own XP, grown with the level.
+func batch_order_xp(id: String) -> int:
+	return maxi(1, int(round(GameData.order_xp(id) * xp_factor(level))))
 
 
 ## Makes this level's set of orders. Dishes that open at this level come first.
@@ -1670,7 +1683,10 @@ func _new_batch() -> void:
 	var weights: Array = choices["weights"]
 	while picks.size() < dish_count and not dishes.is_empty():
 		var fresh: Array = dishes.filter(func(d): return not picks.has(d))
-		var d := _spread_pick(fresh if not fresh.is_empty() else dishes, [], uses, limit)
+		var dish_pool: Array = fresh if not fresh.is_empty() else dishes
+		# Newer dishes come up more often than the first ones
+		var dish_weights: Array = dish_pool.map(func(x): return 1.0 + 3.0 * float(GameData.dishes[x]["unlock_level"]) / float(level))
+		var d := _spread_pick(dish_pool, dish_weights, uses, limit)
 		# When every dish leans on a stall the set already leans on, an
 		# ingredient order from another stall takes the slot instead.
 		if _stall_load(d, uses) > limit and items.any(func(id): return _stall_load(id, uses) <= limit):
@@ -1692,7 +1708,7 @@ func _new_batch() -> void:
 		_count_stalls(id, uses)
 	picks.shuffle()
 	for id in picks:
-		batch.append({"order": id, "xp": GameData.order_xp(id), "done": false})
+		batch.append({"order": id, "xp": batch_order_xp(id), "done": false})
 
 
 ## The kinds of stall an order draws on: the stalls of its chain items, and
@@ -1824,7 +1840,7 @@ func _swap_batch(k: int) -> bool:
 		toast.emit("There's nothing to swap this order for yet.")
 		return false
 	var id: String = pool[rng.randi_range(0, pool.size() - 1)]
-	batch[k] = {"order": id, "xp": GameData.order_xp(id), "done": false}
+	batch[k] = {"order": id, "xp": batch_order_xp(id), "done": false}
 	batch_swapped = true
 	toast.emit("Order swapped. You get one swap per level.")
 	return true

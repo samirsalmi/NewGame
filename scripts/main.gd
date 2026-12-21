@@ -338,7 +338,6 @@ func _build_side_buttons() -> Control:
 	var column := HBoxContainer.new()
 	column.add_theme_constant_override("separation", 10)
 	_market_button = _square_button("button_market", _show_market)
-	column.add_child(_market_button)
 	var organize := _square_button("organize_basket", func():
 		_select(-1)
 		GameState.organize())
@@ -353,6 +352,7 @@ func _build_side_buttons() -> Control:
 	organize.add_child(glow)
 	_organize_glow = glow
 	column.add_child(organize)
+	column.add_child(_market_button)   # reorder first, then the market
 	_workshop_button = _square_button("button_workshop", func(): _show_workshop())
 	column.add_child(_workshop_button)
 	_fun_button = _square_button("fun/task_board", func(): _show_fun())

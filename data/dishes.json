@@ -11,6 +11,7 @@
     "unlock_level": 1,
     "seconds": 10,
     "price": 66,
+    "course": "main",
     "sprite": "dishes/carrot_and_apple_salad.png"
   },
   {
@@ -26,6 +27,7 @@
     "unlock_level": 2,
     "seconds": 45,
     "price": 170,
+    "course": "main",
     "sprite": "dishes/cabbage_and_lemon_slaw.png"
   },
   {
@@ -39,9 +41,10 @@
       "olive_oil"
     ],
     "machine_level": 1,
-    "unlock_level": 17,
+    "unlock_level": 23,
     "seconds": 60,
     "price": 240,
+    "course": "main",
     "sprite": "dishes/greek_salad.png"
   },
   {
@@ -53,9 +56,10 @@
       "mint"
     ],
     "machine_level": 1,
-    "unlock_level": 20,
+    "unlock_level": 28,
     "seconds": 20,
     "price": 105,
+    "course": "dessert",
     "sprite": "dishes/fruit_salad.png"
   },
   {
@@ -68,9 +72,10 @@
       "parsley"
     ],
     "machine_level": 1,
-    "unlock_level": 22,
+    "unlock_level": 30,
     "seconds": 15,
     "price": 83,
+    "course": "main",
     "sprite": "dishes/fresh_tomato_salsa.png"
   },
   {
@@ -83,9 +88,10 @@
       "almonds"
     ],
     "machine_level": 2,
-    "unlock_level": 27,
+    "unlock_level": 38,
     "seconds": 30,
     "price": 155,
+    "course": "dessert",
     "sprite": "dishes/yogurt_fruit_bowl.png"
   },
   {
@@ -98,9 +104,10 @@
       "walnuts"
     ],
     "machine_level": 2,
-    "unlock_level": 30,
+    "unlock_level": 42,
     "seconds": 300,
     "price": 520,
+    "course": "main",
     "sprite": "dishes/goat_cheese_salad.png"
   },
   {
@@ -114,10 +121,43 @@
       "olive_oil"
     ],
     "machine_level": 2,
-    "unlock_level": 44,
+    "unlock_level": 61,
     "seconds": 600,
     "price": 1040,
+    "course": "main",
     "sprite": "dishes/caprese_salad.png"
+  },
+  {
+    "id": "smoked_mackerel_salad",
+    "name": "Smoked mackerel salad",
+    "machine": "salad_bowl",
+    "ingredients": [
+      "smoked_mackerel",
+      "cabbage",
+      "potato_wedges",
+      "lemon"
+    ],
+    "machine_level": 5,
+    "unlock_level": 85,
+    "seconds": 100,
+    "price": 346,
+    "course": "main",
+    "sprite": "dishes/smoked_mackerel_salad.png"
+  },
+  {
+    "id": "vegetable_soup",
+    "name": "Vegetable soup",
+    "machine": "stove",
+    "ingredients": [
+      "soup_vegetables",
+      "parsley"
+    ],
+    "machine_level": 1,
+    "unlock_level": 3,
+    "seconds": 20,
+    "price": 54,
+    "course": "main",
+    "sprite": "dishes/vegetable_soup.png"
   },
   {
     "id": "omelette",
@@ -129,9 +169,10 @@
       "parsley"
     ],
     "machine_level": 1,
-    "unlock_level": 3,
+    "unlock_level": 4,
     "seconds": 20,
     "price": 27,
+    "course": "main",
     "sprite": "dishes/omelette.png"
   },
   {
@@ -144,24 +185,11 @@
       "parsley"
     ],
     "machine_level": 1,
-    "unlock_level": 4,
+    "unlock_level": 5,
     "seconds": 45,
     "price": 160,
+    "course": "main",
     "sprite": "dishes/chicken_soup.png"
-  },
-  {
-    "id": "vegetable_soup",
-    "name": "Vegetable soup",
-    "machine": "stove",
-    "ingredients": [
-      "soup_vegetables",
-      "parsley"
-    ],
-    "machine_level": 1,
-    "unlock_level": 5,
-    "seconds": 20,
-    "price": 54,
-    "sprite": "dishes/vegetable_soup.png"
   },
   {
     "id": "mashed_potatoes",
@@ -173,9 +201,10 @@
       "milk"
     ],
     "machine_level": 1,
-    "unlock_level": 6,
+    "unlock_level": 9,
     "seconds": 20,
     "price": 105,
+    "course": "main",
     "sprite": "dishes/mashed_potatoes.png"
   },
   {
@@ -188,10 +217,28 @@
       "rosemary"
     ],
     "machine_level": 1,
-    "unlock_level": 8,
+    "unlock_level": 10,
     "seconds": 420,
     "price": 820,
+    "course": "main",
     "sprite": "dishes/beef_stew.png"
+  },
+  {
+    "id": "shakshuka",
+    "name": "Shakshuka",
+    "machine": "stove",
+    "ingredients": [
+      "egg",
+      "tomato",
+      "bell_pepper",
+      "onion"
+    ],
+    "machine_level": 1,
+    "unlock_level": 11,
+    "seconds": 267,
+    "price": 735,
+    "course": "main",
+    "sprite": "dishes/shakshuka.png"
   },
   {
     "id": "pumpkin_soup",
@@ -203,9 +250,10 @@
       "cream"
     ],
     "machine_level": 1,
-    "unlock_level": 12,
+    "unlock_level": 16,
     "seconds": 90,
     "price": 290,
+    "course": "main",
     "sprite": "dishes/pumpkin_soup.png"
   },
   {
@@ -217,10 +265,76 @@
       "butter"
     ],
     "machine_level": 1,
-    "unlock_level": 13,
+    "unlock_level": 17,
     "seconds": 30,
     "price": 120,
+    "course": "dessert",
     "sprite": "dishes/pancakes.png"
+  },
+  {
+    "id": "rice_pudding",
+    "name": "Rice pudding",
+    "machine": "stove",
+    "ingredients": [
+      "rice",
+      "milk",
+      "sugar",
+      "cinnamon"
+    ],
+    "machine_level": 1,
+    "unlock_level": 17,
+    "seconds": 65,
+    "price": 248,
+    "course": "dessert",
+    "sprite": "dishes/rice_pudding.png"
+  },
+  {
+    "id": "meatballs_in_tomato_sauce",
+    "name": "Meatballs in tomato sauce",
+    "machine": "stove",
+    "ingredients": [
+      "burger_mix",
+      "tomato_sauce"
+    ],
+    "machine_level": 2,
+    "unlock_level": 19,
+    "seconds": 228,
+    "price": 651,
+    "course": "main",
+    "sprite": "dishes/meatballs_in_tomato_sauce.png"
+  },
+  {
+    "id": "spaghetti_bolognese",
+    "name": "Spaghetti bolognese",
+    "machine": "stove",
+    "ingredients": [
+      "pasta",
+      "beef_mince",
+      "tomato_sauce"
+    ],
+    "machine_level": 2,
+    "unlock_level": 22,
+    "seconds": 309,
+    "price": 823,
+    "course": "main",
+    "sprite": "dishes/spaghetti_bolognese.png"
+  },
+  {
+    "id": "beef_burrito",
+    "name": "Beef burrito",
+    "machine": "stove",
+    "ingredients": [
+      "tortilla",
+      "beef_mince",
+      "steamed_rice",
+      "cheddar"
+    ],
+    "machine_level": 2,
+    "unlock_level": 24,
+    "seconds": 340,
+    "price": 885,
+    "course": "main",
+    "sprite": "dishes/beef_burrito.png"
   },
   {
     "id": "pasta_pomodoro",
@@ -232,9 +346,10 @@
       "basil"
     ],
     "machine_level": 2,
-    "unlock_level": 19,
+    "unlock_level": 25,
     "seconds": 120,
     "price": 340,
+    "course": "main",
     "sprite": "dishes/pasta_pomodoro.png"
   },
   {
@@ -248,9 +363,10 @@
       "butter"
     ],
     "machine_level": 2,
-    "unlock_level": 29,
+    "unlock_level": 39,
     "seconds": 240,
     "price": 555,
+    "course": "main",
     "sprite": "dishes/mac_and_cheese.png"
   },
   {
@@ -264,10 +380,43 @@
       "butter"
     ],
     "machine_level": 4,
-    "unlock_level": 45,
+    "unlock_level": 65,
     "seconds": 2700,
     "price": 2460,
+    "course": "main",
     "sprite": "dishes/saffron_risotto.png"
+  },
+  {
+    "id": "pesto_pasta",
+    "name": "Pesto pasta",
+    "machine": "stove",
+    "ingredients": [
+      "fresh_pasta",
+      "pesto"
+    ],
+    "machine_level": 5,
+    "unlock_level": 66,
+    "seconds": 683,
+    "price": 1513,
+    "course": "main",
+    "sprite": "dishes/pesto_pasta.png"
+  },
+  {
+    "id": "pasta_alfredo",
+    "name": "Pasta alfredo",
+    "machine": "stove",
+    "ingredients": [
+      "fresh_pasta",
+      "cream",
+      "parmesan_wedge",
+      "butter"
+    ],
+    "machine_level": 5,
+    "unlock_level": 68,
+    "seconds": 482,
+    "price": 1157,
+    "course": "main",
+    "sprite": "dishes/pasta_alfredo.png"
   },
   {
     "id": "scallops_in_garlic_cream",
@@ -280,10 +429,44 @@
       "parsley"
     ],
     "machine_level": 3,
-    "unlock_level": 50,
+    "unlock_level": 69,
     "seconds": 420,
     "price": 845,
+    "course": "main",
     "sprite": "dishes/scallops_in_garlic_cream.png"
+  },
+  {
+    "id": "ricotta_ravioli",
+    "name": "Ricotta ravioli",
+    "machine": "stove",
+    "ingredients": [
+      "fresh_pasta",
+      "ricotta",
+      "tomato_sauce"
+    ],
+    "machine_level": 5,
+    "unlock_level": 71,
+    "seconds": 228,
+    "price": 652,
+    "course": "main",
+    "sprite": "dishes/ricotta_ravioli.png"
+  },
+  {
+    "id": "seafood_linguine",
+    "name": "Seafood linguine",
+    "machine": "stove",
+    "ingredients": [
+      "fresh_pasta",
+      "shrimp",
+      "mussels",
+      "garlic"
+    ],
+    "machine_level": 5,
+    "unlock_level": 75,
+    "seconds": 130,
+    "price": 423,
+    "course": "main",
+    "sprite": "dishes/seafood_linguine.png"
   },
   {
     "id": "seafood_paella",
@@ -297,9 +480,10 @@
       "bell_pepper"
     ],
     "machine_level": 5,
-    "unlock_level": 65,
+    "unlock_level": 92,
     "seconds": 2700,
     "price": 2950,
+    "course": "main",
     "sprite": "dishes/seafood_paella.png"
   },
   {
@@ -308,13 +492,13 @@
     "machine": "grill",
     "ingredients": [
       "lamb_cubes",
-      "yogurt",
       "parsley"
     ],
     "machine_level": 1,
-    "unlock_level": 6,
+    "unlock_level": 7,
     "seconds": 120,
     "price": 300,
+    "course": "main",
     "sprite": "dishes/lamb_kebabs.png"
   },
   {
@@ -327,25 +511,11 @@
       "cheddar"
     ],
     "machine_level": 1,
-    "unlock_level": 10,
+    "unlock_level": 16,
     "seconds": 180,
     "price": 435,
+    "course": "main",
     "sprite": "dishes/cheeseburger.png"
-  },
-  {
-    "id": "grilled_sardines",
-    "name": "Grilled sardines",
-    "machine": "grill",
-    "ingredients": [
-      "sardine",
-      "lemon",
-      "parsley"
-    ],
-    "machine_level": 1,
-    "unlock_level": 14,
-    "seconds": 60,
-    "price": 82,
-    "sprite": "dishes/grilled_sardines.png"
   },
   {
     "id": "chicken_skewers",
@@ -357,10 +527,59 @@
       "garlic"
     ],
     "machine_level": 1,
-    "unlock_level": 15,
+    "unlock_level": 20,
     "seconds": 420,
     "price": 855,
+    "course": "main",
     "sprite": "dishes/chicken_skewers.png"
+  },
+  {
+    "id": "chicken_tacos",
+    "name": "Chicken tacos",
+    "machine": "grill",
+    "ingredients": [
+      "tortilla",
+      "chicken_breast",
+      "salsa_mix"
+    ],
+    "machine_level": 1,
+    "unlock_level": 21,
+    "seconds": 222,
+    "price": 637,
+    "course": "main",
+    "sprite": "dishes/chicken_tacos.png"
+  },
+  {
+    "id": "grilled_sardines",
+    "name": "Grilled sardines",
+    "machine": "grill",
+    "ingredients": [
+      "sardine",
+      "lemon",
+      "parsley"
+    ],
+    "machine_level": 1,
+    "unlock_level": 28,
+    "seconds": 60,
+    "price": 82,
+    "course": "main",
+    "sprite": "dishes/grilled_sardines.png"
+  },
+  {
+    "id": "chicken_burger",
+    "name": "Chicken burger",
+    "machine": "grill",
+    "ingredients": [
+      "burger_bun",
+      "chicken_breast",
+      "burger_toppings"
+    ],
+    "machine_level": 2,
+    "unlock_level": 30,
+    "seconds": 97,
+    "price": 339,
+    "course": "main",
+    "sprite": "dishes/chicken_burger.png"
   },
   {
     "id": "grilled_vegetables",
@@ -371,9 +590,10 @@
       "olive_oil"
     ],
     "machine_level": 1,
-    "unlock_level": 23,
+    "unlock_level": 31,
     "seconds": 900,
     "price": 1130,
+    "course": "main",
     "sprite": "dishes/grilled_vegetables.png"
   },
   {
@@ -387,9 +607,10 @@
       "potato_wedges"
     ],
     "machine_level": 3,
-    "unlock_level": 32,
+    "unlock_level": 46,
     "seconds": 2700,
     "price": 2950,
+    "course": "main",
     "sprite": "dishes/herb_steak.png"
   },
   {
@@ -403,9 +624,10 @@
       "black_pepper"
     ],
     "machine_level": 3,
-    "unlock_level": 35,
+    "unlock_level": 51,
     "seconds": 1800,
     "price": 1850,
+    "course": "main",
     "sprite": "dishes/bbq_beef_ribs.png"
   },
   {
@@ -419,9 +641,10 @@
       "olive_oil"
     ],
     "machine_level": 3,
-    "unlock_level": 38,
+    "unlock_level": 53,
     "seconds": 900,
     "price": 1420,
+    "course": "main",
     "sprite": "dishes/grilled_sea_bass.png"
   },
   {
@@ -435,9 +658,10 @@
       "potato_wedges"
     ],
     "machine_level": 5,
-    "unlock_level": 55,
+    "unlock_level": 76,
     "seconds": 14400,
     "price": 9930,
+    "course": "main",
     "sprite": "dishes/grilled_rack_of_lamb.png"
   },
   {
@@ -452,10 +676,197 @@
       "asparagus"
     ],
     "machine_level": 5,
-    "unlock_level": 70,
+    "unlock_level": 97,
     "seconds": 7200,
     "price": 5590,
+    "course": "main",
     "sprite": "dishes/grilled_lobster.png"
+  },
+  {
+    "id": "apple_juice",
+    "name": "Apple juice",
+    "machine": "juicer",
+    "ingredients": [
+      "apple"
+    ],
+    "machine_level": 1,
+    "unlock_level": 12,
+    "seconds": 5,
+    "price": 26,
+    "course": "drink",
+    "sprite": "dishes/apple_juice.png"
+  },
+  {
+    "id": "orange_juice",
+    "name": "Orange juice",
+    "machine": "juicer",
+    "ingredients": [
+      "orange"
+    ],
+    "machine_level": 1,
+    "unlock_level": 13,
+    "seconds": 20,
+    "price": 115,
+    "course": "drink",
+    "sprite": "dishes/orange_juice.png"
+  },
+  {
+    "id": "watermelon_mint_juice",
+    "name": "Watermelon mint juice",
+    "machine": "juicer",
+    "ingredients": [
+      "watermelon",
+      "mint"
+    ],
+    "machine_level": 1,
+    "unlock_level": 13,
+    "seconds": 5,
+    "price": 31,
+    "course": "drink",
+    "sprite": "dishes/watermelon_mint_juice.png"
+  },
+  {
+    "id": "apple_and_carrot_juice",
+    "name": "Apple and carrot juice",
+    "machine": "juicer",
+    "ingredients": [
+      "apple",
+      "carrot"
+    ],
+    "machine_level": 1,
+    "unlock_level": 14,
+    "seconds": 5,
+    "price": 53,
+    "course": "drink",
+    "sprite": "dishes/apple_and_carrot_juice.png"
+  },
+  {
+    "id": "banana_milkshake",
+    "name": "Banana milkshake",
+    "machine": "juicer",
+    "ingredients": [
+      "banana",
+      "milk"
+    ],
+    "machine_level": 1,
+    "unlock_level": 15,
+    "seconds": 10,
+    "price": 65,
+    "course": "drink",
+    "sprite": "dishes/banana_milkshake.png"
+  },
+  {
+    "id": "lemonade",
+    "name": "Lemonade",
+    "machine": "juicer",
+    "ingredients": [
+      "lemon",
+      "sugar",
+      "mint"
+    ],
+    "machine_level": 1,
+    "unlock_level": 16,
+    "seconds": 10,
+    "price": 71,
+    "course": "drink",
+    "sprite": "dishes/lemonade.png"
+  },
+  {
+    "id": "strawberry_milkshake",
+    "name": "Strawberry milkshake",
+    "machine": "juicer",
+    "ingredients": [
+      "strawberry",
+      "milk",
+      "vanilla"
+    ],
+    "machine_level": 1,
+    "unlock_level": 18,
+    "seconds": 158,
+    "price": 491,
+    "course": "drink",
+    "sprite": "dishes/strawberry_milkshake.png"
+  },
+  {
+    "id": "strawberry_smoothie",
+    "name": "Strawberry smoothie",
+    "machine": "juicer",
+    "ingredients": [
+      "strawberry",
+      "yogurt",
+      "banana"
+    ],
+    "machine_level": 2,
+    "unlock_level": 27,
+    "seconds": 120,
+    "price": 400,
+    "course": "drink",
+    "sprite": "dishes/strawberry_smoothie.png"
+  },
+  {
+    "id": "mango_lassi",
+    "name": "Mango lassi",
+    "machine": "juicer",
+    "ingredients": [
+      "mango",
+      "yogurt",
+      "sugar"
+    ],
+    "machine_level": 2,
+    "unlock_level": 43,
+    "seconds": 240,
+    "price": 715,
+    "course": "drink",
+    "sprite": "dishes/mango_lassi.png"
+  },
+  {
+    "id": "raspberry_and_mango_smoothie",
+    "name": "Raspberry and mango smoothie",
+    "machine": "juicer",
+    "ingredients": [
+      "raspberries",
+      "mango",
+      "yogurt"
+    ],
+    "machine_level": 3,
+    "unlock_level": 59,
+    "seconds": 1800,
+    "price": 2420,
+    "course": "drink",
+    "sprite": "dishes/raspberry_and_mango_smoothie.png"
+  },
+  {
+    "id": "chocolate_mousse",
+    "name": "Chocolate mousse",
+    "machine": "mixing_bowl",
+    "ingredients": [
+      "cream",
+      "cocoa_powder",
+      "egg"
+    ],
+    "machine_level": 2,
+    "unlock_level": 39,
+    "seconds": 31,
+    "price": 143,
+    "course": "dessert",
+    "sprite": "dishes/chocolate_mousse.png"
+  },
+  {
+    "id": "tiramisu",
+    "name": "Tiramisu",
+    "machine": "mixing_bowl",
+    "ingredients": [
+      "ground_coffee",
+      "cream_cheese",
+      "cocoa_powder",
+      "whipped_cream"
+    ],
+    "machine_level": 3,
+    "unlock_level": 52,
+    "seconds": 179,
+    "price": 540,
+    "course": "dessert",
+    "sprite": "dishes/tiramisu.png"
   },
   {
     "id": "french_fries",
@@ -466,9 +877,10 @@
       "salt"
     ],
     "machine_level": 1,
-    "unlock_level": 13,
+    "unlock_level": 20,
     "seconds": 15,
     "price": 22,
+    "course": "main",
     "sprite": "dishes/french_fries.png"
   },
   {
@@ -481,9 +893,10 @@
       "black_pepper"
     ],
     "machine_level": 1,
-    "unlock_level": 13,
+    "unlock_level": 20,
     "seconds": 30,
     "price": 180,
+    "course": "main",
     "sprite": "dishes/fried_chicken.png"
   },
   {
@@ -495,9 +908,10 @@
       "frying_batter"
     ],
     "machine_level": 1,
-    "unlock_level": 14,
+    "unlock_level": 21,
     "seconds": 15,
     "price": 43,
+    "course": "main",
     "sprite": "dishes/onion_rings.png"
   },
   {
@@ -510,9 +924,10 @@
       "lemon"
     ],
     "machine_level": 2,
-    "unlock_level": 16,
+    "unlock_level": 28,
     "seconds": 45,
     "price": 205,
+    "course": "main",
     "sprite": "dishes/fried_calamari.png"
   },
   {
@@ -525,10 +940,28 @@
       "potato_wedges"
     ],
     "machine_level": 2,
-    "unlock_level": 17,
+    "unlock_level": 28,
     "seconds": 120,
     "price": 470,
+    "course": "main",
     "sprite": "dishes/fish_and_chips.png"
+  },
+  {
+    "id": "fish_tacos",
+    "name": "Fish tacos",
+    "machine": "fryer",
+    "ingredients": [
+      "tortilla",
+      "cod",
+      "frying_batter",
+      "cabbage"
+    ],
+    "machine_level": 1,
+    "unlock_level": 33,
+    "seconds": 409,
+    "price": 1021,
+    "course": "main",
+    "sprite": "dishes/fish_tacos.png"
   },
   {
     "id": "sugar_doughnuts",
@@ -539,9 +972,10 @@
       "sugar"
     ],
     "machine_level": 1,
-    "unlock_level": 25,
+    "unlock_level": 37,
     "seconds": 15,
     "price": 68,
+    "course": "dessert",
     "sprite": "dishes/sugar_doughnuts.png"
   },
   {
@@ -554,10 +988,41 @@
       "cinnamon"
     ],
     "machine_level": 2,
-    "unlock_level": 31,
+    "unlock_level": 45,
     "seconds": 30,
     "price": 160,
+    "course": "dessert",
     "sprite": "dishes/apple_fritters.png"
+  },
+  {
+    "id": "roast_potatoes",
+    "name": "Roast potatoes",
+    "machine": "oven",
+    "ingredients": [
+      "potato_wedges",
+      "rosemary",
+      "salt"
+    ],
+    "machine_level": 1,
+    "unlock_level": 26,
+    "seconds": 120,
+    "price": 105,
+    "course": "main",
+    "sprite": "dishes/roast_potatoes.png"
+  },
+  {
+    "id": "bread_loaf",
+    "name": "Bread loaf",
+    "machine": "oven",
+    "ingredients": [
+      "bread_dough"
+    ],
+    "machine_level": 1,
+    "unlock_level": 27,
+    "seconds": 120,
+    "price": 28,
+    "course": "main",
+    "sprite": "dishes/bread_loaf.png"
   },
   {
     "id": "roast_chicken",
@@ -570,38 +1035,26 @@
       "garlic"
     ],
     "machine_level": 1,
-    "unlock_level": 17,
+    "unlock_level": 29,
     "seconds": 300,
     "price": 455,
+    "course": "main",
     "sprite": "dishes/roast_chicken.png"
   },
   {
-    "id": "roast_potatoes",
-    "name": "Roast potatoes",
+    "id": "creme_caramel",
+    "name": "Creme caramel",
     "machine": "oven",
     "ingredients": [
-      "potato_wedges",
-      "rosemary",
-      "salt"
+      "custard",
+      "caramel"
     ],
     "machine_level": 1,
-    "unlock_level": 17,
-    "seconds": 120,
-    "price": 105,
-    "sprite": "dishes/roast_potatoes.png"
-  },
-  {
-    "id": "bread_loaf",
-    "name": "Bread loaf",
-    "machine": "oven",
-    "ingredients": [
-      "bread_dough"
-    ],
-    "machine_level": 1,
-    "unlock_level": 18,
-    "seconds": 120,
-    "price": 28,
-    "sprite": "dishes/bread_loaf.png"
+    "unlock_level": 31,
+    "seconds": 59,
+    "price": 230,
+    "course": "dessert",
+    "sprite": "dishes/creme_caramel.png"
   },
   {
     "id": "margherita_pizza",
@@ -614,9 +1067,10 @@
       "basil"
     ],
     "machine_level": 2,
-    "unlock_level": 21,
+    "unlock_level": 32,
     "seconds": 600,
     "price": 615,
+    "course": "main",
     "sprite": "dishes/margherita_pizza.png"
   },
   {
@@ -630,9 +1084,10 @@
       "ricotta"
     ],
     "machine_level": 2,
-    "unlock_level": 24,
+    "unlock_level": 36,
     "seconds": 900,
     "price": 900,
+    "course": "main",
     "sprite": "dishes/lasagne.png"
   },
   {
@@ -643,9 +1098,10 @@
       "cookie_dough"
     ],
     "machine_level": 1,
-    "unlock_level": 26,
+    "unlock_level": 39,
     "seconds": 120,
     "price": 140,
+    "course": "dessert",
     "sprite": "dishes/butter_cookies.png"
   },
   {
@@ -658,9 +1114,10 @@
       "sugar"
     ],
     "machine_level": 2,
-    "unlock_level": 28,
+    "unlock_level": 41,
     "seconds": 120,
     "price": 165,
+    "course": "dessert",
     "sprite": "dishes/cinnamon_rolls.png"
   },
   {
@@ -673,10 +1130,28 @@
       "cinnamon"
     ],
     "machine_level": 2,
-    "unlock_level": 33,
+    "unlock_level": 48,
     "seconds": 180,
     "price": 295,
+    "course": "dessert",
     "sprite": "dishes/apple_pie.png"
+  },
+  {
+    "id": "baklava",
+    "name": "Baklava",
+    "machine": "oven",
+    "ingredients": [
+      "cookie_dough",
+      "walnuts",
+      "pistachios",
+      "honey"
+    ],
+    "machine_level": 2,
+    "unlock_level": 49,
+    "seconds": 559,
+    "price": 1296,
+    "course": "dessert",
+    "sprite": "dishes/baklava.png"
   },
   {
     "id": "roast_turkey",
@@ -689,9 +1164,10 @@
       "butter"
     ],
     "machine_level": 3,
-    "unlock_level": 34,
+    "unlock_level": 50,
     "seconds": 1200,
     "price": 1090,
+    "course": "main",
     "sprite": "dishes/roast_turkey.png"
   },
   {
@@ -704,9 +1180,10 @@
       "walnuts"
     ],
     "machine_level": 2,
-    "unlock_level": 37,
+    "unlock_level": 54,
     "seconds": 600,
     "price": 760,
+    "course": "main",
     "sprite": "dishes/baked_brie.png"
   },
   {
@@ -719,9 +1196,10 @@
       "strawberry"
     ],
     "machine_level": 3,
-    "unlock_level": 39,
+    "unlock_level": 57,
     "seconds": 600,
     "price": 690,
+    "course": "dessert",
     "sprite": "dishes/cheesecake.png"
   },
   {
@@ -734,9 +1212,10 @@
       "whipped_cream"
     ],
     "machine_level": 3,
-    "unlock_level": 41,
+    "unlock_level": 60,
     "seconds": 600,
     "price": 700,
+    "course": "dessert",
     "sprite": "dishes/strawberry_tart.png"
   },
   {
@@ -750,9 +1229,10 @@
       "parsley"
     ],
     "machine_level": 4,
-    "unlock_level": 42,
+    "unlock_level": 61,
     "seconds": 3600,
     "price": 2540,
+    "course": "main",
     "sprite": "dishes/baked_salmon.png"
   },
   {
@@ -765,9 +1245,10 @@
       "strawberry"
     ],
     "machine_level": 3,
-    "unlock_level": 43,
+    "unlock_level": 62,
     "seconds": 600,
     "price": 730,
+    "course": "dessert",
     "sprite": "dishes/strawberry_cream_cake.png"
   },
   {
@@ -780,9 +1261,10 @@
       "cream"
     ],
     "machine_level": 3,
-    "unlock_level": 46,
+    "unlock_level": 67,
     "seconds": 240,
     "price": 395,
+    "course": "dessert",
     "sprite": "dishes/chocolate_cake.png"
   },
   {
@@ -796,9 +1278,10 @@
       "garlic"
     ],
     "machine_level": 4,
-    "unlock_level": 48,
+    "unlock_level": 70,
     "seconds": 3600,
     "price": 2470,
+    "course": "main",
     "sprite": "dishes/roast_leg_of_lamb.png"
   },
   {
@@ -809,9 +1292,10 @@
       "coffee_beans"
     ],
     "machine_level": 1,
-    "unlock_level": 21,
+    "unlock_level": 34,
     "seconds": 5,
     "price": 30,
+    "course": "drink",
     "sprite": "dishes/espresso.png"
   },
   {
@@ -822,9 +1306,10 @@
       "tea_leaves"
     ],
     "machine_level": 1,
-    "unlock_level": 21,
+    "unlock_level": 34,
     "seconds": 5,
     "price": 30,
+    "course": "drink",
     "sprite": "dishes/cup_of_tea.png"
   },
   {
@@ -836,9 +1321,10 @@
       "milk"
     ],
     "machine_level": 1,
-    "unlock_level": 22,
+    "unlock_level": 35,
     "seconds": 20,
     "price": 140,
+    "course": "drink",
     "sprite": "dishes/cappuccino.png"
   },
   {
@@ -851,10 +1337,43 @@
       "sugar"
     ],
     "machine_level": 1,
-    "unlock_level": 23,
+    "unlock_level": 37,
     "seconds": 15,
     "price": 120,
+    "course": "drink",
     "sprite": "dishes/mint_tea.png"
+  },
+  {
+    "id": "iced_tea",
+    "name": "Iced tea",
+    "machine": "coffee_machine",
+    "ingredients": [
+      "black_tea",
+      "lemon",
+      "mint"
+    ],
+    "machine_level": 1,
+    "unlock_level": 40,
+    "seconds": 50,
+    "price": 205,
+    "course": "drink",
+    "sprite": "dishes/iced_tea.png"
+  },
+  {
+    "id": "iced_coffee",
+    "name": "Iced coffee",
+    "machine": "coffee_machine",
+    "ingredients": [
+      "ground_coffee",
+      "milk",
+      "sugar"
+    ],
+    "machine_level": 1,
+    "unlock_level": 41,
+    "seconds": 124,
+    "price": 408,
+    "course": "drink",
+    "sprite": "dishes/iced_coffee.png"
   },
   {
     "id": "hot_chocolate",
@@ -866,9 +1385,10 @@
       "whipped_cream"
     ],
     "machine_level": 2,
-    "unlock_level": 30,
+    "unlock_level": 47,
     "seconds": 30,
     "price": 190,
+    "course": "drink",
     "sprite": "dishes/hot_chocolate.png"
   },
   {
@@ -881,9 +1401,10 @@
       "sugar"
     ],
     "machine_level": 3,
-    "unlock_level": 40,
+    "unlock_level": 61,
     "seconds": 120,
     "price": 490,
+    "course": "drink",
     "sprite": "dishes/matcha_latte.png"
   },
   {
@@ -896,124 +1417,11 @@
       "vanilla"
     ],
     "machine_level": 4,
-    "unlock_level": 49,
+    "unlock_level": 74,
     "seconds": 600,
     "price": 1460,
+    "course": "drink",
     "sprite": "dishes/vanilla_latte.png"
-  },
-  {
-    "id": "apple_juice",
-    "name": "Apple juice",
-    "machine": "juicer",
-    "ingredients": [
-      "apple"
-    ],
-    "machine_level": 1,
-    "unlock_level": 25,
-    "seconds": 5,
-    "price": 26,
-    "sprite": "dishes/apple_juice.png"
-  },
-  {
-    "id": "apple_and_carrot_juice",
-    "name": "Apple and carrot juice",
-    "machine": "juicer",
-    "ingredients": [
-      "apple",
-      "carrot"
-    ],
-    "machine_level": 1,
-    "unlock_level": 25,
-    "seconds": 5,
-    "price": 53,
-    "sprite": "dishes/apple_and_carrot_juice.png"
-  },
-  {
-    "id": "orange_juice",
-    "name": "Orange juice",
-    "machine": "juicer",
-    "ingredients": [
-      "orange"
-    ],
-    "machine_level": 1,
-    "unlock_level": 26,
-    "seconds": 20,
-    "price": 115,
-    "sprite": "dishes/orange_juice.png"
-  },
-  {
-    "id": "banana_milkshake",
-    "name": "Banana milkshake",
-    "machine": "juicer",
-    "ingredients": [
-      "banana",
-      "milk"
-    ],
-    "machine_level": 1,
-    "unlock_level": 27,
-    "seconds": 10,
-    "price": 65,
-    "sprite": "dishes/banana_milkshake.png"
-  },
-  {
-    "id": "lemonade",
-    "name": "Lemonade",
-    "machine": "juicer",
-    "ingredients": [
-      "lemon",
-      "sugar",
-      "mint"
-    ],
-    "machine_level": 1,
-    "unlock_level": 28,
-    "seconds": 10,
-    "price": 71,
-    "sprite": "dishes/lemonade.png"
-  },
-  {
-    "id": "strawberry_smoothie",
-    "name": "Strawberry smoothie",
-    "machine": "juicer",
-    "ingredients": [
-      "strawberry",
-      "yogurt",
-      "banana"
-    ],
-    "machine_level": 2,
-    "unlock_level": 36,
-    "seconds": 120,
-    "price": 400,
-    "sprite": "dishes/strawberry_smoothie.png"
-  },
-  {
-    "id": "mango_lassi",
-    "name": "Mango lassi",
-    "machine": "juicer",
-    "ingredients": [
-      "mango",
-      "yogurt",
-      "sugar"
-    ],
-    "machine_level": 2,
-    "unlock_level": 47,
-    "seconds": 240,
-    "price": 715,
-    "sprite": "dishes/mango_lassi.png"
-  },
-  {
-    "id": "raspberry_and_mango_smoothie",
-    "name": "Raspberry and mango smoothie",
-    "machine": "juicer",
-    "ingredients": [
-      "raspberries",
-      "mango",
-      "yogurt"
-    ],
-    "machine_level": 3,
-    "unlock_level": 58,
-    "seconds": 1800,
-    "price": 2420,
-    "sprite": "dishes/raspberry_and_mango_smoothie.png"
   },
   {
     "id": "vanilla_ice_cream",
@@ -1024,9 +1432,10 @@
       "vanilla"
     ],
     "machine_level": 1,
-    "unlock_level": 32,
+    "unlock_level": 44,
     "seconds": 90,
     "price": 225,
+    "course": "dessert",
     "sprite": "dishes/vanilla_ice_cream.png"
   },
   {
@@ -1038,9 +1447,10 @@
       "strawberry"
     ],
     "machine_level": 1,
-    "unlock_level": 33,
+    "unlock_level": 45,
     "seconds": 180,
     "price": 335,
+    "course": "dessert",
     "sprite": "dishes/strawberry_ice_cream.png"
   },
   {
@@ -1053,9 +1463,10 @@
       "lemon"
     ],
     "machine_level": 2,
-    "unlock_level": 44,
+    "unlock_level": 61,
     "seconds": 420,
     "price": 710,
+    "course": "dessert",
     "sprite": "dishes/mango_sorbet.png"
   },
   {
@@ -1067,9 +1478,10 @@
       "cocoa_powder"
     ],
     "machine_level": 2,
-    "unlock_level": 46,
+    "unlock_level": 64,
     "seconds": 60,
     "price": 190,
+    "course": "dessert",
     "sprite": "dishes/chocolate_ice_cream.png"
   },
   {
@@ -1081,9 +1493,10 @@
       "pistachios"
     ],
     "machine_level": 3,
-    "unlock_level": 50,
+    "unlock_level": 69,
     "seconds": 120,
     "price": 260,
+    "course": "dessert",
     "sprite": "dishes/pistachio_ice_cream.png"
   },
   {
@@ -1097,9 +1510,284 @@
       "almonds"
     ],
     "machine_level": 4,
-    "unlock_level": 54,
+    "unlock_level": 77,
     "seconds": 300,
     "price": 485,
+    "course": "dessert",
     "sprite": "dishes/banana_split.png"
+  },
+  {
+    "id": "egg_fried_rice",
+    "name": "Egg fried rice",
+    "machine": "wok",
+    "ingredients": [
+      "steamed_rice",
+      "egg",
+      "onion"
+    ],
+    "machine_level": 1,
+    "unlock_level": 56,
+    "seconds": 30,
+    "price": 138,
+    "course": "main",
+    "sprite": "dishes/egg_fried_rice.png"
+  },
+  {
+    "id": "vegetable_stir_fry",
+    "name": "Vegetable stir fry",
+    "machine": "wok",
+    "ingredients": [
+      "skewer_vegetables",
+      "garlic",
+      "olive_oil"
+    ],
+    "machine_level": 1,
+    "unlock_level": 58,
+    "seconds": 638,
+    "price": 1435,
+    "course": "main",
+    "sprite": "dishes/vegetable_stir_fry.png"
+  },
+  {
+    "id": "beef_stir_fry",
+    "name": "Beef stir fry",
+    "machine": "wok",
+    "ingredients": [
+      "beef_strips",
+      "bell_pepper",
+      "garlic"
+    ],
+    "machine_level": 1,
+    "unlock_level": 61,
+    "seconds": 288,
+    "price": 780,
+    "course": "main",
+    "sprite": "dishes/beef_stir_fry.png"
+  },
+  {
+    "id": "sweet_and_sour_chicken",
+    "name": "Sweet and sour chicken",
+    "machine": "wok",
+    "ingredients": [
+      "chicken_breast",
+      "frying_batter",
+      "honey",
+      "bell_pepper"
+    ],
+    "machine_level": 1,
+    "unlock_level": 63,
+    "seconds": 810,
+    "price": 1724,
+    "course": "main",
+    "sprite": "dishes/sweet_and_sour_chicken.png"
+  },
+  {
+    "id": "honey_glazed_duck",
+    "name": "Honey glazed duck",
+    "machine": "wok",
+    "ingredients": [
+      "duck",
+      "honey",
+      "steamed_rice"
+    ],
+    "machine_level": 2,
+    "unlock_level": 72,
+    "seconds": 791,
+    "price": 1693,
+    "course": "main",
+    "sprite": "dishes/honey_glazed_duck.png"
+  },
+  {
+    "id": "shrimp_noodles",
+    "name": "Shrimp noodles",
+    "machine": "wok",
+    "ingredients": [
+      "noodles",
+      "shrimp",
+      "garlic"
+    ],
+    "machine_level": 2,
+    "unlock_level": 73,
+    "seconds": 102,
+    "price": 351,
+    "course": "main",
+    "sprite": "dishes/shrimp_noodles.png"
+  },
+  {
+    "id": "smoked_drumsticks",
+    "name": "Smoked drumsticks",
+    "machine": "smoker",
+    "ingredients": [
+      "drumstick",
+      "honey",
+      "black_pepper"
+    ],
+    "machine_level": 1,
+    "unlock_level": 78,
+    "seconds": 417,
+    "price": 1036,
+    "course": "main",
+    "sprite": "dishes/smoked_drumsticks.png"
+  },
+  {
+    "id": "smoked_salmon",
+    "name": "Smoked salmon",
+    "machine": "smoker",
+    "ingredients": [
+      "salmon",
+      "salt",
+      "black_pepper"
+    ],
+    "machine_level": 1,
+    "unlock_level": 80,
+    "seconds": 681,
+    "price": 1509,
+    "course": "main",
+    "sprite": "dishes/smoked_salmon.png"
+  },
+  {
+    "id": "smoked_lamb_shoulder",
+    "name": "Smoked lamb shoulder",
+    "machine": "smoker",
+    "ingredients": [
+      "lamb_shoulder",
+      "rosemary",
+      "garlic"
+    ],
+    "machine_level": 1,
+    "unlock_level": 83,
+    "seconds": 109,
+    "price": 371,
+    "course": "main",
+    "sprite": "dishes/smoked_lamb_shoulder.png"
+  },
+  {
+    "id": "bbq_beef_burger",
+    "name": "BBQ beef burger",
+    "machine": "smoker",
+    "ingredients": [
+      "burger_bun",
+      "burger_mix",
+      "honey"
+    ],
+    "machine_level": 1,
+    "unlock_level": 87,
+    "seconds": 461,
+    "price": 1118,
+    "course": "main",
+    "sprite": "dishes/bbq_beef_burger.png"
+  },
+  {
+    "id": "vegetable_dumplings",
+    "name": "Vegetable dumplings",
+    "machine": "steamer",
+    "ingredients": [
+      "dumpling_wrapper",
+      "cabbage",
+      "carrot"
+    ],
+    "machine_level": 1,
+    "unlock_level": 90,
+    "seconds": 58,
+    "price": 229,
+    "course": "main",
+    "sprite": "dishes/vegetable_dumplings.png"
+  },
+  {
+    "id": "shrimp_dumplings",
+    "name": "Shrimp dumplings",
+    "machine": "steamer",
+    "ingredients": [
+      "dumpling_wrapper",
+      "shrimp",
+      "garlic"
+    ],
+    "machine_level": 1,
+    "unlock_level": 91,
+    "seconds": 108,
+    "price": 366,
+    "course": "main",
+    "sprite": "dishes/shrimp_dumplings.png"
+  },
+  {
+    "id": "chicken_bao_buns",
+    "name": "Chicken bao buns",
+    "machine": "steamer",
+    "ingredients": [
+      "bread_dough",
+      "chicken_breast",
+      "honey"
+    ],
+    "machine_level": 1,
+    "unlock_level": 93,
+    "seconds": 433,
+    "price": 1066,
+    "course": "main",
+    "sprite": "dishes/chicken_bao_buns.png"
+  },
+  {
+    "id": "steamed_sea_bass",
+    "name": "Steamed sea bass",
+    "machine": "steamer",
+    "ingredients": [
+      "sea_bass",
+      "garlic",
+      "lemon"
+    ],
+    "machine_level": 1,
+    "unlock_level": 94,
+    "seconds": 264,
+    "price": 729,
+    "course": "main",
+    "sprite": "dishes/steamed_sea_bass.png"
+  },
+  {
+    "id": "mango_sticky_rice",
+    "name": "Mango sticky rice",
+    "machine": "steamer",
+    "ingredients": [
+      "steamed_rice",
+      "mango",
+      "cream"
+    ],
+    "machine_level": 1,
+    "unlock_level": 96,
+    "seconds": 302,
+    "price": 808,
+    "course": "dessert",
+    "sprite": "dishes/mango_sticky_rice.png"
+  },
+  {
+    "id": "lobster_dumplings",
+    "name": "Lobster dumplings",
+    "machine": "steamer",
+    "ingredients": [
+      "dumpling_wrapper",
+      "lobster",
+      "butter"
+    ],
+    "machine_level": 1,
+    "unlock_level": 98,
+    "seconds": 656,
+    "price": 1467,
+    "course": "main",
+    "sprite": "dishes/lobster_dumplings.png"
+  },
+  {
+    "id": "royal_seafood_platter",
+    "name": "Royal seafood platter",
+    "machine": "steamer",
+    "ingredients": [
+      "lobster",
+      "scallops",
+      "shrimp",
+      "mussels"
+    ],
+    "machine_level": 1,
+    "unlock_level": 100,
+    "seconds": 1180,
+    "price": 2303,
+    "course": "main",
+    "sprite": "dishes/royal_seafood_platter.png"
   }
 ]

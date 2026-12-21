@@ -66,11 +66,11 @@ OLD_SPRITES = {
 SHOPS = [
     ("fruit_stall", "Fruit stall", "Fruit", 1, "fruit", "nuts"),
     ("vegetable_stall", "Vegetable stall", "Vegetables", 1, "vegetables", "herbs"),
-    ("butcher", "Butcher", "Butcher", 3, "red_meat", "poultry"),
-    ("dairy", "Dairy", "Dairy", 6, "milk_and_cheese", "fresh_cheese"),
-    ("grocer", "Grocer", "Grocer", 9, "pantry", "spices"),
-    ("fishmonger", "Fishmonger", "Fish", 14, "fish", "seafood"),
-    ("cafe", "Café supplier", "Café", 20, "coffee", "tea"),
+    ("butcher", "Butcher", "Butcher", 4, "red_meat", "poultry"),
+    ("dairy", "Dairy", "Dairy", 9, "milk_and_cheese", "fresh_cheese"),
+    ("grocer", "Grocer", "Grocer", 15, "pantry", "spices"),
+    ("fishmonger", "Fishmonger", "Fish", 28, "fish", "seafood"),
+    ("cafe", "Café supplier", "Café", 34, "coffee", "tea"),
 ]
 
 # machine id, name, first copy coins, pace, shortest time (s), first part,
@@ -87,7 +87,22 @@ MACHINES = [
     ("coffee_machine", "Coffee machine", 2500, 0.6, 5, "Steel sheet", "Boiler", 7),
     ("juicer", "Juicer", 2500, 0.8, 5, "Gears", "Motor base", 7),
     ("ice_cream_maker", "Ice cream maker", 6000, 1.5, 60, "Ice cubes", "Churn tub", 10),
+    ("wok", "Wok", 8000, 1.0, 10, "Wok blank", "Gas ring", 11),
+    ("pasta_maker", "Pasta maker", 10000, 1.2, 30, "Steel rollers", "Hand crank", 12),
+    ("smoker", "Smoker", 14000, 2.0, 300, "Smoker barrel", "Smoker chimney", 13),
+    ("steamer", "Steamer", 18000, 1.0, 30, "Bamboo ring", "Bamboo lid", 14),
 ]
+
+# Dishes a customer can add to a main dish in a double order.
+DRINKS = {"watermelon_mint_juice", "apple_juice", "apple_and_carrot_juice", "orange_juice", "banana_milkshake",
+          "lemonade", "strawberry_smoothie", "mango_lassi", "raspberry_and_mango_smoothie", "strawberry_milkshake",
+          "espresso", "cup_of_tea", "cappuccino", "mint_tea", "hot_chocolate", "matcha_latte", "vanilla_latte",
+          "iced_coffee", "iced_tea"}
+DESSERTS = {"fruit_salad", "yogurt_fruit_bowl", "pancakes", "sugar_doughnuts", "apple_fritters", "butter_cookies",
+            "cinnamon_rolls", "apple_pie", "cheesecake", "strawberry_tart", "strawberry_cream_cake", "chocolate_cake",
+            "vanilla_ice_cream", "strawberry_ice_cream", "mango_sorbet", "chocolate_ice_cream", "pistachio_ice_cream",
+            "banana_split", "rice_pudding", "creme_caramel", "chocolate_mousse", "baklava", "tiramisu",
+            "mango_sticky_rice"}
 STALL_SPRITES = {"fruit_stall": "ui/juice/shop_stall.png", "vegetable_stall": "shops/vegetable_stall.png"}
 MACHINE_SPRITES = {"cutting_board": "stations/cutting_board.png", "oven": "stations/oven.png",
                    "stove": "machines/stove.png", "mixing_bowl": "machines/mixing_bowl.png"}
@@ -164,6 +179,7 @@ def main():
             dishes.append({"id": did, "name": name, "machine": machine, "ingredients": ingredients,
                            "machine_level": int(ml), "unlock_level": int(pl), "seconds": seconds(time),
                            "price": int(price.replace(",", "")),
+                           "course": "drink" if did in DRINKS else ("dessert" if did in DESSERTS else "main"),
                            "sprite": OLD_SPRITES.get(did, f"dishes/{did}.png")})
     for m in machines:
         levels = [r["unlock_level"] for r in prep + dishes if r["machine"] == m["id"]]

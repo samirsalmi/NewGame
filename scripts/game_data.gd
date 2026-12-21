@@ -256,6 +256,9 @@ func side_share() -> float:
 func shop_tap_price(kind: String) -> int:
 	if not bool(rule("taps_cost_coins", true)):
 		return 0   # stall taps cost energy only
+	var fixed: Dictionary = rule("tap_coins", {})
+	if fixed.has(kind):
+		return int(fixed[kind])   # a few coins a tap, more at stalls that open later
 	var shop: Dictionary = shops[kind]
 	var total := 0.0
 	for side in [false, true]:

@@ -1,0 +1,56 @@
+{
+ "grid": [
+  4,
+  4
+ ],
+ "items": [
+  {
+   "dest": "dishes/pasta_alfredo.png"
+  },
+  {
+   "dest": "dishes/pesto_pasta.png"
+  },
+  {
+   "dest": "dishes/ricotta_ravioli.png"
+  },
+  {
+   "dest": "dishes/seafood_linguine.png"
+  },
+  {
+   "dest": "dishes/smoked_salmon.png"
+  },
+  {
+   "dest": "dishes/smoked_drumsticks.png"
+  },
+  {
+   "dest": "dishes/smoked_lamb_shoulder.png"
+  },
+  {
+   "dest": "dishes/smoked_mackerel_salad.png"
+  },
+  {
+   "dest": "dishes/bbq_beef_burger.png"
+  },
+  {
+   "dest": "dishes/shrimp_dumplings.png"
+  },
+  {
+   "dest": "dishes/vegetable_dumplings.png"
+  },
+  {
+   "dest": "dishes/chicken_bao_buns.png"
+  },
+  {
+   "dest": "dishes/steamed_sea_bass.png"
+  },
+  {
+   "dest": "dishes/mango_sticky_rice.png"
+  },
+  {
+   "dest": "dishes/lobster_dumplings.png"
+  },
+  {
+   "dest": "dishes/royal_seafood_platter.png"
+  }
+ ]
+}
