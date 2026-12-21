@@ -166,24 +166,26 @@ func _build_top_bar() -> Control:
 	_xp_bar.anchor_right = 1.0
 	_xp_bar.anchor_top = 0.5
 	_xp_bar.anchor_bottom = 0.5
-	_xp_bar.offset_left = 58
+	_xp_bar.offset_left = 92
 	_xp_bar.offset_right = -12
 	_xp_bar.offset_top = -22
 	_xp_bar.offset_bottom = 22
 	_xp_text = UiKit.label("", 22, Color.WHITE, true)
 	_xp_text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_xp_text.offset_left = 30   # centred in the part the shield doesn't cover
+	_xp_text.offset_left = 40   # centred in the part the shield doesn't cover
 	_xp_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_xp_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_xp_bar.add_child(_xp_text)
 	level.add_child(_xp_bar)
-	var badge := Juice.picture("level_shield", Vector2(92, 104))
+	# The badge is bigger than the bar is tall, so it stands out over its end
+	var badge := Juice.picture("level_shield", Vector2(BADGE_SIZE.x, BADGE_SIZE.y))
+	badge.position = Vector2(-14, (104.0 - BADGE_SIZE.y) / 2.0)
 	_level_badge = badge
 	_level_number = UiKit.label("1", 42, Color.WHITE, true)
 	_level_number.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_level_number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_level_number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_level_number.offset_top = 10
+	_level_number.offset_top = 8
 	_level_number.add_theme_color_override("font_outline_color", Color("1d4f80"))
 	badge.add_child(_level_number)
 	level.add_child(badge)
@@ -193,7 +195,7 @@ func _build_top_bar() -> Control:
 	_rewards_button.ignore_texture_size = true
 	_rewards_button.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
 	_rewards_button.size = Vector2(78, 78)
-	_rewards_button.position = Vector2(60, 40)
+	_rewards_button.position = Vector2(84, 48)
 	_rewards_button.pressed.connect(func(): _show_rewards())
 	var count_disc := Panel.new()
 	count_disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -549,6 +551,7 @@ func _refresh_top_bar() -> void:
 ## The level badge changes look at each milestone, from a wooden shield at
 ## level 1 to the golden crest at the max level (assets/ui/levels/badge_<n>.png,
 ## cut from source_sheets/ui_level_badges.jpg, plainest first).
+const BADGE_SIZE := Vector2(140, 150)   # the level badge, drawn over the XP bar's left end
 const BADGE_TIERS := [1, 3, 6, 10, 16, 25, 38, 55, 80, 115, 165, 250]
 const BADGE_OUTLINES := [Color("5a3518"), Color("1f4f55"), Color("7a4a3a"), Color("8a5a00"), Color("1d3f80"),
 		Color("1d3f80"), Color("2a2266"), Color("16653a"), Color("1f6b8a"), Color("7a1020"), Color("5a1f6b"), Color("8a5a00")]
