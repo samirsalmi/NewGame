@@ -54,6 +54,8 @@ var _selected := -1             # the board cell whose item is selected, or -1
 var _level_number: Label
 var _level_badge: TextureRect
 var _badge_holder: Control
+var _music_switch: Button
+var _sounds_switch: Button
 var _badge_tier := -1
 var _xp_bar: ProgressBar
 var _xp_text: Label
@@ -814,6 +816,8 @@ func _on_cell_tapped(index: int) -> void:
 ## a cream card, the title on a red ribbon across its top edge and a round red
 ## X on its top-right corner. A tap outside it, or the X, closes it.
 func _open_panel(title: String, body: Control) -> void:
+	if _overlay == null:
+		Sfx.play("swish")
 	_close_panel(false)
 	if not _navigating:
 		_nav_stack.clear()
@@ -2070,10 +2074,17 @@ func _show_wheel() -> void:
 				return
 			var target := TAU * 5.0 + deg_to_rad(fposmod(-60.0 * pick, 360.0))
 			var t := wheel.create_tween()
-			t.tween_property(wheel, "rotation", target, 3.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			var slice := [0]   # a tick each time a slice passes the pointer
+			t.tween_method(func(angle: float):
+				wheel.rotation = angle
+				var passed := int(angle / (PI / 3.0))
+				if passed != slice[0]:
+					slice[0] = passed
+					Sfx.play("tick"), wheel.rotation, target, 3.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 			t.tween_callback(func():
 				var won := int(prizes[pick])
 				if won > 0:
+					Sfx.play("win")
 					Juice.sparkle_burst(_fx, pointer.get_global_rect().get_center(), 12, 160.0, 60.0)
 					show_toast("+%d energy" % won)
 				else:
@@ -2297,7 +2308,32 @@ func _show_menu() -> void:
 	reset.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	reset.pressed.connect(_confirm_new_game)
 	body.add_child(reset)
+	# Music and Sounds, each on or off
+	var sound_row := HBoxContainer.new()
+	sound_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	sound_row.add_theme_constant_override("separation", 20)
+	_music_switch = _sound_switch("Music", Sfx.music_on, func(on: bool): Sfx.set_music(on))
+	_sounds_switch = _sound_switch("Sounds", Sfx.sounds_on, func(on: bool): Sfx.set_sounds(on))
+	sound_row.add_child(_music_switch)
+	sound_row.add_child(_sounds_switch)
+	body.add_child(sound_row)
 	_open_panel("Menu", body)
+
+
+## A menu button that turns Music or Sounds on and off; green when on.
+func _sound_switch(what: String, on: bool, apply: Callable) -> Button:
+	var button := Button.new()
+	button.custom_minimum_size = Vector2(250, 0)
+	var state := [on]
+	var show := func():
+		button.text = "%s: %s" % [what, "On" if state[0] else "Off"]
+		UiKit.style_button(button, "green" if state[0] else "red", 34, 40)
+	show.call()
+	button.pressed.connect(func():
+		state[0] = not state[0]
+		apply.call(state[0])
+		show.call())
+	return button
 
 
 func _confirm_new_game() -> void:

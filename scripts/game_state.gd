@@ -15,6 +15,7 @@ signal served_part(seat: int)                     # one item of a double order w
 signal seat_moved(from: int)                     # a customer whose order is on the board moved to the front
 signal seat_left(seat: int)                      # a customer left; the ones after moved one seat left
 signal built(what: String)                      # the workshop made a part, a stall or a machine
+signal sound(name: String)                      # a moment with its own sound effect (see sfx.gd)
 
 const SAVE_PATH := "user://save.json"
 const SAVE_VERSION := 2
@@ -721,6 +722,7 @@ func stall_tap(uid: int) -> void:
 	_take_stock(s)
 	board[cell] = roll_tap(kind, int(s["level"]))
 	item_added.emit(cell)
+	sound.emit("pop")
 	_changed()
 
 
@@ -826,6 +828,7 @@ func _guide_tap(s: Dictionary) -> void:
 		_take_stock(s)
 	board[cell] = queue.pop_front()
 	item_added.emit(cell)
+	sound.emit("pop")
 	_changed()
 
 
@@ -973,6 +976,7 @@ func machine_drop(uid: int, from: int) -> void:
 		return
 	board[from] = ""
 	m["contents"].append(id)
+	sound.emit("drop")
 	_changed()
 
 
@@ -984,6 +988,7 @@ func machine_start(uid: int) -> void:
 		return
 	m["recipe"] = recipe["id"]
 	m["end"] = now() + GameData.recipe_seconds(recipe["id"], int(m["level"]))
+	sound.emit("start")
 	_changed()
 
 
@@ -1011,6 +1016,7 @@ func machine_collect(uid: int) -> void:
 	m["end"] = 0.0
 	m["contents"] = []
 	item_added.emit(cell)
+	sound.emit("collect")
 	_changed()
 
 

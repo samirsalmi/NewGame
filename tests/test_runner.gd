@@ -1324,6 +1324,34 @@ func _test_screen() -> void:
 	check(bubbles.size() == 1, "the customer says something happy in a speech bubble")
 	check(_main._fx.find_children("*", "Control", true, false).all(func(c): return not (c.get_script() == load("res://scripts/glyph.gd") and c.kind == "thumb")),
 			"no thumbs-up any more")
+	# Sound: effects on the moments that matter, music, and switches in the menu
+	var sfx: Node = get_node("/root/Sfx")
+	check(sfx._streams.size() == sfx.SOUNDS.size(), "every sound effect is in the game (%d of %d)" % [sfx._streams.size(), sfx.SOUNDS.size()])
+	check(sfx._music.stream != null and sfx._music.stream.loop, "the music loops")
+	GS.board[10] = "onion"
+	GS.board[11] = "onion"
+	GS.changed.emit()
+	sfx.last_played = ""
+	GS.move_item(10, 11)
+	check(sfx.last_played == "merge", "merging chimes")
+	sfx.last_played = ""
+	GS.served.emit(0, 5, 0)
+	check(sfx.last_played == "coins", "serving jingles coins")
+	sfx.last_played = ""
+	GS.sound.emit("pop")
+	check(sfx.last_played == "pop", "a stall tap pops")
+	_main._show_menu()
+	await get_tree().process_frame
+	check(_main._music_switch != null and _main._music_switch.text == "Music: On", "the menu has a Music switch, on")
+	var music_was: bool = sfx.music_on
+	var sounds_was: bool = sfx.sounds_on
+	await _tap(_main._music_switch)
+	check(not sfx.music_on and not sfx.music_playing() and _main._music_switch.text == "Music: Off", "tapping it turns the music off")
+	await _tap(_main._sounds_switch)
+	check(not sfx.sounds_on and _main._sounds_switch.text == "Sounds: Off", "and the Sounds switch turns the effects off")
+	sfx.set_music(music_was)
+	sfx.set_sounds(sounds_was)
+	_close_all_panels()
 	# The level badge: the number sits on the shield and the XP bar starts behind it
 	var holder: Control = _main._badge_holder
 	check(holder.get_global_rect().encloses(_main._level_number.get_global_rect()), "the level number sits inside the badge")
