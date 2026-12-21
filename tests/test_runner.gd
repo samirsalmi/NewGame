@@ -1050,11 +1050,43 @@ func _test_screen() -> void:
 	check(_main._overlay != null, "tapping an idle machine opens its panel")
 	_main._close_panel()
 	await get_tree().process_frame
-	# Drag a machine to another slot
+	# A quick drag doesn't pick a station up; press and hold first
 	await _drag(bowl_tile, grid.tiles[4])
-	check(int(GS.machines[1]["slot"]) == 4, "dragging the salad bowl to another slot moves it")
-	await _drag(grid.tiles[4], grid.tiles[1])
+	check(int(GS.machines[1]["slot"]) == 1, "a quick drag over a station doesn't move it")
+	await _hold_drag(bowl_tile, grid.tiles[4])
+	check(int(GS.machines[1]["slot"]) == 4, "holding then dragging the salad bowl to another slot moves it")
+	await _hold_drag(grid.tiles[4], grid.tiles[1])
 	check(int(GS.machines[1]["slot"]) == 1, "and back")
+	# The storage crate: drop a station on it to put it away, tap to put it back
+	await _hold_drag(grid.tiles[1], _main._crate)
+	check(int(GS.machines[1]["slot"]) < 0 and GS.stored_machines().size() == 1, "a station dropped on the crate goes into storage")
+	await _tap(_main._crate)
+	await get_tree().process_frame
+	check(_main._overlay != null, "tapping the crate opens the storage panel")
+	GS.place_machine(int(GS.machines[1]["uid"]))
+	_main._close_panel()
+	await get_tree().process_frame
+	check(int(GS.machines[1]["slot"]) >= 0 and GS.stored_machines().is_empty(), "a stored station goes back on the grid")
+	GS.move_machine(int(GS.machines[1]["uid"]), 1)
+	# A full row still swipes to the next one
+	GS.pages = 2
+	for k in 5:
+		if GS.machine_at(k).is_empty():
+			GS._add_machine("salad_bowl", 1)
+			GS.machines[-1]["slot"] = k
+	GS._changed()
+	grid.show_page(0, 0, false)
+	await get_tree().process_frame
+	await _swipe(grid.tiles[2], -120.0)
+	check(grid.page == 1, "a quick swipe up over a full row turns to the next row")
+	await _swipe(grid.tiles[2], 120.0)
+	check(grid.page == 0, "and back")
+	for m in GS.machines.duplicate():
+		if int(m["slot"]) >= 2 and int(m["slot"]) < 5:
+			GS.machines.erase(m)
+	GS.pages = 1
+	GS._changed()
+	await get_tree().process_frame
 
 	var salad_cell: int = GS.board.find("")
 	GS.board[salad_cell] = "carrot_and_apple_salad"
@@ -1630,6 +1662,18 @@ func _drag(from: Control, to: Control) -> void:
 	var a := _point(from)
 	var b := _point(to)
 	await _mouse(a, true)
+	for k in range(1, 9):
+		await _mouse(a.lerp(b, k / 8.0))
+	await _mouse(b, false)
+	await get_tree().process_frame
+
+
+## Press on a control, hold a moment (long enough to pick up a station), drag and let go.
+func _hold_drag(from: Control, to: Control) -> void:
+	var a := _point(from)
+	var b := _point(to)
+	await _mouse(a, true)
+	await get_tree().create_timer(0.4).timeout
 	for k in range(1, 9):
 		await _mouse(a.lerp(b, k / 8.0))
 	await _mouse(b, false)

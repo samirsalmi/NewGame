@@ -6,6 +6,7 @@ const CellScript := preload("res://scripts/cell.gd")
 const CustomerCardScript := preload("res://scripts/customer_card.gd")
 const StallDockScript := preload("res://scripts/stall_dock.gd")
 const StationGridScript := preload("res://scripts/station_grid.gd")
+const StorageCrateScript := preload("res://scripts/storage_crate.gd")
 const BackdropScript := preload("res://scripts/backdrop.gd")
 const GlyphScript := preload("res://scripts/glyph.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
@@ -41,6 +42,7 @@ var _cards: Array = []
 var _bin: Control
 var _stall_dock: Control         # one stall at a time; swipe sideways for the kind, up or down for copies
 var _grid: Control               # the station grid of machines
+var _crate: Control             # the storage crate beside the station grid
 var _market_button: Control
 var _rewards_button: TextureButton
 var _rewards_count: Label
@@ -320,10 +322,17 @@ func _build_dock() -> Control:
 	right.add_theme_constant_override("separation", 10)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dock.add_child(right)
+	var stations := HBoxContainer.new()   # the station grid, and the storage crate beside it
+	stations.add_theme_constant_override("separation", 8)
+	stations.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.add_child(stations)
 	_grid = StationGridScript.new()
 	_grid.opened.connect(_show_machine)
 	_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right.add_child(_grid)
+	stations.add_child(_grid)
+	_crate = StorageCrateScript.new()
+	_crate.opened.connect(func(): _show_storage())
+	stations.add_child(_crate)
 	right.add_child(_build_side_buttons())
 	# The item ribbon is gone from the screen; tapping a selected item again
 	# opens its panel. It stays built (hidden) for the guide's and tests' use.
@@ -1326,6 +1335,41 @@ func _show_shop_info(uid: int) -> void:
 			row.add_child(part)
 		body.add_child(_card(row))
 	_open_panel(str(shop["name"]), body)
+
+
+# --- The storage crate ------------------------------------------------------------
+
+## The stations in the storage crate, each with a button to put it back on the grid.
+func _show_storage() -> void:
+	_remember(func(): _show_storage())
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 18)
+	var stored: Array = GameState.stored_machines()
+	if stored.is_empty():
+		var hint := _title("Hold a station and drop it on the crate to store it here.", 32, BROWN, true)
+		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		hint.custom_minimum_size = Vector2(PANEL_WIDTH - 260, 0)
+		body.add_child(_card(hint))
+	else:
+		var cards: Array = []
+		for m in stored:
+			var column := VBoxContainer.new()
+			column.add_theme_constant_override("separation", 8)
+			var pic := Picto.row(["machine:%s:%d" % [m["kind"], int(m["level"])]], 130.0, BROWN)
+			pic.custom_minimum_size = Vector2(0, 140)
+			column.add_child(pic)
+			var name := _title(str(GameData.machines[m["kind"]]["name"]), 30, BROWN, true)
+			name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			column.add_child(name)
+			var uid := int(m["uid"])
+			var place := _merge_button(func():
+				GameState.place_machine(uid)
+				_show_storage(), "Place")
+			place.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			column.add_child(place)
+			cards.append(_card(column, 18))
+		body.add_child(_tile_grid(cards, 3))
+	_open_panel("Storage", body)
 
 
 # --- The market ------------------------------------------------------------------

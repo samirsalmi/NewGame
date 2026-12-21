@@ -15,6 +15,7 @@ const Juice := preload("res://scripts/juice.gd")
 const Picto := preload("res://scripts/picto.gd")
 const TAP_DISTANCE := 24.0
 const LONG_PRESS := 0.5
+const HOLD_TO_PICK := 0.3     # press and hold this long to pick a station up (a quick swipe scrolls the rows)
 const BROWN := Color("4a2c1a")
 const GREEN := Color("4caf3a")
 ## Dock art for a machine, when there is some, instead of its sheet picture.
@@ -30,6 +31,7 @@ var _play: Control
 var _time_label: Label
 var _press_position := Vector2.ZERO
 var _pressed_at := -1.0
+var _held_ms := -1             # when the press began (ticks), while the finger is down
 var _hovering := false
 var _time := 0.0
 var _state := ""               # "", "idle", "ready", "running", "done"
@@ -175,6 +177,11 @@ func _process(delta: float) -> void:
 		_play.scale = Vector2.ONE * (1.0 + 0.08 * sin(_time * 6.0))
 	if _result.visible:
 		_result.position.y = 2.0 - 6.0 * absf(sin(_time * 3.0))
+	# Lifts a little once held long enough to pick up
+	var lift := 1.08 if uid >= 0 and held_to_pick() and not get_viewport().gui_is_dragging() else 1.0
+	if absf(_picture.scale.x - lift) > 0.001:
+		_picture.pivot_offset = _picture.size / 2.0
+		_picture.scale = _picture.scale.lerp(Vector2.ONE * lift, minf(1.0, delta * 14.0))
 	var over := get_viewport().gui_is_dragging() and get_global_rect().has_point(get_global_mouse_position())
 	if over != _hovering:
 		_hovering = over
@@ -214,10 +221,16 @@ func _draw() -> void:
 func _gui_input(event: InputEvent) -> void:
 	if uid < 0:
 		return
+	if event is InputEventMouseMotion and _held_ms >= 0 and not held_to_pick() \
+			and event.position.distance_to(_press_position) >= TAP_DISTANCE:
+		_held_ms = -1   # moved before holding: a swipe through the rows
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if not event.pressed:
+			_held_ms = -1
 		if event.pressed:
 			_press_position = event.position
 			_pressed_at = GameState.now()
+			_held_ms = Time.get_ticks_msec()
 		elif _pressed_at >= 0.0 and event.position.distance_to(_press_position) < TAP_DISTANCE:
 			var held := GameState.now() - _pressed_at
 			_pressed_at = -1.0
@@ -234,9 +247,21 @@ func _gui_input(event: InputEvent) -> void:
 				opened.emit(uid)
 
 
+## Forgets a press (the grid took it as a swipe through the rows).
+func cancel_hold() -> void:
+	_held_ms = -1
+	_pressed_at = -1.0
+
+
+## Whether the finger has stayed down long enough to pick the station up.
+func held_to_pick() -> bool:
+	return _held_ms >= 0 and Time.get_ticks_msec() - _held_ms >= int(HOLD_TO_PICK * 1000.0)
+
+
 func _get_drag_data(_at_position: Vector2) -> Variant:
-	if uid < 0:
-		return null
+	if uid < 0 or not held_to_pick():
+		return null   # a quick move is a swipe through the rows, not a pick-up
+	_held_ms = -1
 	var preview := Control.new()
 	var picture := TextureRect.new()
 	picture.texture = _picture.texture

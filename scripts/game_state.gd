@@ -215,7 +215,8 @@ func load_game() -> bool:
 			var recipe := str(m.get("recipe", ""))
 			machines.append({"uid": int(m["uid"]), "kind": str(m["kind"]), "level": int(m["level"]),
 					"slot": int(m["slot"]), "contents": contents,
-					"recipe": recipe if GameData.is_recipe(recipe) else "", "end": float(m.get("end", 0))})
+					"recipe": recipe if GameData.is_recipe(recipe) else "", "end": float(m.get("end", 0)),
+					"stored": bool(m.get("stored", false)) and int(m["slot"]) < 0})
 	parts = {}
 	for id in data.get("parts", {}):
 		if GameData.parts.has(id) and int(data["parts"][id]) > 0:
@@ -1049,13 +1050,35 @@ func place_machine(uid: int) -> void:
 		toast.emit("The station grid is full. Buy another page in the market.")
 		return
 	m["slot"] = slot
+	m.erase("stored")
 	_layout_dirty = true
 	_changed()
 
 
+## Puts a station from the grid into the storage crate. It has to be empty
+## and not cooking; its grid slot frees up.
+func store_machine(uid: int) -> bool:
+	var m := machine(uid)
+	if m.is_empty() or int(m["slot"]) < 0:
+		return false
+	if m["recipe"] != "" or not m["contents"].is_empty():
+		toast.emit("Empty the station before you store it.")
+		return false
+	m["slot"] = -1
+	m["stored"] = true
+	_layout_dirty = true
+	_changed()
+	return true
+
+
+## The stations in the storage crate (and any waiting for a grid slot).
+func stored_machines() -> Array:
+	return machines.filter(func(m): return int(m["slot"]) < 0)
+
+
 func _place_spares() -> void:
 	for m in machines:
-		if int(m["slot"]) < 0:
+		if int(m["slot"]) < 0 and not m.get("stored", false):
 			var slot := first_free_slot()
 			if slot < 0:
 				return

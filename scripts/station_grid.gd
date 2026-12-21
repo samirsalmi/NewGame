@@ -1,7 +1,7 @@
 extends Control
-## The station grid in the middle of the dock: machines in 5 columns and 2
-## rows, one page at a time. More pages are bought in the market; swipe up or
-## down on an empty slot (or the dots) to change page. A page's dot shines
+## The station grid in the middle of the dock: machines in 5 columns, one
+## row (page) at a time. More rows are bought in the market; swipe up or down
+## anywhere on the grid to change row (press and hold a station to pick it up). A page's dot shines
 ## when a machine on it has finished.
 
 signal opened(uid: int)
@@ -10,6 +10,8 @@ const MachineTileScript := preload("res://scripts/machine_tile.gd")
 const SWIPE_DISTANCE := 40.0
 const RAIL := 30.0
 const SLIDE_TIME := 0.22
+const EDGE := 34.0          # how close to the top or bottom edge a carried station turns the rows
+const EDGE_WAIT := 0.55     # how long it rests there first
 
 var page := 0
 var tiles: Array = []          # MachineTile for each slot of the page showing
@@ -20,6 +22,7 @@ var _rail: Control
 var _press_at := Vector2.ZERO
 var _pressing := false
 var _swiped := false
+var _edge_wait := 0.0
 
 
 func _init() -> void:
@@ -105,9 +108,18 @@ func refresh() -> void:
 	_rail.queue_redraw()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if GameState.pages > 1 and Engine.get_process_frames() % 30 == 0:
 		_rail.queue_redraw()
+	# A carried station resting on an edge turns the rows after a moment.
+	var dir := _edge_dir() if GameState.pages > 1 and get_viewport().gui_is_dragging() else 0
+	if dir == 0:
+		_edge_wait = 0.0
+		return
+	_edge_wait += delta
+	if _edge_wait >= EDGE_WAIT:
+		_edge_wait = 0.0
+		show_page(posmod(page + dir, GameState.pages), dir)
 
 
 func _draw_rail() -> void:
@@ -144,15 +156,17 @@ func _page_done(index: int) -> bool:
 	return false
 
 
-## A press that starts on an empty slot or the dots and travels up or down
-## changes the page. Presses on a machine are left alone (they tap or drag it).
+## A quick press anywhere on the grid that travels up or down changes the
+## row, also over a station (holding a station first picks it up instead).
+## While a station is carried, resting it on the grid's top or bottom edge,
+## or on the dots, turns to the next row so it can be dropped there.
 func _input(event: InputEvent) -> void:
 	if GameState.pages < 2 or locked or not is_visible_in_tree():
 		_pressing = false
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
-			_pressing = get_global_rect().has_point(event.position) and not _on_machine(event.position)
+			_pressing = get_global_rect().has_point(event.position) and not _picking_up()
 			_swiped = false
 			_press_at = event.position
 		elif _pressing:
@@ -162,12 +176,42 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and _pressing:
 		if _swiped:
 			return
+		if _picking_up() or get_viewport().gui_is_dragging():
+			_pressing = false
+			return
 		var moved: Vector2 = event.position - _press_at
 		if absf(moved.y) >= SWIPE_DISTANCE and absf(moved.y) > absf(moved.x):
 			_swiped = true
+			for tile in tiles:
+				tile.cancel_hold()
 			var dir := 1 if moved.y < 0.0 else -1
 			show_page(posmod(page + dir, GameState.pages), dir)
 			get_viewport().set_input_as_handled()
+
+
+## A station is being held long enough to pick it up.
+func _picking_up() -> bool:
+	for tile in tiles:
+		if tile.uid >= 0 and tile.held_to_pick():
+			return true
+	return false
+
+
+## Which way a carried station asks to turn the rows: -1 up, 1 down, 0 none.
+func _edge_dir() -> int:
+	var data: Variant = get_viewport().gui_get_drag_data()
+	if not (data is Dictionary and data.get("type") == "machine"):
+		return 0
+	var at := get_global_mouse_position()
+	var r := get_global_rect()
+	if at.x < r.position.x or at.x > r.end.x or at.y < r.position.y - EDGE or at.y > r.end.y + EDGE:
+		return 0
+	var on_rail := at.x >= r.end.x - _rail_width()
+	if at.y < r.position.y + EDGE or (on_rail and at.y < r.position.y + r.size.y / 2.0):
+		return -1
+	if at.y > r.end.y - EDGE or on_rail:
+		return 1
+	return 0
 
 
 func _on_machine(point: Vector2) -> bool:
