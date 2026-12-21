@@ -95,9 +95,9 @@ func _ready() -> void:
 					main._play_sort()
 				"toast": main.show_toast("The board is full. Merge or serve to make room.")
 				"finale": main._on_guide_finished(true)
-				"thumb":
-					Engine.time_scale = 0.03   # slow it down, so the picture catches the thumb
-					main._thumbs_up(main._cards[0].order_centre())
+				"yum":
+					Engine.time_scale = 0.03   # slow it down, so the picture catches the bubble
+					main._say_yum(main._cards[0], true)
 				"shop": main._show_shop_info(GS.stalls[1]["uid"])
 				"level":
 					GS.rewards = [{"kind": "coins", "n": 25}, {"kind": "energy", "n": 20}, {"kind": "bolts", "n": 7},

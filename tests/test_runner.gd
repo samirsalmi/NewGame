@@ -1275,6 +1275,60 @@ func _test_screen() -> void:
 	_close_all_panels()
 	check(_no_tooltips(_main), "nothing on the screen shows a tooltip after a drop or a press")
 
+	# The cooking helper: light green behind what the orders need, and the
+	# strip under the board names the recipe a tapped item goes into
+	_close_all_panels()
+	for i in GS.seats.size():
+		GS.seats[i] = {"arrive_at": GS.now() + 9999.0}
+	GS.seats[0] = {"order": "chicken_soup", "look": 0}
+	for i in GS.board.size():
+		GS.board[i] = ""
+	var steps: Dictionary = GS.order_steps()
+	check(steps.get("chicken_soup") == "chicken_soup" and steps.get("soup_vegetables") == "chicken_soup"
+			and steps.get("onion") == "soup_vegetables" and steps.get("parsley") == "chicken_soup",
+			"order steps follow chicken soup down to the onion (%s)" % str(steps))
+	check(not steps.has("apple"), "an apple isn't part of chicken soup")
+	GS.board[0] = "onion"
+	GS.board[1] = "parsley"
+	GS.board[2] = "apple"
+	GS.changed.emit()
+	await get_tree().process_frame
+	check(cells[0].is_helpful() and cells[1].is_helpful() and not cells[2].is_helpful(),
+			"the onion and parsley get the light green, the apple doesn't")
+	_main._select(0)
+	check("soup_vegetables" in _main._info.tokens and "need:potato" in _main._info.tokens and "have:onion" in _main._info.tokens,
+			"tapping the onion shows the soup vegetables it goes into, the onion ticked (%s)" % str(_main._info.tokens))
+	_main._select(2)
+	check(_main._info.tokens == Picto.merge("apple"), "an apple no order needs shows what it merges into")
+	_main._select(-1)
+	GS.board[3] = "soup_vegetables"
+	GS.changed.emit()
+	await get_tree().process_frame
+	check(not cells[0].is_helpful() and cells[3].is_helpful(), "once the soup vegetables are made, the onion isn't needed for them")
+	check(_main._info.get_global_rect().end.y <= _main._grid.get_global_rect().position.y + 12
+			and _main._info.get_global_rect().position.y >= cells[cells.size() - 1].get_global_rect().end.y,
+			"the helper strip sits between the board and the stations")
+	# The bell: big, and a tap anywhere on a ready order's card serves it
+	GS.board[4] = "chicken_soup"
+	GS.changed.emit()
+	await get_tree().process_frame
+	var card: Control = _main._cards[0]
+	check(card._serve.visible and card._serve.size.x >= 140.0, "a ready order shows a big bell")
+	var coins_at_tap: int = GS.coins
+	var spot := card.get_global_rect().position + Vector2(60, card.size.y - 50)
+	await _mouse(spot, true)
+	await _mouse(spot, false)
+	await get_tree().process_frame
+	check(GS.board[4] == "" and GS.coins > coins_at_tap, "tapping the ready card serves the order")
+	var bubbles: Array = _main._fx.find_children("*", "Label", true, false).filter(func(l): return l.text in _main.YUM_WORDS)
+	check(bubbles.size() == 1, "the customer says something happy in a speech bubble")
+	check(_main._fx.find_children("*", "Control", true, false).all(func(c): return not (c.get_script() == load("res://scripts/glyph.gd") and c.kind == "thumb")),
+			"no thumbs-up any more")
+	# The level badge: the number sits on the shield and the XP bar starts behind it
+	var holder: Control = _main._badge_holder
+	check(holder.get_global_rect().encloses(_main._level_number.get_global_rect()), "the level number sits inside the badge")
+	check(_main._xp_bar.get_global_rect().position.x < holder.get_global_rect().end.x - 30.0, "the XP bar starts behind the badge")
+
 
 # --- Picture hints -------------------------------------------------------------
 

@@ -24,6 +24,8 @@ var selected := false
 var _bracket_art: Texture2D
 var _time := 0.0
 var _next_glint := 0.0
+var _helpful := false         # an order needs this item (for a recipe on the way): light green behind it
+var _helpful_style: StyleBox
 
 
 func _init() -> void:
@@ -34,6 +36,7 @@ func _init() -> void:
 	_style_locked = Juice.box("tile_grass")
 	_style_locked.modulate_color = Color(0.9, 0.95, 0.88)
 	_next_glint = randf_range(2.0, 9.0)
+	_helpful_style = UiKit.box(Color(0.56, 0.86, 0.42, 0.5), 18, 0, 3, Color(0.42, 0.74, 0.3, 0.55))
 
 	_icon = TextureRect.new()
 	_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -85,6 +88,8 @@ static func _box(color: Color) -> StyleBoxFlat:
 
 
 func _draw() -> void:
+	if _helpful:
+		draw_style_box(_helpful_style, Rect2(Vector2(6, 6), size - Vector2(12, 12)))
 	# A soft drop shadow under the item, offset away from the sun, so it sits on the tile.
 	if _item_id != "" and _icon.visible:
 		var centre := Vector2(size.x * 0.53, size.y * 0.85)
@@ -128,7 +133,7 @@ func _process(delta: float) -> void:
 			Juice.glint(_icon)
 
 
-func refresh(wanted: Dictionary) -> void:
+func refresh(wanted: Dictionary, helpful := {}) -> void:
 	var open := GameState.is_open(index)
 	_item_id = GameState.board[index] if open else ""
 	var dark := (index % GameState.columns() + index / GameState.columns()) % 2 == 1
@@ -139,12 +144,17 @@ func refresh(wanted: Dictionary) -> void:
 	_icon.modulate = Color.WHITE
 	_label.visible = false
 	_tick.visible = _item_id != "" and wanted.has(_item_id)
+	_helpful = _item_id != "" and not _tick.visible and helpful.has(_item_id)
 	if _item_id != "":
 		_icon.texture = GameData.texture(_item_id)
 		if not GameData.has_art(_item_id):
 			_label.text = GameData.display_name(_item_id)
 			_label.visible = true
 	queue_redraw()
+
+
+func is_helpful() -> bool:
+	return _helpful
 
 
 func pop() -> void:

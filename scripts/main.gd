@@ -17,6 +17,8 @@ const GuideScript := preload("res://scripts/guide.gd")
 const Picto := preload("res://scripts/picto.gd")
 
 const CELL_SIZE := 142
+const CELL_HEIGHT := 132   # a little less than the width, so the helper strip fits under the board
+const STRIP_HEIGHT := 86.0
 const MAX_SEATS := 7   # 6 customers, plus the guide's extra one while it runs
 const INK := Color("1f3a56")
 const BROWN := Color("4a2c1a")       # the dark brown outline and text of the glossy look
@@ -51,6 +53,7 @@ var _info: Control
 var _selected := -1             # the board cell whose item is selected, or -1
 var _level_number: Label
 var _level_badge: TextureRect
+var _badge_holder: Control
 var _badge_tier := -1
 var _xp_bar: ProgressBar
 var _xp_text: Label
@@ -101,6 +104,16 @@ func _ready() -> void:
 	column.add_child(sky)
 	column.add_child(_build_customers())
 	column.add_child(_build_board())
+	# The helper strip: the recipe the selected item goes into, in pictures
+	var strip_slot := Control.new()
+	strip_slot.custom_minimum_size = Vector2(0, STRIP_HEIGHT)
+	strip_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(strip_slot)
+	_info = InfoStripScript.new()
+	_info.info_requested.connect(_show_item)
+	strip_slot.add_child(_info)
+	_info.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_info.offset_top = -10
 	column.add_child(_build_dock())
 
 	_fx = Control.new()
@@ -125,7 +138,7 @@ func _ready() -> void:
 	GameState.seat_moved.connect(_bring_card_forward)
 	GameState.served_part.connect(func(seat: int):
 		if seat < _cards.size():
-			_thumbs_up(_cards[seat].order_centre()))
+			_say_yum(_cards[seat], false))
 	GameState.leveled_up.connect(_on_leveled_up)
 	_rebuild_dock()
 	_refresh()
@@ -166,29 +179,44 @@ func _build_top_bar() -> Control:
 	_xp_bar.anchor_right = 1.0
 	_xp_bar.anchor_top = 0.5
 	_xp_bar.anchor_bottom = 0.5
-	_xp_bar.offset_left = 92
+	_xp_bar.offset_left = 62   # starts behind the badge, so the bar comes out of it
 	_xp_bar.offset_right = -12
 	_xp_bar.offset_top = -22
 	_xp_bar.offset_bottom = 22
 	_xp_text = UiKit.label("", 22, Color.WHITE, true)
 	_xp_text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_xp_text.offset_left = 40   # centred in the part the shield doesn't cover
+	_xp_text.offset_left = 80   # centred in the part the badge doesn't cover
 	_xp_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_xp_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_xp_bar.add_child(_xp_text)
 	level.add_child(_xp_bar)
-	# The badge is bigger than the bar is tall, so it stands out over its end
-	var badge := Juice.picture("level_shield", Vector2(BADGE_SIZE.x, BADGE_SIZE.y))
-	badge.position = Vector2(-14, (104.0 - BADGE_SIZE.y) / 2.0)
+	# The badge is bigger than the bar is tall, so it stands out over its end.
+	# The badge pictures have empty space around them, so the picture is
+	# drawn larger than the holder: the shield itself fills BADGE_SIZE, and
+	# wings or crowns on later badges reach past it.
+	var holder := Control.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.size = BADGE_SIZE
+	holder.position = Vector2(8, (104.0 - BADGE_SIZE.y) / 2.0)
+	_badge_holder = holder
+	var art_side := BADGE_ART / BADGE_SHIELD.y * BADGE_SIZE.y
+	var badge := TextureRect.new()
+	badge.texture = Juice.texture("level_shield")
+	badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	badge.stretch_mode = TextureRect.STRETCH_SCALE
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.size = Vector2(art_side, art_side)
+	badge.position = (BADGE_SIZE - badge.size) / 2.0
+	holder.add_child(badge)
 	_level_badge = badge
 	_level_number = UiKit.label("1", 42, Color.WHITE, true)
 	_level_number.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_level_number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_level_number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_level_number.offset_top = 8
+	_level_number.offset_top = 4
 	_level_number.add_theme_color_override("font_outline_color", Color("1d4f80"))
-	badge.add_child(_level_number)
-	level.add_child(badge)
+	holder.add_child(_level_number)
+	level.add_child(holder)
 	# Level-up rewards wait behind a gift on the level badge, with how many
 	_rewards_button = TextureButton.new()
 	_rewards_button.texture_normal = Juice.texture("gift_box")
@@ -304,7 +332,7 @@ func _build_board() -> Control:
 	for i in GameState.cell_count():
 		var cell := CellScript.new()
 		cell.index = i
-		cell.custom_minimum_size = Vector2(CELL_SIZE, CELL_SIZE)
+		cell.custom_minimum_size = Vector2(CELL_SIZE, CELL_HEIGHT)
 		cell.tapped.connect(_on_cell_tapped)
 		grid.add_child(cell)
 		_cells.append(cell)
@@ -333,12 +361,6 @@ func _build_dock() -> Control:
 	_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right.add_child(_grid)
 	right.add_child(_build_side_buttons())
-	# The item ribbon is gone from the screen; tapping a selected item again
-	# opens its panel. It stays built (hidden) for the guide's and tests' use.
-	_info = InfoStripScript.new()
-	_info.info_requested.connect(_show_item)
-	_info.visible = false
-	add_child(_info)
 	return dock
 
 
@@ -498,8 +520,9 @@ func _build_toast() -> void:
 func _refresh() -> void:
 	_refresh_top_bar()
 	var wanted := GameState.wanted_ids()
+	var helpful := GameState.order_steps()
 	for cell in _cells:
-		cell.refresh(wanted)
+		cell.refresh(wanted, helpful)
 	for card in _cards:
 		card.visible = card.seat < GameState.seats.size()
 		if card.visible:
@@ -528,6 +551,8 @@ func _select(index: int) -> void:
 
 func _refresh_top_bar() -> void:
 	_level_number.text = str(GameState.level)
+	# Two digits fit the shield's face at full size; three get a little smaller
+	_level_number.add_theme_font_size_override("font_size", 42 if GameState.level < 100 else 34)
 	_level_number.visible = not GameState.at_max_level()   # the max-level crest shows without a number
 	_refresh_level_badge()
 	if GameState.at_max_level():
@@ -551,7 +576,9 @@ func _refresh_top_bar() -> void:
 ## The level badge changes look at each milestone, from a wooden shield at
 ## level 1 to the golden crest at the max level (assets/ui/levels/badge_<n>.png,
 ## cut from source_sheets/ui_level_badges.jpg, plainest first).
-const BADGE_SIZE := Vector2(140, 150)   # the level badge, drawn over the XP bar's left end
+const BADGE_SIZE := Vector2(112, 132)   # the shield of the level badge, drawn over the XP bar's left end
+const BADGE_ART := 512.0                # the badge pictures are this square...
+const BADGE_SHIELD := Vector2(292, 345) # ...with the plain shield this big in the middle
 const BADGE_TIERS := [1, 3, 6, 10, 16, 25, 38, 55, 80, 115, 165, 250]
 const BADGE_OUTLINES := [Color("5a3518"), Color("1f4f55"), Color("7a4a3a"), Color("8a5a00"), Color("1d3f80"),
 		Color("1d3f80"), Color("2a2266"), Color("16653a"), Color("1f6b8a"), Color("7a1020"), Color("5a1f6b"), Color("8a5a00")]
@@ -578,11 +605,11 @@ func _refresh_level_badge() -> void:
 	_level_number.add_theme_color_override("font_outline_color", BADGE_OUTLINES[tier])
 	if not first:
 		# A new milestone: the badge pops and sparkles
-		_level_badge.pivot_offset = _level_badge.size / 2.0
-		_level_badge.scale = Vector2(1.5, 1.5)
-		_level_badge.create_tween().tween_property(_level_badge, "scale", Vector2.ONE, 0.5) \
+		_badge_holder.pivot_offset = _badge_holder.size / 2.0
+		_badge_holder.scale = Vector2(1.5, 1.5)
+		_badge_holder.create_tween().tween_property(_badge_holder, "scale", Vector2.ONE, 0.5) \
 				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		Juice.sparkle_burst(_fx, _level_badge.get_global_rect().get_center(), 14, 160.0, 60.0)
+		Juice.sparkle_burst(_fx, _badge_holder.get_global_rect().get_center(), 14, 160.0, 60.0)
 
 
 func show_toast(text: String) -> void:
@@ -606,28 +633,56 @@ func _on_served(seat: int, coins: int, _xp: int) -> void:
 	var card: Control = _cards[seat]
 	card.celebrate()
 	var at := card.get_global_rect().get_center()
-	_thumbs_up(card.order_centre())
+	_say_yum(card, true)
 	if coins > 0:   # a practice sale in the guide pays nothing
 		_fly_coins(at, clampi(2 + coins / 8, 3, 8))
 
 
-## A green thumbs-up pops out of a customer's order box when they're served,
-## bounces, floats up a little and fades.
-func _thumbs_up(at: Vector2) -> void:
-	var thumb := GlyphScript.new("thumb", 120.0)
-	thumb.position = at - thumb.size / 2.0
-	thumb.scale = Vector2(0.2, 0.2)
-	thumb.rotation = -0.4
-	_fx.add_child(thumb)
-	Juice.sparkle_burst(_fx, at, 8, 130.0, 56.0)
-	var tween := thumb.create_tween()
-	tween.tween_property(thumb, "scale", Vector2(1.2, 1.2), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.parallel().tween_property(thumb, "rotation", 0.0, 0.22)
-	tween.tween_property(thumb, "scale", Vector2.ONE, 0.12)
-	tween.tween_interval(0.35)
-	tween.tween_property(thumb, "position:y", thumb.position.y - 60.0, 0.35).set_ease(Tween.EASE_IN)
-	tween.parallel().tween_property(thumb, "modulate:a", 0.0, 0.35)
-	tween.tween_callback(thumb.queue_free)
+const YUM_WORDS := ["Yum!", "Delicious!", "Thank you!", "Lovely!", "So tasty!"]
+const HALF_WORDS := ["Mmm!", "Nice!", "One more!"]
+
+## A served customer says something happy in a cream speech bubble by their
+## face, with a sparkle burst; it pops in, floats up a little and fades.
+## `whole` is a finished order; a half-served double order gets a shorter word.
+func _say_yum(card: Control, whole: bool) -> void:
+	var words: Array = YUM_WORDS if whole else HALF_WORDS
+	var bubble := Control.new()
+	bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var font_size := 40 if whole else 34
+	var said: String = words[randi() % words.size()]
+	var text := UiKit.label(said, font_size, BROWN)
+	text.add_theme_font_override("font", UiKit.FONT_BOLD)
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var words_size := UiKit.FONT_BOLD.get_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+	var box := Vector2(maxf(words_size.x + 48.0, 130.0), words_size.y + 24.0)
+	text.position = Vector2.ZERO
+	text.size = box
+	bubble.size = box + Vector2(0, 26)
+	bubble.draw.connect(func():
+		var r := Rect2(Vector2.ZERO, box)
+		var tail := PackedVector2Array([Vector2(30, box.y - 4), Vector2(62, box.y - 4), Vector2(18, box.y + 24)])
+		var shadow := UiKit.box(Color(0, 0, 0, 0.18), 26)
+		bubble.draw_style_box(shadow, Rect2(r.position + Vector2(0, 5), r.size))
+		bubble.draw_colored_polygon(tail, BROWN)
+		var face := UiKit.box(Color("fff7e6"), 26, 0, 4, BROWN)
+		bubble.draw_style_box(face, r)
+		bubble.draw_colored_polygon(PackedVector2Array([Vector2(34, box.y - 6), Vector2(57, box.y - 6), Vector2(24, box.y + 16)]), Color("fff7e6")))
+	bubble.add_child(text)
+	var mouth: Vector2 = card.mouth_point()
+	bubble.position = mouth - Vector2(18, bubble.size.y)
+	bubble.position.x = clampf(bubble.position.x, 8.0, size.x - box.x - 8.0)
+	bubble.pivot_offset = Vector2(18, bubble.size.y)
+	bubble.scale = Vector2(0.2, 0.2)
+	_fx.add_child(bubble)
+	Juice.sparkle_burst(_fx, card.order_centre(), 8 if whole else 5, 130.0, 56.0)
+	var tween := bubble.create_tween()
+	tween.tween_property(bubble, "scale", Vector2(1.1, 1.1), 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(bubble, "scale", Vector2.ONE, 0.1)
+	tween.tween_interval(0.7 if whole else 0.5)
+	tween.tween_property(bubble, "position:y", bubble.position.y - 40.0, 0.35).set_ease(Tween.EASE_IN)
+	tween.parallel().tween_property(bubble, "modulate:a", 0.0, 0.35)
+	tween.tween_callback(bubble.queue_free)
 
 
 ## A customer left `seat`: the cards from there on slide in from the right, so

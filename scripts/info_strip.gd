@@ -14,6 +14,7 @@ const BAND_TOP := 6.0
 const BAND_HEIGHT := 60.0
 
 var _id := ""
+var tokens: Array = []           # what the strip shows now, as picture tokens
 var _picture: TextureRect
 var _text: Label
 var _hint: HBoxContainer         # the picture hint on the band
@@ -68,13 +69,18 @@ func _place() -> void:
 	queue_redraw()
 
 
-## Shows what the item or dish makes, in pictures, or a tap hint when nothing
-## is selected.
+## Shows, in pictures, the recipe an order needs the item for (what you're
+## cooking), or else what two of it merge into; a tap hint when nothing is
+## selected.
 func show_item(id: String) -> void:
 	_id = id
 	_picture.visible = false
-	var tokens: Array = ["tap", "t:?"]
-	if id != "" and GameData.is_item(id):
+	tokens = ["tap", "t:?"]
+	var into: String = GameState.order_steps().get(id, "") if id != "" else ""
+	if into != "" and GameData.is_recipe(into):
+		# An order needs it: the recipe it goes into, with what's on hand marked
+		tokens = Picto.recipe(into, true)
+	elif id != "" and GameData.is_item(id):
 		tokens = Picto.merge(id)
 	elif id != "":
 		tokens = Picto.recipe(id)

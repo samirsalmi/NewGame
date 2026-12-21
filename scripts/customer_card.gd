@@ -7,6 +7,8 @@ extends Control
 
 signal order_tapped(id: String)
 
+const SERVE_SIZE := 150.0   # the bell over a ready order: big enough for a thumb
+
 const UiKit := preload("res://scripts/ui_kit.gd")
 const GlyphScript := preload("res://scripts/glyph.gd")
 const Juice := preload("res://scripts/juice.gd")
@@ -148,8 +150,8 @@ func _ready() -> void:
 	_serve.texture_normal = load(serve_art)
 	_serve.ignore_texture_size = true
 	_serve.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	_serve.size = Vector2(92, 92)
-	_serve.modulate = Color(1, 1, 1, 0.82)
+	_serve.size = Vector2(SERVE_SIZE, SERVE_SIZE)
+	_serve.modulate = Color(1, 1, 1, 0.92)
 	_serve.visible = false
 	_serve.z_index = 4
 	_serve.pressed.connect(func(): GameState.serve_all(seat))
@@ -287,7 +289,7 @@ func _process(delta: float) -> void:
 	if _serve and _serve.visible:
 		var area := _boxes.get_global_rect()
 		_serve.global_position = area.get_center() - _serve.size / 2.0 + Vector2(0, -6.0 * absf(sin(_time * 3.0)))
-		_serve.modulate.a = 0.72 + 0.12 * sin(_time * 4.0)
+		_serve.modulate.a = 0.86 + 0.1 * sin(_time * 4.0)
 	if _icon2 and _icon2.visible:
 		_icon2.pivot_offset = _icon2.size / 2.0
 		_icon2.scale = Vector2.ONE * (1.0 + 0.04 * sin(_time * 2.6 + seat + 1.3))
@@ -315,6 +317,11 @@ func order_centre() -> Vector2:
 	return _boxes.get_global_rect().get_center()
 
 
+## Where a speech bubble points from: beside the person's face.
+func mouth_point() -> Vector2:
+	return _figure.global_position + Vector2(_figure.size.x * 0.72, 70.0)
+
+
 func celebrate() -> void:
 	Juice.sparkle_burst(self, _boxes.position + _card.position + _boxes.size / 2.0 + Vector2(0, 20), 10, 170.0, 64.0)
 	pivot_offset = size / 2.0
@@ -329,7 +336,11 @@ func _gui_input(event: InputEvent) -> void:
 		if event.pressed:
 			_press_position = event.position
 		elif _order != "" and event.position.distance_to(_press_position) < TAP_DISTANCE:
-			order_tapped.emit(_order)
+			# A ready order is served by a tap anywhere on its card
+			if GameState.seat_ready(seat):
+				GameState.serve_all(seat)
+			else:
+				order_tapped.emit(_order)
 
 
 func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:

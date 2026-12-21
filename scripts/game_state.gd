@@ -1506,6 +1506,29 @@ func seat_ready(seat: int) -> bool:
 	return true
 
 
+## Everything the customers' orders could still be cooked from, each with the
+## recipe it goes into next: an ordered dish maps to itself, an ingredient to
+## the dish or prep item it is mixed into. A dish or prep item already made
+## (on the board or ready in a station) isn't looked into further.
+func order_steps() -> Dictionary:
+	var steps := {}
+	var counts := holdings()
+	for i in seats.size():
+		for id in seat_wants(i):
+			_walk_steps(id, id, counts, steps, 0)
+	return steps
+
+
+func _walk_steps(id: String, into: String, counts: Dictionary, steps: Dictionary, depth: int) -> void:
+	if depth > 5:
+		return
+	if not steps.has(id):
+		steps[id] = into
+	if GameData.is_recipe(id) and counts.get(id, 0) == 0:
+		for ingredient in GameData.entry(id)["ingredients"]:
+			_walk_steps(ingredient, id, counts, steps, depth + 1)
+
+
 func wanted_ids() -> Dictionary:
 	var wanted := {}
 	for i in seats.size():
