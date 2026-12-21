@@ -135,9 +135,18 @@ def main():
         else:
             dishes.append({"name": cols[0], "machine": machine, "ings": [x.strip() for x in cols[1].split("+")],
                            "ml": int(cols[2]), "old": int(cols[3]), "time": cols[4], "price": cols[5]})
+    have = {r["name"] for r in prep + dishes}
+    if any(name in have for name, *_ in NEW_DISHES):
+        # The levels were already spread; running again would stretch them twice.
+        print("recipes.txt is already re-levelled; nothing to do")
+        return
     for name, mach, ings, time in NEW_PREP:
+        if name in have:
+            continue
         prep.append({"name": name, "machine": mach, "ings": [x.strip() for x in ings.split(",")], "ml": 1, "time": time})
     for name, mach, ings in NEW_DISHES:
+        if name in have:
+            continue
         dishes.append({"name": name, "machine": mach, "ings": [x.strip() for x in ings.split("+")], "ml": 0,
                        "old": 999, "time": "", "price": ""})
     for d in dishes:
