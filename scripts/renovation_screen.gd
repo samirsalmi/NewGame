@@ -20,6 +20,8 @@ const SETTLE_TIME := 0.35
 
 var restaurant := ""
 var _states: Array = []      # Texture2D per state, dirtiest first
+var _backs: Array = []       # tiny copy of each state, stretched into a soft blur behind the room
+var _from_back: Texture2D
 var _boxes: Array = []       # per step (1-based state index - 1): Rect2 in fractions
 var _icons: Array = []       # per step: Texture2D or null
 var _anim := -1.0            # seconds into the change, or -1
@@ -44,6 +46,8 @@ func setup(id: String) -> void:
 		if not ResourceLoader.exists(path):
 			break
 		_states.append(load(path))
+		var back := "res://assets/%s/bg_%02d.jpg" % [scene, k]
+		_backs.append(load(back) if ResourceLoader.exists(back) else null)
 		k += 1
 	var layout: Dictionary = {}
 	var json_path := "res://data/renovation_%s.json" % id
@@ -75,13 +79,28 @@ func _state_now() -> int:
 	return clampi(GameState.steps_done(restaurant), 0, maxi(0, _states.size() - 1))
 
 
-## Where the room picture sits on screen: it covers the area under the bar.
+## Where the room picture sits on screen: the whole room shows under the bar, as wide as
+## the screen allows (a sliver of the side walls may be cut on tall phones), centred
+## a little below the middle so the task card has room above it.
 func room_rect() -> Rect2:
 	var area := Rect2(0, TOP, size.x, size.y - TOP)
 	if _states.is_empty():
 		return area
 	var tex: Texture2D = _states[0]
-	var scale := maxf(area.size.x / tex.get_width(), area.size.y / tex.get_height())
+	var fit := minf(area.size.x / tex.get_width(), area.size.y / tex.get_height())
+	var scale := fit * 1.08
+	var s := Vector2(tex.get_width(), tex.get_height()) * scale
+	var gap := maxf(0.0, area.size.y - s.y)
+	return Rect2(Vector2(area.position.x + (area.size.x - s.x) / 2.0, area.position.y + gap * 0.55), s)
+
+
+## The soft backdrop fills the screen behind the room.
+func _back_rect() -> Rect2:
+	var area := Rect2(0, TOP, size.x, size.y - TOP)
+	var tex: Texture2D = _states[0] if not _states.is_empty() else null
+	if tex == null:
+		return area
+	var scale := maxf(area.size.x / tex.get_width(), area.size.y / tex.get_height()) * 1.05
 	var s := Vector2(tex.get_width(), tex.get_height()) * scale
 	return Rect2(area.position + (area.size - s) / 2.0, s)
 
@@ -247,6 +266,7 @@ func buy_task() -> void:
 	_refresh_tasks()
 	if index < _boxes.size() and before < _states.size():
 		_from = _states[before]
+		_from_back = _backs[before] if before < _backs.size() else null
 		_changed = _boxes[index]
 		_anim = 0.0
 		var box := _to_screen(_changed)
@@ -305,7 +325,12 @@ func _draw() -> void:
 		return
 	var r := room_rect()
 	var now: Texture2D = _states[_state_now()]
-	if _anim < 0.0 or _from == null:
+	var animating := _anim >= 0.0 and _from != null
+	_draw_back(_from_back if animating else _back_now(), 1.0)
+	if animating and _anim > POP_TIME:
+		_draw_back(_back_now(), clampf((_anim - POP_TIME) / SETTLE_TIME, 0.0, 1.0))
+	_draw_room_shadow(r)
+	if not animating:
 		draw_texture_rect(now, r, false)
 		return
 	# The old room, the changed part of the new room popping in, then the new room settling over it
@@ -326,6 +351,24 @@ func _draw() -> void:
 	if _anim > POP_TIME:
 		var s := clampf((_anim - POP_TIME) / SETTLE_TIME, 0.0, 1.0)
 		draw_texture_rect(now, r, false, Color(1, 1, 1, s))
+
+
+func _back_now() -> Texture2D:
+	var i := _state_now()
+	return _backs[i] if i < _backs.size() else null
+
+
+func _draw_back(tex: Texture2D, alpha: float) -> void:
+	if tex == null or alpha <= 0.0:
+		return
+	draw_texture_rect(tex, _back_rect(), false, Color(0.55, 0.47, 0.4, alpha))
+
+
+## A soft dark edge under the room so it sits on the backdrop like a doll's house.
+func _draw_room_shadow(r: Rect2) -> void:
+	for k in 6:
+		var g := 6.0 + k * 7.0
+		draw_rect(Rect2(r.position + Vector2(-g, -g * 0.6), r.size + Vector2(g * 2.0, g * 1.8)), Color(0.08, 0.05, 0.02, 0.07))
 
 
 ## A round task icon: what the task brings, in a white disc with a gold ring.
