@@ -1516,6 +1516,11 @@ class MapView extends Control:
 				var r := GameState.farm_area_rect(a)
 				if view_rect.grow(cell).has_point(iso(Vector2(r.position) + Vector2(r.size) / 2.0)):
 					_draw_area_sign(a)
+		if screen and screen.move_mode:   # every building's squares, while one is picked up
+			for id in _draw_order():
+				var r := GameState.farm_item_rect(id)
+				var shape := _diamond(Vector2(r.position), Vector2(r.size))
+				draw_polyline(shape + PackedVector2Array([shape[0]]), Color(1, 0.9, 0.3, 0.9), 4.0)
 		if _dragging:
 			var corner := _drag_cell - _drag_grab
 			var c := Vector2i(roundi(corner.x), roundi(corner.y))
@@ -1805,6 +1810,26 @@ class MapView extends Control:
 		draw_texture_rect(tex, Rect2(Vector2(-side / 2.0, -side), Vector2(side, side)), false, tint)
 		draw_set_transform(-pan, 0.0, Vector2.ONE)
 
+	## Like _sprite, but cut along the two front edges of the picture's ground diamond, so
+	## its earth sides are left out and the building's base sits flush in the ground,
+	## exactly on its cells.
+	func _sprite_flush(tex: Texture2D, centre: Vector2, width: float, angle := 0.0, scale_by := 1.0, tint := Color.WHITE) -> void:
+		var side := width / ART_DIAMOND
+		var foot := centre + Vector2(0, side * (1.0 - ART_CENTRE))
+		var half := ART_DIAMOND / 2.0
+		var cy := ART_CENTRE
+		var hh := half * ISO
+		var uv := PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, cy), Vector2(0.5 + half, cy),
+				Vector2(0.5, cy + hh), Vector2(0.5 - half, cy), Vector2(0, cy)])
+		var pts := PackedVector2Array()
+		for u in uv:
+			pts.append(Vector2((u.x - 0.5) * side, (u.y - 1.0) * side))
+		draw_set_transform(foot - pan, angle, Vector2.ONE * scale_by)
+		draw_polygon(pts, PackedColorArray([tint]), uv, tex)
+		# a soft line along the front edges: the base meets the grass
+		draw_polyline(PackedVector2Array([pts[3], pts[4], pts[5]]), Color(0.15, 0.1, 0.04, 0.25 * tint.a), 3.0)
+		draw_set_transform(-pan, 0.0, Vector2.ONE)
+
 	## What grows on a soil tile: seeds flat in the soil at first, then the plants of its
 	## crop, young and then ripe. Only the plants sway.
 	func _draw_crop(c: Vector2i) -> void:
@@ -1868,7 +1893,7 @@ class MapView extends Control:
 		var state := GameState.farm_job_state(id)
 		var wobble := sin(_time * 9.0) * 0.012 if state == "working" and not GameState.farm_is_animal_house(id) else 0.0
 		if tex:
-			_sprite(tex, centre, width * 1.08, wobble, scale, white)
+			_sprite_flush(tex, centre, width, wobble, scale, white)
 		if state != "idle":
 			_draw_animals(id, centre, width, alpha)
 		if state == "working":

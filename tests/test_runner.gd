@@ -1861,22 +1861,29 @@ func _test_screen() -> void:
 	await _show_events()
 	await _tap(_main._events[1])
 	await get_tree().process_frame
-	check(_panel_title() == "Market" and _main._market_areas.has("fruit_stall") and _main._market_areas.has("vegetable_stall"),
-			"the market event opens the local market, with the fruit and vegetable areas")
-	check(_main._overlay.find_child("FarmButton", true, false) == null and _main._overlay.find_child("WorldButton", true, false) == null,
-			"the market no longer has Farm and World buttons")
-	var stall_button: Button = _main._overlay.find_child("Stall%d" % _fruit_uid(), true, false)
-	check(stall_button != null, "the fruit stall stands on a spot in its market area")
-	check(_main._overlay.find_child("Upgrade_fruit_stall", true, false) != null, "each area has an upgrade button")
-	if stall_button:
-		await _tap(stall_button)
-		await get_tree().process_frame
-		check(_panel_title() == "Move to storage?", "tapping a stall in the market asks to move it to storage")
-		var keep := _find_button(_main._overlay, "Keep it")
-		if keep:
-			await _tap(keep)
+	var market: Control = _main._market_screen
+	check(is_instance_valid(market) and _main._overlay == null and market.areas.has("fruit_stall") and market.areas.has("vegetable_stall"),
+			"the market event opens the market on its own screen, with the fruit and vegetable streets")
+	if is_instance_valid(market):
+		var stall_button: Button = market.find_child("Stall%d" % _fruit_uid(), true, false)
+		check(stall_button != null, "the fruit stall stands on a spot in its street")
+		check(market.find_child("Upgrade_fruit_stall", true, false) != null, "each street has an upgrade button")
+		if stall_button:
+			await _tap(stall_button)
 			await get_tree().process_frame
-		check(_panel_title() == "Market", "Keep it goes back to the market")
+			check(market.find_child("StoreWindow", true, false) != null, "tapping a stall in the market asks to move it to storage")
+			var keep: Control = market.find_child("KeepIt", true, false)
+			if keep:
+				await _tap(keep)
+				await get_tree().process_frame
+				await get_tree().process_frame
+			check(market.find_child("StoreWindow", true, false) == null and is_instance_valid(market), "Keep it goes back to the market")
+		var kitchen_b: Control = market.find_child("KitchenButton", true, false)
+		if kitchen_b:
+			await _tap(kitchen_b)
+			await get_tree().process_frame
+			await get_tree().process_frame
+		check(not is_instance_valid(market) and _main._overlay == null, "the Kitchen button goes back to the kitchen")
 	var level_before: int = GS.level
 	GS.level = 1
 	_main._refresh()
@@ -2104,8 +2111,8 @@ func _test_screen() -> void:
 	GS.level = 1
 	_main._show_local_market()
 	await get_tree().process_frame
-	check(_main._overlay.find_child("ShopButton", true, false) == null, "the market stands on its own, with no Shop button")
-	_main._close_panel(false)
+	check(_main._market_screen.find_child("ShopButton", true, false) == null, "the market stands on its own, with no Shop button")
+	_main._market_screen.close()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await _tap(_main._shop_button)
@@ -2309,7 +2316,7 @@ func _test_pictures() -> void:
 	for open in [func(): _main._show_item("carrot"), func(): _main._show_item("carrot_and_apple_salad"),
 			func(): _main._show_item("carrot_and_apple_sticks"),
 			func(): _main._show_recipes("cutting_board"), func(): _main._show_machine(GS.machines[0]["uid"]),
-			func(): _main._show_shop_info(GS.stalls[0]["uid"]), func(): _main._show_shop(), func(): _main._show_local_market(), func(): _main._show_farm(), func(): _main._show_world(),
+			func(): _main._show_shop_info(GS.stalls[0]["uid"]), func(): _main._show_shop(), func(): _main._show_farm(), func(): _main._show_world(),
 			func(): _main._show_workshop("stalls"), func(): _main._show_workshop("machines")]:
 		open.call()
 		await get_tree().process_frame

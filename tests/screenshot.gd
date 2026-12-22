@@ -131,7 +131,7 @@ func _ready() -> void:
 					GS.market["dairy"] = 5
 					main._market_fresh = []
 					main._show_local_market()
-				"farm", "farmmap", "farmmove", "farmbuild", "farmbarn", "farmdig", "farmout", "farmmill":
+				"farm", "farmmap", "farmmove", "farmbuild", "farmbarn", "farmdig", "farmout", "farmmill", "farmgrid":
 					GS.level = maxi(GS.level, 14)
 					GS.catch_up()
 					GS.farm_level = 6
@@ -173,8 +173,10 @@ func _ready() -> void:
 							"farmbuild": main._farm_map.open_build()
 							"farmbarn": main._farm_map.open_barn()
 							"farmdig": main._farm_map.set_tool("dig")
-							"farmmill":
+							"farmmill", "farmgrid":
 								main._farm_map.view.pan = main._farm_map.view._centre("bld:feed_mill") - main._farm_map.view.size / 2.0
+								if arg.ends_with("farmgrid"):
+									main._farm_map.set_move_mode(true)
 							"farmout":
 								main._farm_map.view.zoom_by(0.4, main._farm_map.view.size / 2.0)
 								main._farm_map.view.centre_on_farm()

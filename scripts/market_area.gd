@@ -18,6 +18,7 @@ var kind := ""
 var fresh: Array = []        # uids that drop onto their spot with a bounce
 var spots: Array = []        # one holder Control per spot, left to right
 var _area_level := 1
+var scene := false           # on the market screen: the street's cobbles show through
 
 
 func setup(stall_kind: String, width: float, dropping: Array = []) -> void:
@@ -128,7 +129,8 @@ func _draw() -> void:
 	var h := size.y
 	var poor := _area_level <= 2
 	# The street behind: a row of shop fronts, dull while the area is poor
-	draw_rect(Rect2(0, 0, w, h), Color("cdb894") if poor else Color("e9dcc0"))
+	if not scene:
+		draw_rect(Rect2(0, 0, w, h), Color("cdb894") if poor else Color("e9dcc0"))
 	var front := _art("market/shop_front")
 	if front:
 		var fw := 150.0
@@ -139,7 +141,12 @@ func _draw() -> void:
 			x += fw - 24.0
 	# the ground band
 	var ground := Rect2(0, 112, w, h - 112)
-	draw_rect(ground, [Color("b58c5c"), Color("c99a62"), Color("bdb5a4"), Color("e2d7c0"), Color("e9dfc9")][_area_level - 1])
+	var ground_colour: Color = [Color("b58c5c"), Color("c99a62"), Color("bdb5a4"), Color("e2d7c0"), Color("e9dfc9")][_area_level - 1]
+	if not scene:
+		draw_rect(ground, ground_colour)
+	elif poor:   # a poor street is still dirt over the cobbles
+		ground_colour.a = 0.9
+		draw_rect(ground, ground_colour)
 	# Decorations by level
 	if _area_level == 1:
 		_put("market/crate_broken", Vector2(40, 124), 70)
