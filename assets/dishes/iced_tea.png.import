@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/iced_tea.png-4a787a8f42a8f2b5c4d6ea993f0fb1da
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

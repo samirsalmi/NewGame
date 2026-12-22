@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/walnuts.png-53fb3ce742a2c6c23fd123c55807d3c2.
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

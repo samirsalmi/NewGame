@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/smoker_barrel.png-4c2c5c94f08f67bc87e627c6667
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

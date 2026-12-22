@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/t2_carrot.png-25c910b5e7999d57083ad584ca3d335
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

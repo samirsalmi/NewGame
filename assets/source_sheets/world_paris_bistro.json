@@ -1,0 +1,85 @@
+{
+ "grid": [
+  6,
+  4
+ ],
+ "cell": 256,
+ "items": [
+  {
+   "dest": "world/paris_bistro/room_before.png",
+   "group": "room",
+   "cell": 512
+  },
+  {
+   "dest": "world/paris_bistro/room_after.png",
+   "group": "room",
+   "cell": 512
+  },
+  {
+   "dest": "world/paris_bistro/bar_counter.png"
+  },
+  {
+   "dest": "world/paris_bistro/crepe_station.png"
+  },
+  {
+   "dest": "world/paris_bistro/table_marble.png"
+  },
+  {
+   "dest": "world/paris_bistro/booth.png"
+  },
+  {
+   "dest": "world/paris_bistro/chandelier.png"
+  },
+  {
+   "dest": "world/paris_bistro/window_arched.png"
+  },
+  {
+   "dest": "world/paris_bistro/painting_eiffel.png"
+  },
+  {
+   "dest": "world/paris_bistro/mirror.png"
+  },
+  {
+   "dest": "world/paris_bistro/menu_wall.png"
+  },
+  {
+   "dest": "world/paris_bistro/fern.png"
+  },
+  {
+   "dest": "world/paris_bistro/baguette_basket.png"
+  },
+  {
+   "dest": "world/paris_bistro/macaron_stand.png"
+  },
+  {
+   "dest": "world/paris_bistro/display_case.png"
+  },
+  {
+   "dest": "world/paris_bistro/coat_stand.png"
+  },
+  {
+   "dest": "world/paris_bistro/table_checked.png"
+  },
+  {
+   "dest": "world/paris_bistro/rose_vase.png"
+  },
+  {
+   "dest": "world/paris_bistro/wall_clock.png"
+  },
+  {
+   "dest": "world/paris_bistro/bookshelf.png"
+  },
+  {
+   "dest": "world/paris_bistro/gramophone.png"
+  },
+  {
+   "dest": "world/paris_bistro/piano.png"
+  },
+  {
+   "dest": "world/paris_bistro/sign.png"
+  },
+  {
+   "dest": "world/paris_bistro/bicycle.png"
+  }
+ ]
+}

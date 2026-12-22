@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/pasta.png-31229d1085f9e8a19de274eccb1d2afb.ct
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

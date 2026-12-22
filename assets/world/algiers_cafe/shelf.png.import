@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/shelf.png-6696a43be0b013bc16335f69c0ff2d3c.ct
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

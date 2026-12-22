@@ -546,7 +546,246 @@
       "name": "Paris bistro",
       "unlock_level": 15,
       "outside": "world/outside_paris_bistro",
-      "steps": []
+      "steps": [
+        {
+          "name": "Clean and restore",
+          "coins": 300,
+          "pieces": [],
+          "room": true
+        },
+        {
+          "name": "Bistro counter",
+          "coins": 500,
+          "pieces": [
+            {
+              "art": "world/paris_bistro/bar_counter",
+              "x": 0.68,
+              "y": 0.72,
+              "size": 0.34
+            }
+          ]
+        },
+        {
+          "name": "Crêpe station",
+          "coins": 700,
+          "pieces": [
+            {
+              "art": "world/paris_bistro/crepe_station",
+              "x": 0.33,
+              "y": 0.68,
+              "size": 0.24
+            }
+          ]
+        },
+        {
+          "name": "Arched window",
+          "coins": 900,
+          "pieces": [
+            {
+              "art": "world/paris_bistro/window_arched",
+              "x": 0.26,
+              "y": 0.46,
+              "size": 0.18
+            }
+          ]
+        },
+        {
+          "name": "Marble table and roses",
+          "coins": 1050,
+          "pieces": [
+            {
+              "art": "world/paris_bistro/table_marble",
+              "x": 0.46,
+              "y": 0.86,
+              "size": 0.22
+            },
+            {
+              "art": "world/paris_bistro/rose_vase",
+              "x": 0.46,
+              "y": 0.79,
+              "size": 0.07,
+              "z": 2
+            }
+          ]
+        },
+        {
+          "name": "Chandelier",
+          "coins": 1250,
+          "pieces": [
+            {
+              "art": "world/paris_bistro/chandelier",
+              "x": 0.5,
+              "y": 0.36,
+              "size": 0.2,
+              "z": 3
+            }
+          ]
+        },
+        {
+          "name": "Red booth",
+          "coins": 1450,
+          "pieces": [
+            {
+              "art": "world/paris_bistro/booth",
+              "x": 0.2,
+              "y": 0.88,
+              "size": 0.28
+            }
+          ]
+        },
+        {
+          "name": "Bread and macarons",
+          "coins": 1650,
+          "pieces": [
+            {
+              "art": "world/paris_bistro/baguette_basket",
+              "x": 0.6,
+              "y": 0.6,
+              "size": 0.09,
+              "z": 1
+            },
+            {
+              "art": "world/paris_bistro/macaron_stand",
+              "x": 0.74,
+              "y": 0.57,
+              "size": 0.09,
+              "z": 1
+            }
+          ]
+        },
+        {
+          "name": "Pastry case",
+          "coins": 1850,
+          "pieces": [
+            {
+              "art": "world/paris_bistro/display_case",
+              "x": 0.87,
+              "y": 0.84,
+              "size": 0.2
+            }
+          ]
+        },
+        {
+          "name": "Painting and mirror",
+          "coins": 2050,
+          "pieces": [
+            {
+              "art": "world/paris_bistro/painting_eiffel",
+              "x": 0.72,
+              "y": 0.4,
+              "size": 0.15
+            },
+            {
+              "art": "world/paris_bistro/mirror",
+              "x": 0.12,
+              "y": 0.52,
+              "size": 0.12
+            }
+          ]
+        },
+        {
+          "name": "Checked table",
+          "coins": 2250,
+          "pieces": [
+            {
+              "art": "world/paris_bistro/table_checked",
+              "x": 0.64,
+              "y": 0.95,
+              "size": 0.22,
+              "z": 1
+            }
+          ]
+        },
+        {
+          "name": "Clock and menu",
+          "coins": 2400,
+          "pieces": [
+            {
+              "art": "world/paris_bistro/wall_clock",
+              "x": 0.6,
+              "y": 0.26,
+              "size": 0.09
+            },
+            {
+              "art": "world/paris_bistro/menu_wall",
+              "x": 0.85,
+              "y": 0.6,
+              "size": 0.11
+            }
+          ]
+        },
+        {
+          "name": "Music corner",
+          "coins": 2600,
+          "pieces": [
+            {
+              "art": "world/paris_bistro/piano",
+              "x": 0.86,
+              "y": 0.98,
+              "size": 0.22,
+              "z": 2
+            },
+            {
+              "art": "world/paris_bistro/gramophone",
+              "x": 0.33,
+              "y": 0.97,
+              "size": 0.13,
+              "z": 2
+            }
+          ]
+        },
+        {
+          "name": "Plants and books",
+          "coins": 2800,
+          "pieces": [
+            {
+              "art": "world/paris_bistro/fern",
+              "x": 0.42,
+              "y": 0.62,
+              "size": 0.14
+            },
+            {
+              "art": "world/paris_bistro/bookshelf",
+              "x": 0.12,
+              "y": 0.72,
+              "size": 0.18
+            },
+            {
+              "art": "world/paris_bistro/coat_stand",
+              "x": 0.06,
+              "y": 0.95,
+              "size": 0.18,
+              "z": 2
+            }
+          ]
+        },
+        {
+          "name": "Sign and bicycle",
+          "coins": 3000,
+          "pieces": [
+            {
+              "art": "world/paris_bistro/sign",
+              "x": 0.13,
+              "y": 0.24,
+              "size": 0.22,
+              "z": 4
+            },
+            {
+              "art": "world/paris_bistro/bicycle",
+              "x": 0.14,
+              "y": 1.0,
+              "size": 0.22,
+              "z": 4
+            }
+          ]
+        }
+      ],
+      "room_before": "world/paris_bistro/room_before",
+      "room_after": "world/paris_bistro/room_after",
+      "reward": {
+        "bolts": 30,
+        "energy": 150
+      }
     },
     {
       "id": "rome_trattoria",

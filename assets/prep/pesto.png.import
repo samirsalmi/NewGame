@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/pesto.png-223ce4cdb338763fb7d596fea7f7b116.ct
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

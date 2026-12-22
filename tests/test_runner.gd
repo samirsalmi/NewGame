@@ -1175,8 +1175,16 @@ func _test_renovations() -> void:
 	check(GS.restaurant_finished("algiers_cafe") and GS.steps_done("algiers_cafe") == 12, "all 12 steps can be done")
 	check(GS.bolts == bolts_before + 15 and GS.energy == energy_before + 100, "finishing gives 15 bolts and 100 energy")
 	check(GS.next_renovation("algiers_cafe").is_empty() and not GS.renovate("algiers_cafe"), "nothing left to do")
-	GS.level = 20
-	check(not GS.restaurant_open("paris_bistro"), "the bistro waits for its pictures and steps")
+	GS.level = 14
+	check(not GS.restaurant_open("paris_bistro"), "the bistro is closed at level 14")
+	GS.level = 15
+	check(GS.restaurant_open("paris_bistro") and GS.restaurant_steps("paris_bistro").size() == 15, "at level 15, with the café done, the bistro opens with 15 steps")
+	GS.level = 40
+	check(not GS.restaurant_open("rome_trattoria"), "the trattoria waits for the bistro, its pictures and steps")
+	for r in ["algiers_cafe", "paris_bistro"]:
+		for st in GS.restaurant_steps(r):
+			for p in st.get("pieces", []):
+				check(ResourceLoader.exists("res://assets/%s.png" % p["art"]), "%s has its picture" % p["art"])
 	GS.save_game()
 	GS.renovations = {}
 	check(GS.load_game() and GS.steps_done("algiers_cafe") == 12, "renovations come back after loading")

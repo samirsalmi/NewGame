@@ -112,6 +112,11 @@ func _ready() -> void:
 					var name := arg.trim_prefix("--panel=")
 					GS.renovations["algiers_cafe"] = 12 if name == "cafe" else 5
 					main._show_restaurant("algiers_cafe")
+				"paris", "paris_half":
+					GS.level = maxi(GS.level, 15)
+					GS.renovations["algiers_cafe"] = 12
+					GS.renovations["paris_bistro"] = 15 if arg.trim_prefix("--panel=") == "paris" else 6
+					main._show_restaurant("paris_bistro")
 				"world":
 					GS.level = maxi(GS.level, 3)
 					GS.renovations["algiers_cafe"] = 5

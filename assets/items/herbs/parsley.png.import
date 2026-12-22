@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/parsley.png-9028938f251a3311f0b9ae3bc40b5656.
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

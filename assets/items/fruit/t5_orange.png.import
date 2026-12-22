@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/t5_orange.png-101d3c7136804dd71fdd377004988c1
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
