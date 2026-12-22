@@ -1202,6 +1202,32 @@ func _test_farm_map() -> void:
 	GS._layout_farm()
 	check(GS.farm_item_cell("vegetable_stall:home") != null and GS.farm_item_cell("vegetable_stall:0") != null,
 			"a farm from an older save gets laid out")
+	# Areas: only the first is open; the next opens with cash at its farm level
+	check(GS.farm_area_open(0) and not GS.farm_area_open(1) and GS.farm_area_reachable(1), "the farm starts with one open area")
+	var outside: Vector2i = GS.farm_area_rect(1).position
+	check(not GS.farm_cell_free("fruit_stall:0", outside), "nothing goes on a locked area")
+	GS.farm_level = 1
+	GS.cash = 5000
+	check(not GS.open_farm_area(1), "an area waits for its farm level")
+	GS.farm_level = GS.farm_area_level(1)
+	check(GS.open_farm_area(1) and GS.farm_area_open(1) and GS.cash == 5000 - GS.farm_area_price(1), "then it opens for its cash")
+	check(GS.farm_cell_free("fruit_stall:0", outside) or GS.farm_item_cell("fruit_stall:0") == outside, "and things can go there")
+	# Farm XP and levels
+	GS.farm_level = 1
+	GS.farm_xp = 0
+	var energy_before: int = GS.energy
+	var bolts_before: int = GS.bolts
+	GS.add_farm_xp(GS.farm_level_goal())
+	check(GS.farm_level == 2 and GS.energy == energy_before + 40 and GS.bolts == bolts_before + 4, "farm level 2 gives energy and bolts")
+	GS.farm["fruit_stall"]["stock"] = 0
+	GS.farm["fruit_stall"]["fields"][0] = GS.now() - 1.0
+	var xp_before: int = GS.farm_xp
+	GS.harvest("fruit_stall", 0)
+	check(GS.farm_xp > xp_before, "harvests bring farm XP")
+	GS.save_game()
+	GS.farm_areas = [0]
+	GS.farm_level = 1
+	check(GS.load_game() and GS.farm_area_open(1) and GS.farm_level == 2, "open areas and the farm level come back after loading")
 
 
 func _test_renovations() -> void:
@@ -1561,9 +1587,8 @@ func _test_screen() -> void:
 			for k in range(1, 7):
 				await _mouse(a + Vector2(-20.0 * k, 0))
 			await _mouse(a + Vector2(-120.0, 0), false)
-			check(GS.farm_item_cell("fruit_stall:0") == from, "outside move mode a drag doesn't move a field")
-			map.set_move_mode(true)
-			# find a free spot and drag the field onto it
+			check(GS.farm_item_cell("fruit_stall:0") == from, "a quick drag scrolls the map and doesn't move a field")
+			# find a free spot, hold the field to pick it up and drag it there
 			var target: Variant = null
 			for y in GS.farm_map_size().y - 1:
 				for x in GS.farm_map_size().x - 1:
@@ -1576,17 +1601,43 @@ func _test_screen() -> void:
 				var start: Vector2 = view.global_position + view.item_screen_rect("fruit_stall:0").get_center()
 				var end: Vector2 = start + view.to_view(Vector2(target)) - view.to_view(Vector2(from))
 				await _mouse(start, true)
+				await get_tree().create_timer(0.6).timeout
+				check(map.move_mode, "holding a field picks it up")
 				for k in range(1, 9):
 					await _mouse(start.lerp(end, k / 8.0))
 				await _mouse(end, false)
-				check(GS.farm_item_cell("fruit_stall:0") == target, "in move mode a field drags to a free spot")
-			map.set_move_mode(false)
-			var to_market: Button = map.find_child("MarketButton", true, false)
-			if to_market:
-				await _tap(to_market)
+				check(GS.farm_item_cell("fruit_stall:0") == target and not map.move_mode, "and it drops on a free spot")
+			var opened := 0
+			for pair in [["BuildButton", "BuildWindow"], ["BarnButton", "BarnWindow"]]:
+				var b: Control = map.find_child(pair[0], true, false)
+				if b:
+					await _tap(b)
+					await get_tree().process_frame
+					if map.find_child(pair[1], true, false) != null and _main._overlay == null:
+						opened += 1
+					map._close_popup()
+					await get_tree().process_frame
+			check(opened == 2, "Build and Barn open their windows on the farm, not over the kitchen")
+			map.open_build()
+			await get_tree().process_frame
+			check(map.find_child("Field_fruit_stall", true, false) != null or GS.plot_price("fruit_stall") < 0, "Build offers another field")
+			map._close_popup()
+			var locked := -1
+			for area_i in GS.farm_area_count():
+				if locked < 0 and not GS.farm_area_open(area_i):
+					locked = area_i
+			view.reveal_area(locked)
+			await get_tree().process_frame
+			await _tap_at(view, view.area_sign_point(locked))
+			check(map.find_child("AreaWindow", true, false) != null, "tapping a locked area shows what it takes to open it")
+			map._close_popup()
+			await get_tree().process_frame
+			var kitchen: Control = map.find_child("KitchenButton", true, false)
+			if kitchen:
+				await _tap(kitchen)
 				await get_tree().process_frame
 				await get_tree().process_frame
-			check(not is_instance_valid(map) and _panel_title() == "Market", "the farm's Market button goes back to the market")
+			check(not is_instance_valid(map) and _main._overlay == null, "the Kitchen button goes back to the kitchen")
 	GS.level = level_before
 	GS.level = 3
 	_main._close_panel(false)

@@ -23,6 +23,8 @@ signal farm_harvested(kind: String, plot: int, amount: int)   # a ripe plot went
 signal farm_planted(kind: String, plot: int)
 signal farm_sold(kind: String, units: int, earned: int)       # stock sold for cash
 signal farm_moved(id: String)                                  # a field or a land's stand moved on the farm map
+signal farm_area_opened(area: int)
+signal farm_level_up(level: int, energy: int, bolts: int)
 signal renovated(restaurant: String, step: int)               # a renovation step was paid for
 signal restaurant_done(restaurant: String, bolts: int, energy: int)
 
@@ -51,6 +53,9 @@ var cash := 0                    # the farm's own money: earned by selling farm 
 # ripe and waits to be harvested by hand.
 var farm: Dictionary = {}
 var renovations: Dictionary = {}   # restaurant id -> renovation steps done
+var farm_areas: Array = [0]        # areas of the farm map that are open (see rules farm_areas)
+var farm_xp := 0                   # farm experience: harvests bring it, farm levels need it
+var farm_level := 1
 # Every machine: {"uid", "kind", "level", "slot" (page * 10 + place, or -1 when
 # spare in the workshop), "contents": [ids], "recipe": "" or what it cooks,
 # "end": unix time the job is done}. A machine with a recipe whose end has
@@ -139,6 +144,9 @@ func new_game() -> void:
 	cash = 0
 	farm = {}
 	renovations = {}
+	farm_areas = [0]
+	farm_xp = 0
+	farm_level = 1
 	machines = []
 	parts = {}
 	pages = 1
@@ -182,7 +190,7 @@ func save_game() -> void:
 		"coins": coins, "energy": energy, "energy_clock": energy_clock, "bolts": bolts,
 		"xp": xp, "level": level,
 		"board": board, "open_cells": open_cells,
-		"stalls": stalls, "market": market, "cash": cash, "farm": _farm_for_save(), "renovations": renovations, "machines": machines, "parts": parts, "pages": pages,
+		"stalls": stalls, "market": market, "cash": cash, "farm": _farm_for_save(), "renovations": renovations, "farm_areas": farm_areas, "farm_xp": farm_xp, "farm_level": farm_level, "machines": machines, "parts": parts, "pages": pages,
 		"planks_bought": planks_bought, "parts_bought": parts_bought, "next_uid": next_uid,
 		"seats": seats, "free_tap_at": free_tap_at,
 		"packs_bought": packs_bought, "packs_day": packs_day,
@@ -244,6 +252,12 @@ func load_game() -> bool:
 		for id in saved_renovations:
 			if not restaurant_data(str(id)).is_empty():
 				renovations[str(id)] = clampi(int(saved_renovations[id]), 0, restaurant_steps(str(id)).size())
+	farm_areas = [0]
+	for a in data.get("farm_areas", []):
+		if int(a) > 0 and int(a) < farm_area_count() and not farm_areas.has(int(a)):
+			farm_areas.append(int(a))
+	farm_xp = maxi(0, int(data.get("farm_xp", 0)))
+	farm_level = clampi(int(data.get("farm_level", 1)), 1, farm_max_level())
 	farm = {}
 	var saved_farm: Variant = data.get("farm", {})
 	if saved_farm is Dictionary:
@@ -781,6 +795,9 @@ func buy_land(kind: String) -> bool:
 	if cash < price:
 		_refuse("You need %d cash for this land." % price)
 		return false
+	if farm_free_spots() < 1 + int(rule("farm_start_plots", 2)):
+		_refuse("No room left. Open more land first.")
+		return false
 	cash -= price
 	_add_land(kind)
 	sound.emit("spend")
@@ -833,6 +850,9 @@ func buy_plot(kind: String) -> bool:
 		return false
 	if cash < price:
 		_refuse("You need %d cash for another plot." % price)
+		return false
+	if farm_free_spots() < 1:
+		_refuse("No room left. Open more land first.")
 		return false
 	cash -= price
 	var land: Dictionary = farm[kind]
@@ -919,6 +939,7 @@ func harvest(kind: String, plot: int) -> bool:
 	land["fields"][plot] = 0.0
 	sound.emit("collect")
 	farm_harvested.emit(kind, plot, amount)
+	add_farm_xp(amount)
 	_changed()
 	return true
 
@@ -1046,6 +1067,8 @@ func farm_cell_free(id: String, cell: Vector2i) -> bool:
 	var r := Rect2i(cell, farm_item_size(id))
 	if r.position.x < 0 or r.position.y < 0 or r.end.x > farm_map_size().x or r.end.y > farm_map_size().y:
 		return false
+	if not farm_rect_open(r):
+		return false
 	for other in farm_item_ids():
 		if other != id and farm_item_cell(other) != null and farm_item_rect(other).intersects(r):
 			return false
@@ -1136,6 +1159,130 @@ func _farm_for_save() -> Dictionary:
 func _layout_farm() -> void:
 	for kind in land_kinds():
 		_layout_land(kind)
+
+# --- Farm areas and farm levels ---------------------------------------------------
+
+func farm_area_count() -> int:
+	return rule("farm_areas", []).size()
+
+
+func farm_area_rect(i: int) -> Rect2i:
+	var areas: Array = rule("farm_areas", [])
+	if i < 0 or i >= areas.size():
+		return Rect2i()
+	var r: Array = areas[i]["rect"]
+	return Rect2i(int(r[0]), int(r[1]), int(r[2]), int(r[3]))
+
+
+func farm_area_open(i: int) -> bool:
+	return farm_areas.has(i)
+
+
+func farm_area_price(i: int) -> int:
+	return int(rule("farm_areas", [])[i].get("cash", 0))
+
+
+func farm_area_level(i: int) -> int:
+	return int(rule("farm_areas", [])[i].get("level", 1))
+
+
+## The area a cell is in, or -1.
+func farm_area_at(cell: Vector2i) -> int:
+	for i in farm_area_count():
+		if farm_area_rect(i).has_point(cell):
+			return i
+	return -1
+
+
+## A locked area can be opened once it touches an open one.
+func farm_area_reachable(i: int) -> bool:
+	if farm_area_open(i):
+		return false
+	var r := farm_area_rect(i).grow(1)
+	for j in farm_areas:
+		if r.intersects(farm_area_rect(j)):
+			return true
+	return false
+
+
+func open_farm_area(i: int) -> bool:
+	if not farm_area_reachable(i):
+		return false
+	if farm_level < farm_area_level(i):
+		_refuse("Reach farm level %d to open this land." % farm_area_level(i))
+		return false
+	var price := farm_area_price(i)
+	if cash < price:
+		_refuse("You need %d cash to open this land." % price)
+		return false
+	cash -= price
+	farm_areas.append(i)
+	sound.emit("spend")
+	farm_area_opened.emit(i)
+	_changed()
+	return true
+
+
+## True when every cell of `r` is in an open area.
+func farm_rect_open(r: Rect2i) -> bool:
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			if not farm_area_open(farm_area_at(Vector2i(x, y))):
+				return false
+	return true
+
+
+## How many more 2 x 2 things fit on the open land (counted greedily).
+func farm_free_spots() -> int:
+	var taken := {}
+	for id in farm_item_ids():
+		var cell: Variant = farm_item_cell(id)
+		if cell != null:
+			var r := farm_item_rect(id)
+			for y in range(r.position.y, r.end.y):
+				for x in range(r.position.x, r.end.x):
+					taken[Vector2i(x, y)] = true
+	var n := 0
+	for a in farm_areas:
+		var ar := farm_area_rect(a)
+		for y in range(ar.position.y, ar.end.y - 1, 2):
+			for x in range(ar.position.x, ar.end.x - 1, 2):
+				var free := true
+				for c in [Vector2i(x, y), Vector2i(x + 1, y), Vector2i(x, y + 1), Vector2i(x + 1, y + 1)]:
+					if taken.has(c):
+						free = false
+				if free:
+					n += 1
+	return n
+
+
+func farm_max_level() -> int:
+	return rule("farm_level_xp", [0]).size()
+
+
+## Farm XP needed to reach the next farm level from this one's start, or -1 at the top.
+func farm_level_goal() -> int:
+	var table: Array = rule("farm_level_xp", [0])
+	return int(table[farm_level]) if farm_level < table.size() else -1
+
+
+func farm_level_start() -> int:
+	var table: Array = rule("farm_level_xp", [0])
+	return int(table[farm_level - 1])
+
+
+func add_farm_xp(amount: int) -> void:
+	farm_xp += amount
+	while farm_level < farm_max_level() and farm_xp >= farm_level_goal():
+		farm_level += 1
+		var gift_energy := int(rule("farm_level_energy", 20)) * farm_level
+		var gift_bolts := int(rule("farm_level_bolts", 2)) * farm_level
+		energy += gift_energy
+		bolts += gift_bolts
+		sound.emit("level_up")
+		farm_level_up.emit(farm_level, gift_energy, gift_bolts)
+	_changed()
+
 
 
 # --- World renovations -----------------------------------------------------------

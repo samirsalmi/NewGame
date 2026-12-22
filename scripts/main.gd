@@ -2004,13 +2004,6 @@ func _open_farm_map() -> void:
 		_farm_map.queue_free()
 	var screen := FarmMapScript.new()
 	screen.name = "FarmMap"
-	screen.closed.connect(func(): _show_local_market())
-	screen.lands_pressed.connect(func():
-		screen.queue_free()
-		_show_farm())
-	screen.market_pressed.connect(func():
-		screen.queue_free()
-		_show_local_market())
 	add_child(screen)
 	_farm_map = screen
 

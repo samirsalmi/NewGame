@@ -1,32 +1,40 @@
 extends Control
-## The farm, on its own screen: a map of grass where every land has its stand (the
-## stock crate, with its barn or coop when it has one) and its fields, each on a grid
-## of cells. Drag the map to look around. Tap an empty field to plant it, a ripe one
-## to harvest it, a stand to see its stock and buy another field. In move mode, drag
-## a field or a stand to a free spot. Harvests fly to their stand, sales float up from
-## it as cash, and a truck drives off with the goods.
+## The farm, a game of its own on its own screen. A big farm map seen slanted, split
+## into areas: the first is open, the others wait under fog until you open them with
+## cash at a high enough farm level. Only the part on screen is drawn, so a big map
+## stays light. Every land has its stand (its stock crate, with its barn or coop) and
+## its fields. Tap an empty field to plant it, a ripe one to harvest it, a stand to see
+## its stock. Hold a field or stand to pick it up and drag it somewhere free. Harvests
+## bring farm XP; farm levels open new land and give energy and bolts for the kitchen.
+## Every window opens here on the farm; only the Kitchen button leaves.
 
 signal closed
-signal lands_pressed     # the Lands button: buy new lands
-signal market_pressed
 
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Juice := preload("res://scripts/juice.gd")
 const GlyphScript := preload("res://scripts/glyph.gd")
 const FarmLandScript := preload("res://scripts/farm_land.gd")
 
-const TOP := 170.0        # the bar with the back button and cash
-const BOTTOM := 190.0     # the bar with Move, Lands and Market
+const TOP := 180.0        # the farm's top bar: level, cash, coins
 const CELLS_ACROSS := 6.5 # how many cell widths fit across the screen
 const ISO := 0.58         # a cell's diamond is this much as tall as it is wide, like the farm art
 const ART_DIAMOND := 220.0 / 256.0   # in the 256 px farm pictures, the ground diamond is this wide
 const ART_CENTRE := 174.0 / 256.0    # and its middle is this far down the picture
 const DRAG_START := 18.0  # a finger must move this far before a press becomes a drag
+const HOLD_TIME := 0.42   # holding a field or stand this long picks it up
+
+const WOOD := Color("8c5a2b")
+const WOOD_DARK := Color("5e3a1a")
+const PAPER := Color("fbeccd")
+const INK := Color("4a2c1a")
+const LEAF := Color("2f6b2f")
 
 var view: MapView
-var move_mode := false
+var move_mode := false        # true while something is picked up (the grid shows)
 var _cash_label: Label
-var _move_button: Button
+var _coins_label: Label
+var _level_label: Label
+var _xp_bar: Control
 var _popup: Control
 
 
@@ -38,20 +46,20 @@ func _ready() -> void:
 	view.name = "Map"
 	view.screen = self
 	view.set_anchors_preset(Control.PRESET_FULL_RECT)
-	view.offset_top = TOP
-	view.offset_bottom = -BOTTOM
 	view.clip_contents = true
 	add_child(view)
-	_build_bar()
+	_build_top()
 	_build_buttons()
 	GameState.changed.connect(_refresh_bar)
+	GameState.farm_level_up.connect(_on_level_up)
 	_refresh_bar()
 	view.centre_on_farm.call_deferred()
 
 
 func _exit_tree() -> void:
-	if GameState.changed.is_connected(_refresh_bar):
-		GameState.changed.disconnect(_refresh_bar)
+	for pair in [[GameState.changed, _refresh_bar], [GameState.farm_level_up, _on_level_up]]:
+		if pair[0].is_connected(pair[1]):
+			pair[0].disconnect(pair[1])
 
 
 func close() -> void:
@@ -60,106 +68,192 @@ func close() -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("5f8f3a"))
+	draw_rect(Rect2(Vector2.ZERO, size), Color("4f7f33"))
 
 
-# --- Bars --------------------------------------------------------------------------
+# --- Top bar -----------------------------------------------------------------------
 
-func _build_bar() -> void:
-	var bar := PanelContainer.new()
-	bar.add_theme_stylebox_override("panel", UiKit.box(Color(0.24, 0.15, 0.08, 0.9), 0))
+func _build_top() -> void:
+	var bar := HBoxContainer.new()
+	bar.name = "TopBar"
 	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	bar.offset_left = 24
+	bar.offset_right = -24
+	bar.offset_top = 40
 	bar.offset_bottom = TOP
+	bar.add_theme_constant_override("separation", 18)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bar)
+	# farm level: a shield with the number, and the XP bar beside it
+	var level := Control.new()
+	level.custom_minimum_size = Vector2(330, 120)
+	level.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_xp_bar = XpBar.new()
+	_xp_bar.position = Vector2(70, 34)
+	_xp_bar.size = Vector2(250, 50)
+	level.add_child(_xp_bar)
+	var shield := TextureRect.new()
+	shield.texture = load("res://assets/ui/juice/level_shield.png")
+	shield.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shield.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	shield.size = Vector2(118, 118)
+	shield.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	level.add_child(shield)
+	_level_label = UiKit.label("1", 46, Color.WHITE, true)
+	_level_label.name = "FarmLevel"
+	_level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_level_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_level_label.size = Vector2(118, 110)
+	level.add_child(_level_label)
+	bar.add_child(level)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(gap)
+	var cash_note := FarmLandScript.CashNote.new(44.0)
+	_cash_label = _pill(bar, cash_note, "CashLabel")
+	_coins_label = _pill(bar, GlyphScript.new("coin", 56.0), "CoinsLabel")
+
+
+func _pill(bar: Control, icon: Control, id: String) -> Label:
+	var pill := PanelContainer.new()
+	pill.add_theme_stylebox_override("panel", UiKit.margins(UiKit.box(Color(0.18, 0.11, 0.05, 0.72), 34, 0, 3, Color(1, 1, 1, 0.35)), 18, 8))
+	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 20)
-	bar.add_child(row)
-	var back := _round_button("BackButton", "blue", "back")
-	back.pressed.connect(close)
-	row.add_child(back)
-	var title := UiKit.label("Farm", 50, Color.WHITE, true)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(title)
-	var cash := HBoxContainer.new()
-	cash.add_theme_constant_override("separation", 10)
-	cash.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	cash.add_child(FarmLandScript.CashNote.new(46.0))
-	_cash_label = UiKit.label("", 44, Color.WHITE, true)
-	_cash_label.name = "CashLabel"
-	cash.add_child(_cash_label)
-	row.add_child(cash)
-	var pad := Control.new()
-	pad.custom_minimum_size = Vector2(12, 0)
-	row.add_child(pad)
-	bar.add_theme_constant_override("margin_left", 20)
-
-
-func _build_buttons() -> void:
-	var bar := PanelContainer.new()
-	bar.add_theme_stylebox_override("panel", UiKit.box(Color(0.24, 0.15, 0.08, 0.9), 0))
-	bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bar.offset_top = -BOTTOM
-	add_child(bar)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 28)
-	bar.add_child(row)
-	_move_button = _text_button("MoveButton", "Move", "red")
-	_move_button.pressed.connect(func(): set_move_mode(not move_mode))
-	row.add_child(_move_button)
-	var lands := _text_button("LandsButton", "Lands", "green")
-	lands.pressed.connect(func(): lands_pressed.emit())
-	row.add_child(lands)
-	var market := _text_button("MarketButton", "Market", "blue")
-	market.pressed.connect(func(): market_pressed.emit())
-	row.add_child(market)
-
-
-func _text_button(id: String, text: String, colour: String) -> Button:
-	var b := Button.new()
-	b.name = id
-	b.text = text
-	UiKit.style_button(b, colour, 40, 30)
-	b.custom_minimum_size = Vector2(270, 120)
-	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	return b
-
-
-func _round_button(id: String, colour: String, glyph: String) -> Button:
-	var b := Button.new()
-	b.name = id
-	UiKit.style_button(b, colour, 30, 14)
-	b.custom_minimum_size = Vector2(120, 110)
-	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var g := GlyphScript.new(glyph, 60.0, Color.WHITE)
-	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(g)
-	b.resized.connect(func(): g.position = (b.size - g.size) / 2.0 - Vector2(0, 4))
-	return b
+	row.add_theme_constant_override("separation", 10)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(icon)
+	var label := UiKit.label("0", 40, Color.WHITE, true)
+	label.name = id
+	label.custom_minimum_size = Vector2(90, 0)
+	row.add_child(label)
+	pill.add_child(row)
+	bar.add_child(pill)
+	return label
 
 
 func _refresh_bar() -> void:
 	if _cash_label:
 		_cash_label.text = str(GameState.cash)
+	if _coins_label:
+		_coins_label.text = str(GameState.coins)
+	if _level_label:
+		_level_label.text = str(GameState.farm_level)
+	if _xp_bar:
+		var goal := GameState.farm_level_goal()
+		var start := GameState.farm_level_start()
+		_xp_bar.fill = 1.0 if goal < 0 else clampf(float(GameState.farm_xp - start) / float(maxi(1, goal - start)), 0.0, 1.0)
+		_xp_bar.text = "Max" if goal < 0 else "%d/%d" % [GameState.farm_xp - start, goal - start]
+		_xp_bar.queue_redraw()
 
 
-func set_move_mode(on: bool) -> void:
-	move_mode = on
-	_close_popup()
-	if _move_button:
-		_move_button.text = "Done" if on else "Move"
-	if on:
-		GameState.toast.emit("Drag a field to move it.")
-	view.queue_redraw()
+## The farm XP bar: a rounded track with a green fill and the numbers on it.
+class XpBar extends Control:
+	var fill := 0.0
+	var text := ""
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		draw_style_box(UiKit.box(Color(0.18, 0.11, 0.05, 0.78), 25, 0, 3, Color(1, 1, 1, 0.4)), r)
+		if fill > 0.0:
+			var f := Rect2(r.position + Vector2(52, 7), Vector2((r.size.x - 60) * fill, r.size.y - 14))
+			draw_style_box(UiKit.box(Color("7ccf4e"), 18), f)
+			draw_rect(Rect2(f.position + Vector2(8, 4), Vector2(maxf(0.0, f.size.x - 16), 6)), Color(1, 1, 1, 0.35))
+		var font := UiKit.FONT_BOLD
+		draw_string_outline(font, Vector2(60, 36), text, HORIZONTAL_ALIGNMENT_CENTER, size.x - 66, 26, 6, Color(0.2, 0.12, 0.05))
+		draw_string(font, Vector2(60, 36), text, HORIZONTAL_ALIGNMENT_CENTER, size.x - 66, 26, Color.WHITE)
 
 
-# --- Stand card --------------------------------------------------------------------
+# --- Bottom buttons ------------------------------------------------------------------
 
-## The card for a land's stand: its stock, the boost it gives its stalls, and one more field.
-func open_stand(kind: String) -> void:
+func _build_buttons() -> void:
+	var row := HBoxContainer.new()
+	row.name = "Buttons"
+	row.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	row.offset_top = -250
+	row.offset_bottom = -40
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 56)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(row)
+	var build := RoundButton.new("BuildButton", "Build", load("res://assets/ui/renovate.png"), Color("f2b33d"), Color("d9822b"))
+	build.pressed.connect(open_build)
+	row.add_child(build)
+	var barn := RoundButton.new("BarnButton", "Barn", FarmLandScript.art_texture("farm/buildings/red_barn"), Color("e56a5a"), Color("b8443a"))
+	barn.pressed.connect(open_barn)
+	row.add_child(barn)
+	var kitchen := RoundButton.new("KitchenButton", "Kitchen", load("res://assets/dishes/apple_pie.png"), Color("5aa9e6"), Color("3a78c2"))
+	kitchen.pressed.connect(close)
+	row.add_child(kitchen)
+
+
+## A round picture button with its name under it, the way farm games do them.
+class RoundButton extends Control:
+	signal pressed
+	var picture: Texture2D
+	var text := ""
+	var light := Color.WHITE
+	var deep := Color.WHITE
+	var _down := false
+	var _t := 0.0
+
+	func _init(id: String, label_text: String, tex: Texture2D, colour: Color, dark: Color) -> void:
+		name = id
+		text = label_text
+		picture = tex
+		light = colour
+		deep = dark
+		custom_minimum_size = Vector2(170, 210)
+		mouse_filter = Control.MOUSE_FILTER_STOP
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				_down = true
+			elif _down:
+				_down = false
+				_t = 0.0
+				if Rect2(Vector2.ZERO, size).has_point(event.position):
+					GameState.sound.emit("button")
+					pressed.emit()
+			queue_redraw()
+			accept_event()
+
+	func _process(delta: float) -> void:
+		if _t < 1.0:
+			_t += delta * 4.0
+			queue_redraw()
+
+	func _draw() -> void:
+		var r := 76.0
+		var squash := 0.92 if _down else 1.0 + sin(minf(_t, 1.0) * PI) * 0.06
+		var c := Vector2(size.x / 2.0, r + 6.0)
+		draw_set_transform(c, 0.0, Vector2(squash, squash))
+		draw_circle(Vector2(0, 8), r, Color(0, 0, 0, 0.3))                  # shadow
+		draw_circle(Vector2.ZERO, r, Color("fff4dc"))                       # rim
+		draw_circle(Vector2.ZERO, r - 8, deep)
+		draw_circle(Vector2(0, -6), r - 14, light)                          # face, lit from the top
+		draw_circle(Vector2(-r * 0.3, -r * 0.42), r * 0.22, Color(1, 1, 1, 0.28))
+		if picture:
+			var side := r * 1.5
+			draw_texture_rect(picture, Rect2(Vector2(-side / 2.0, -side / 2.0 - 4), Vector2(side, side)), false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var font := UiKit.FONT_BOLD
+		var at := Vector2(0, r * 2.0 + 44)
+		draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, size.x, 36, 9, Color(0.24, 0.14, 0.06))
+		draw_string(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, size.x, 36, Color.WHITE)
+
+
+# --- Windows -----------------------------------------------------------------------
+
+## A wooden farm window in the middle of the screen with a title ribbon and a close
+## button. Returns the column to fill.
+func _window(id: String, title: String, width := 900.0) -> VBoxContainer:
 	_close_popup()
 	var dim := ColorRect.new()
-	dim.color = Color(0.1, 0.05, 0.02, 0.45)
+	dim.color = Color(0.08, 0.05, 0.02, 0.5)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.gui_input.connect(func(e: InputEvent):
 		if e is InputEventMouseButton and not e.pressed:
@@ -167,74 +261,224 @@ func open_stand(kind: String) -> void:
 	add_child(dim)
 	_popup = dim
 	var card := PanelContainer.new()
-	card.name = "StandCard"
-	card.add_theme_stylebox_override("panel", UiKit.margins(UiKit.box(Color("fff6e6"), 40, 10, 6, Color("6aa843")), 40, 32))
+	card.name = id
+	card.add_theme_stylebox_override("panel", UiKit.margins(UiKit.box(PAPER, 44, 14, 10, WOOD), 36, 30))
+	card.custom_minimum_size = Vector2(width, 0)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 18)
+	column.add_theme_constant_override("separation", 16)
 	card.add_child(column)
-	var data := GameState.land_data(kind)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 16)
-	head.alignment = BoxContainer.ALIGNMENT_CENTER
-	var crop := GameData.texture(str(data.get("crop", "")))
-	if crop:
-		head.add_child(UiKit.picture(crop, 80.0))
-	head.add_child(UiKit.label(str(data.get("name", "")), 46, Color("4a2c1a"), false))
+	var head := PanelContainer.new()
+	head.add_theme_stylebox_override("panel", UiKit.margins(UiKit.box(WOOD, 26, 0, 4, WOOD_DARK), 30, 10))
+	head.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var title_label := UiKit.label(title, 46, Color.WHITE, true)
+	title_label.add_theme_color_override("font_outline_color", WOOD_DARK)
+	head.add_child(title_label)
 	column.add_child(head)
-	# stock bar
-	var stock := GameState.land_stock(kind)
-	var cap := maxi(1, GameState.stock_cap(kind))
-	var bar := ProgressBar.new()
-	bar.max_value = cap
-	bar.value = stock
-	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(520, 36)
-	var fill := UiKit.box(Color("4fae6a") if stock * 2 >= cap else Color("f3b63f"), 14)
-	bar.add_theme_stylebox_override("fill", fill)
-	bar.add_theme_stylebox_override("background", UiKit.box(Color(0, 0, 0, 0.18), 14))
-	column.add_child(bar)
-	var numbers := UiKit.label("Stock %d/%d" % [stock, cap], 34, Color("4a2c1a"), false)
-	numbers.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(numbers)
-	var boost := UiKit.label("Stalls %d%% faster" % int(round(GameState.farm_boost(kind) * 100.0)), 34, Color("2f6b2f"), false)
-	boost.name = "BoostLabel"
-	boost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(boost)
-	var price := GameState.plot_price(kind)
-	if price >= 0:
-		var row := HBoxContainer.new()
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		row.add_theme_constant_override("separation", 18)
-		row.add_child(UiKit.label("+1 field", 36, Color("4a2c1a"), false))
-		var buy := Button.new()
-		buy.name = "FieldButton"
-		buy.text = str(price)
-		UiKit.style_button(buy, "green", 38, 30)
-		for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-			buy.get_theme_stylebox(state).content_margin_left = 86
-		buy.custom_minimum_size = Vector2(220, 100)
-		var note := FarmLandScript.CashNote.new(44.0)
-		buy.add_child(note)
-		buy.resized.connect(func(): note.position = Vector2(18, (buy.size.y - UiKit.BUTTON_LIP - note.size.y) / 2.0 - 6.0))
-		buy.disabled = GameState.cash < price
-		buy.pressed.connect(func():
-			if GameState.buy_plot(kind):
-				_close_popup()
-				view.pop_new_field(kind))
-		row.add_child(buy)
-		column.add_child(row)
 	dim.add_child(card)
-	card.reset_size()
-	card.position = (size - card.size) / 2.0
-	card.pivot_offset = card.size / 2.0
-	card.scale = Vector2(0.7, 0.7)
+	var close_button := TextureButton.new()
+	close_button.name = "CloseButton"
+	close_button.texture_normal = load("res://assets/ui/juice/button_close.png")
+	close_button.ignore_texture_size = true
+	close_button.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	close_button.custom_minimum_size = Vector2(96, 96)
+	close_button.size = Vector2(96, 96)
+	close_button.pressed.connect(_close_popup)
+	dim.add_child(close_button)
+	var place := func():
+		card.reset_size()
+		card.position = ((size - card.size) / 2.0).max(Vector2(0, TOP))
+		close_button.position = card.position + Vector2(card.size.x - 76, -20)
+		card.pivot_offset = card.size / 2.0
+	place.call_deferred()
+	card.scale = Vector2(0.8, 0.8)
 	card.create_tween().tween_property(card, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	return column
 
 
 func _close_popup() -> void:
 	if is_instance_valid(_popup):
 		_popup.queue_free()
 	_popup = null
+
+
+## A row card inside a window: picture on the left, words in the middle, `action` on the right.
+func _row(column: Control, picture: Texture2D, title: String, line: String, action: Control = null) -> Control:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UiKit.margins(UiKit.box(Color("fff8ea"), 26, 0, 3, Color("e0b77c")), 20, 14))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 18)
+	card.add_child(row)
+	var holder := Control.new()
+	holder.custom_minimum_size = Vector2(110, 110)
+	if picture:
+		var pic := UiKit.picture(picture, 110.0)
+		holder.add_child(pic)
+	row.add_child(holder)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_child(UiKit.label(title, 38, INK, false))
+	if line != "":
+		words.add_child(UiKit.label(line, 28, Color("8a6a4a"), false))
+	row.add_child(words)
+	if action:
+		action.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(action)
+	column.add_child(card)
+	return card
+
+
+func _cash_button(id: String, price: int, on_press: Callable) -> Button:
+	var buy := Button.new()
+	buy.name = id
+	buy.text = str(price)
+	UiKit.style_button(buy, "green", 36, 26)
+	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		buy.get_theme_stylebox(state).content_margin_left = 82
+	buy.custom_minimum_size = Vector2(210, 96)
+	var note := FarmLandScript.CashNote.new(42.0)
+	buy.add_child(note)
+	buy.resized.connect(func(): note.position = Vector2(18, (buy.size.y - UiKit.BUTTON_LIP - note.size.y) / 2.0 - 6.0))
+	buy.disabled = GameState.cash < price
+	buy.pressed.connect(on_press)
+	return buy
+
+
+func _lock_note(text: String) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.add_child(GlyphScript.new("lock", 44.0))
+	row.add_child(UiKit.label(text, 30, Color("8a6a4a"), false))
+	return row
+
+
+func _crop_texture(kind: String) -> Texture2D:
+	return GameData.texture(str(GameState.land_data(kind).get("crop", "")))
+
+
+## The card for a land's stand: its stock, the boost it gives its stalls, and one more field.
+func open_stand(kind: String) -> void:
+	var data := GameState.land_data(kind)
+	var column := _window("StandCard", str(data.get("name", "")), 820.0)
+	var stock := GameState.land_stock(kind)
+	var cap := maxi(1, GameState.stock_cap(kind))
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 20)
+	top.alignment = BoxContainer.ALIGNMENT_CENTER
+	top.add_child(UiKit.picture(_crop_texture(kind), 120.0))
+	var bars := VBoxContainer.new()
+	bars.add_theme_constant_override("separation", 8)
+	var bar := ProgressBar.new()
+	bar.max_value = cap
+	bar.value = stock
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(460, 40)
+	bar.add_theme_stylebox_override("fill", UiKit.box(Color("5dbb4a") if stock * 2 >= cap else Color("f3b63f"), 16))
+	bar.add_theme_stylebox_override("background", UiKit.box(Color(0.35, 0.22, 0.1, 0.25), 16))
+	bars.add_child(bar)
+	bars.add_child(UiKit.label("Stock %d/%d" % [stock, cap], 34, INK, false))
+	var boost := UiKit.label("Stalls %d%% faster" % int(round(GameState.farm_boost(kind) * 100.0)), 32, LEAF, false)
+	boost.name = "BoostLabel"
+	bars.add_child(boost)
+	top.add_child(bars)
+	column.add_child(top)
+	var price := GameState.plot_price(kind)
+	if price >= 0:
+		_row(column, FarmLandScript.art_texture("farm/plots/soil_empty"), "+1 field", "%d of %d" % [GameState.plot_count(kind), GameState.farm_max_plots()],
+				_cash_button("FieldButton", price, func():
+					if GameState.buy_plot(kind):
+						_close_popup()
+						view.pop_new_field(kind)))
+
+
+## Build: one more field for each land, and new lands as they open.
+func open_build() -> void:
+	var column := _window("BuildWindow", "Build")
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, minf(GameState.land_kinds().size() * 136.0, size.y - 600.0))
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 14)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+	column.add_child(scroll)
+	for kind in GameState.land_kinds():
+		var data := GameState.land_data(kind)
+		var name := str(data.get("name", ""))
+		if GameState.land_owned(kind):
+			var price := GameState.plot_price(kind)
+			var line := "%d fields" % GameState.plot_count(kind)
+			if price >= 0:
+				_row(list, _crop_texture(kind), name, line + ", +1 field", _cash_button("Field_" + kind, price, func():
+					if GameState.buy_plot(kind):
+						_close_popup()
+						view.pop_new_field(kind)))
+			else:
+				_row(list, _crop_texture(kind), name, line + ", all built")
+		elif GameState.land_open(kind):
+			_row(list, _crop_texture(kind), name, "New land", _cash_button("Land_" + kind, GameState.land_price(kind), func():
+				if GameState.buy_land(kind):
+					_close_popup()
+					view.pop_new_land(kind)))
+		else:
+			_row(list, _crop_texture(kind), name, "", _lock_note("Kitchen stall first"))
+
+
+## The barn: what every land has in stock and how fast it sells for cash.
+func open_barn() -> void:
+	var column := _window("BarnWindow", "Barn")
+	var any := false
+	for kind in GameState.land_kinds():
+		if not GameState.land_owned(kind):
+			continue
+		any = true
+		var data := GameState.land_data(kind)
+		var stock := GameState.land_stock(kind)
+		var cap := GameState.stock_cap(kind)
+		var sells := "Sells %d every %ds" % [GameState.plot_count(kind), int(data.get("sell_seconds", 30))]
+		var count := UiKit.label("%d/%d" % [stock, cap], 38, LEAF if stock * 2 >= cap else Color("b4552f"), true)
+		_row(column, _crop_texture(kind), str(data.get("name", "")), sells, count)
+	if not any:
+		column.add_child(UiKit.label("Empty", 36, INK, false))
+
+
+## A locked area: its price and the farm level it needs.
+func open_area(i: int) -> void:
+	var column := _window("AreaWindow", "New land", 760.0)
+	var line := "Farm level %d" % GameState.farm_area_level(i)
+	if GameState.farm_level < GameState.farm_area_level(i):
+		_row(column, FarmLandScript.art_texture("farm/tiles/grass"), "Open land", "", _lock_note(line))
+	elif not GameState.farm_area_reachable(i):
+		_row(column, FarmLandScript.art_texture("farm/tiles/grass"), "Open land", "", _lock_note("Open nearer land"))
+	else:
+		_row(column, FarmLandScript.art_texture("farm/tiles/grass"), "Open land", line, _cash_button("OpenArea", GameState.farm_area_price(i), func():
+			if GameState.open_farm_area(i):
+				_close_popup()
+				view.reveal_area(i)))
+
+
+func _on_level_up(level: int, energy: int, bolts: int) -> void:
+	var column := _window("LevelUpWindow", "Farm level %d" % level, 760.0)
+	var medal := TextureRect.new()
+	medal.texture = load("res://assets/ui/medal.png")
+	medal.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	medal.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	medal.custom_minimum_size = Vector2(220, 220)
+	column.add_child(medal)
+	var gifts := HBoxContainer.new()
+	gifts.alignment = BoxContainer.ALIGNMENT_CENTER
+	gifts.add_theme_constant_override("separation", 22)
+	gifts.add_child(GlyphScript.new("energy", 64.0))
+	gifts.add_child(UiKit.label("+%d" % energy, 44, INK, false))
+	gifts.add_child(GlyphScript.new("bolt", 64.0))
+	gifts.add_child(UiKit.label("+%d" % bolts, 44, INK, false))
+	column.add_child(gifts)
+	Juice.sparkle_burst(self, size / 2.0, 18, 300.0, 60.0)
+
+
+func set_move_mode(on: bool) -> void:
+	move_mode = on
+	view.queue_redraw()
 
 
 # --- The map -----------------------------------------------------------------------
@@ -253,6 +497,8 @@ class MapView extends Control:
 	var _pan_from := Vector2.ZERO
 	var _drag_cell := Vector2.ZERO   # finger, in cells, while dragging an item
 	var _drag_grab := Vector2.ZERO   # finger offset from the item's corner, in cells
+	var _press_time := 0.0           # seconds the finger has been down
+	var _reveal: Dictionary = {}     # area -> seconds since it opened (the fog lifts)
 	var _time := 0.0
 	var _flyers: Array = []          # {"kind", "from": Vector2 map px, "t"}
 	var _floats: Array = []          # {"kind", "text", "t"}
@@ -276,9 +522,17 @@ class MapView extends Control:
 				pair[0].disconnect(pair[1])
 
 	func _fit() -> void:
-		if size.x > 0.0:
+		if size.x > 0.0 and cell == 160.0:
 			cell = floorf(size.x / CELLS_ACROSS)
 		_clamp_pan()
+
+	## Zooms in or out around a point on screen.
+	func zoom_by(factor: float, around: Vector2) -> void:
+		var before := cell_at(around + pan)
+		cell = clampf(cell * factor, size.x / 10.0, size.x / 4.0)
+		pan = iso(before) - around
+		_clamp_pan()
+		queue_redraw()
 
 	func cell_h() -> float:
 		return cell * ISO
@@ -314,12 +568,18 @@ class MapView extends Control:
 		if map_size().y < size.y:
 			pan.y = -(size.y - map_size().y) / 2.0
 
-	## Looks at the first land's stand.
+	## Looks at the middle of the farm's open land.
 	func centre_on_farm() -> void:
 		_fit()
-		var ids := GameState.farm_item_ids()
-		if not ids.is_empty():
-			pan = _centre(ids[0]) - size * Vector2(0.4, 0.3)
+		var ids := GameState.farm_item_ids().filter(func(id): return GameState.farm_item_cell(id) != null)
+		if ids.is_empty():
+			var r := GameState.farm_area_rect(0)
+			pan = iso(Vector2(r.position) + Vector2(r.size) / 2.0) - size / 2.0
+		else:
+			var sum := Vector2.ZERO
+			for id in ids:
+				sum += _centre(id)
+			pan = sum / ids.size() - size / 2.0
 		_clamp_pan()
 		queue_redraw()
 
@@ -382,6 +642,41 @@ class MapView extends Control:
 		_bounce[id] = 0.0
 		return false
 
+	## Lifts the fog off a new area and looks at it.
+	func reveal_area(i: int) -> void:
+		_reveal[i] = 0.0
+		var r := GameState.farm_area_rect(i)
+		pan = iso(Vector2(r.position) + Vector2(r.size) / 2.0) - size / 2.0
+		_clamp_pan()
+		Juice.sparkle_burst(self, size / 2.0, 16, 260.0, 50.0)
+
+	func pop_new_land(kind: String) -> void:
+		for id in GameState.farm_item_ids():
+			if GameState.farm_item_kind(id) == kind:
+				_pops[id] = 0.0
+		if GameState.farm_item_cell(kind + ":home") != null:
+			pan = _centre(kind + ":home") - size / 2.0
+			_clamp_pan()
+			Juice.sparkle_burst(self, _centre(kind + ":home") - pan, 14, 140.0, 46.0)
+
+	## The locked area under a point on screen, or -1.
+	func locked_area_at(view_point: Vector2) -> int:
+		var c := cell_at(view_point + pan)
+		var a := GameState.farm_area_at(Vector2i(floori(c.x), floori(c.y)))
+		return a if a >= 0 and not GameState.farm_area_open(a) else -1
+
+	## Where an area's sign stands, on screen.
+	func area_sign_point(i: int) -> Vector2:
+		var r := GameState.farm_area_rect(i)
+		return iso(Vector2(r.position) + Vector2(r.size) / 2.0) - pan
+
+	func _start_drag(at: Vector2) -> void:
+		_dragging = true
+		screen.set_move_mode(true)
+		_drag_grab = cell_at(_press_at + pan) - Vector2(GameState.farm_item_rect(_press_item).position)
+		_drag_cell = cell_at(at + pan)
+		GameState.sound.emit("button")
+
 	func pop_new_field(kind: String) -> void:
 		var id := "%s:%d" % [kind, GameState.plot_count(kind) - 1]
 		_pops[id] = 0.0
@@ -393,6 +688,7 @@ class MapView extends Control:
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
 				_pressing = true
+				_press_time = 0.0
 				_press_at = event.position
 				_press_item = item_at(event.position)
 				_pan_from = pan
@@ -401,19 +697,28 @@ class MapView extends Control:
 			else:
 				if _dragging:
 					drop_item(_press_item, _drag_cell - _drag_grab)
-				elif not _panning and _press_item != "" and not screen.move_mode:
-					press_item(_press_item)
+					screen.set_move_mode(false)
+				elif not _panning:
+					if _press_item != "":
+						press_item(_press_item)
+					elif locked_area_at(event.position) >= 0:
+						screen.open_area(locked_area_at(event.position))
 				_pressing = false
 				_dragging = false
 				_panning = false
 				queue_redraw()
 			accept_event()
+		elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			zoom_by(1.1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.1, event.position)
+			accept_event()
+		elif event is InputEventMagnifyGesture:
+			zoom_by(event.factor, event.position)
+			accept_event()
 		elif event is InputEventMouseMotion and _pressing:
 			var moved: Vector2 = event.position - _press_at
 			if not _dragging and not _panning and moved.length() > DRAG_START:
 				if screen.move_mode and _press_item != "":
-					_dragging = true
-					_drag_grab = cell_at(_press_at + pan) - Vector2(GameState.farm_item_rect(_press_item).position)
+					_start_drag(event.position)
 				else:
 					_panning = true
 			if _dragging:
@@ -439,6 +744,14 @@ class MapView extends Control:
 
 	func _process(delta: float) -> void:
 		_time += delta
+		if _pressing and not _dragging and not _panning and _press_item != "":
+			_press_time += delta
+			if _press_time >= HOLD_TIME:   # held still: pick it up
+				_start_drag(_press_at)
+		for a in _reveal.keys():
+			_reveal[a] += delta
+			if _reveal[a] > 1.2:
+				_reveal.erase(a)
 		for list in [_flyers, _floats]:
 			for f in list:
 				f["t"] += delta
@@ -493,50 +806,128 @@ class MapView extends Control:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	func _is_path(x: int, y: int) -> bool:
-		return x == 7 or y % 5 == 0
+		return x % 15 == 7 or y % 5 == 0
+
+	## The range of cells on screen, with a margin, clamped to the map.
+	func _visible_cells() -> Rect2i:
+		var m := GameState.farm_map_size()
+		var pts := [cell_at(pan + Vector2(-cell, -cell)), cell_at(pan + Vector2(size.x + cell, -cell)),
+				cell_at(pan + Vector2(-cell, size.y + cell * 2.0)), cell_at(pan + size + Vector2(cell, cell * 2.0))]
+		var lo := Vector2(INF, INF)
+		var hi := Vector2(-INF, -INF)
+		for p in pts:
+			lo = lo.min(p)
+			hi = hi.max(p)
+		var x0 := clampi(floori(lo.x), 0, m.x)
+		var y0 := clampi(floori(lo.y), 0, m.y)
+		var x1 := clampi(ceili(hi.x), 0, m.x)
+		var y1 := clampi(ceili(hi.y), 0, m.y)
+		return Rect2i(x0, y0, x1 - x0, y1 - y0)
+
+	func _ground_tile(x: int, y: int) -> Texture2D:
+		# the painted ground tiles from the ground sheet, when they are in
+		var variant := FarmLandScript.art_texture("farm/ground/grass_%d" % (1 + (x * 7 + y * 13) % 4))
+		return variant if variant else _grass
 
 	func _draw_ground() -> void:
 		var m := GameState.farm_map_size()
-		# grass tiles from the back to the front, so each covers the sides of the one behind
+		var seen := _visible_cells()
 		var side := cell / ART_DIAMOND
-		for d in range(m.x + m.y - 1):
-			for x in range(maxi(0, d - m.y + 1), mini(m.x, d + 1)):
+		var path_tex := FarmLandScript.art_texture("farm/ground/path")
+		# tiles from the back to the front, so each covers the sides of the one behind
+		for d in range(seen.position.x + seen.position.y, seen.end.x + seen.end.y - 1):
+			for x in range(maxi(seen.position.x, d - seen.end.y + 1), mini(seen.end.x, d - seen.position.y + 1)):
 				var y := d - x
+				var area := GameState.farm_area_at(Vector2i(x, y))
+				var open := GameState.farm_area_open(area)
 				var centre := iso(Vector2(x + 0.5, y + 0.5))
-				if _grass:
-					var tint := Color(1, 1, 1) if (x + y) % 2 == 0 else Color(0.96, 0.99, 0.94)
+				var tint := Color(1, 1, 1) if (x + y) % 2 == 0 else Color(0.96, 0.99, 0.94)
+				if not open:
+					tint = Color(0.6, 0.68, 0.55)
+				elif _reveal.has(area):
+					var t: float = _reveal[area] / 1.2
+					tint = Color(0.6, 0.68, 0.55).lerp(tint, t)
+				var tex := path_tex if (open and _is_path(x, y) and path_tex) else _ground_tile(x, y)
+				if tex:
 					var s2 := side * 1.04   # a little overlap hides the seams
-					draw_texture_rect(_grass, Rect2(centre - Vector2(s2 / 2.0, s2 * 120.0 / 256.0), Vector2(s2, s2)), false, tint)
+					draw_texture_rect(tex, Rect2(centre - Vector2(s2 / 2.0, s2 * 120.0 / 256.0), Vector2(s2, s2)), false, tint)
 				else:
-					draw_colored_polygon(_diamond(Vector2(x, y), Vector2.ONE), Color("8fc95c"))
-		# dirt paths between the lands
-		for y in m.y:
-			for x in m.x:
-				if _is_path(x, y):
+					draw_colored_polygon(_diamond(Vector2(x, y), Vector2.ONE), Color("8fc95c") * tint)
+				if open and _is_path(x, y) and path_tex == null:
 					draw_colored_polygon(_diamond(Vector2(x - 0.02, y - 0.02), Vector2(1.04, 1.04)), Color("d9b783"))
 					for k in 3:   # a few pebbles
 						var p := iso(Vector2(x + 0.25 + 0.25 * k, y + fmod(0.3 + k * 0.37, 1.0)))
 						draw_circle(p, 4.0, Color(0.7, 0.55, 0.36, 0.7))
-		# a wooden fence along the back two edges and posts on the front two
-		var rail := Color("8a5f37")
-		var post := Color("b88a5a")
-		var top := iso(Vector2.ZERO)
-		var right := iso(Vector2(m.x, 0))
-		var left := iso(Vector2(0, m.y))
-		for edge in [[top, right], [top, left]]:
-			var a: Vector2 = edge[0] - Vector2(0, 26)
-			var b: Vector2 = edge[1] - Vector2(0, 26)
-			draw_line(a, b, rail, 6.0)
-			draw_line(a + Vector2(0, 16), b + Vector2(0, 16), rail, 6.0)
-			var steps := int(a.distance_to(b) / (cell * 0.4))
-			for k in steps + 1:
-				var p := a.lerp(b, float(k) / maxf(1.0, steps))
-				draw_rect(Rect2(p - Vector2(5, 14), Vector2(10, 44)), post)
+		# fog over locked areas, a fence around the open land, and a sign in each locked area
+		for a in GameState.farm_area_count():
+			var r := GameState.farm_area_rect(a)
+			if not Rect2i(seen.position - Vector2i.ONE, seen.size + Vector2i(2, 2)).intersects(r):
+				continue
+			if GameState.farm_area_open(a) and not _reveal.has(a):
+				continue
+			var fade: float = 1.0 - (float(_reveal[a]) / 1.2 if _reveal.has(a) else 0.0)
+			for k in 6:   # a few soft drifting clouds
+				var fx := float(r.position.x) + 2.0 + fmod(k * 4.3 + a * 1.3, float(r.size.x) - 4.0)
+				var fy := float(r.position.y) + 2.0 + fmod(k * 2.9 + a * 2.1, float(r.size.y) - 4.0)
+				var p := iso(Vector2(fx, fy))
+				var drift := sin(_time * 0.3 + k) * 16.0
+				for puff in [[Vector2(0, 0), 0.75], [Vector2(0.55, 0.12), 0.55], [Vector2(-0.5, 0.15), 0.5]]:
+					draw_circle(p + Vector2(drift, 0) + puff[0] * cell, cell * float(puff[1]), Color(1, 1, 1, 0.07 * fade))
+			if not GameState.farm_area_open(a):
+				_draw_area_sign(a)
+		_draw_fence()
 		if screen and screen.move_mode:
-			for cx in range(m.x + 1):
-				draw_line(iso(Vector2(cx, 0)), iso(Vector2(cx, m.y)), Color(1, 1, 1, 0.55), 3.0)
-			for cy in range(m.y + 1):
-				draw_line(iso(Vector2(0, cy)), iso(Vector2(m.x, cy)), Color(1, 1, 1, 0.55), 3.0)
+			for cx in range(seen.position.x, seen.end.x + 1):
+				draw_line(iso(Vector2(cx, seen.position.y)), iso(Vector2(cx, seen.end.y)), Color(1, 1, 1, 0.45), 3.0)
+			for cy in range(seen.position.y, seen.end.y + 1):
+				draw_line(iso(Vector2(seen.position.x, cy)), iso(Vector2(seen.end.x, cy)), Color(1, 1, 1, 0.45), 3.0)
+
+	## A wooden fence along the edges between open land and the rest.
+	func _draw_fence() -> void:
+		var m := GameState.farm_map_size()
+		var rail := Color("8a5f37")
+		var post := Color("c0915d")
+		for a in GameState.farm_areas:
+			var r := GameState.farm_area_rect(a)
+			var edges := []
+			# top-left edge (y = r.y) and top-right edge (x = r.x): the back of the area
+			if r.position.y == 0 or not GameState.farm_area_open(GameState.farm_area_at(Vector2i(r.position.x, r.position.y - 1))):
+				edges.append([Vector2(r.position.x, r.position.y), Vector2(r.end.x, r.position.y)])
+			if r.position.x == 0 or not GameState.farm_area_open(GameState.farm_area_at(Vector2i(r.position.x - 1, r.position.y))):
+				edges.append([Vector2(r.position.x, r.position.y), Vector2(r.position.x, r.end.y)])
+			if r.end.y >= m.y or not GameState.farm_area_open(GameState.farm_area_at(Vector2i(r.position.x, r.end.y))):
+				edges.append([Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.end.y)])
+			if r.end.x >= m.x or not GameState.farm_area_open(GameState.farm_area_at(Vector2i(r.end.x, r.position.y))):
+				edges.append([Vector2(r.end.x, r.position.y), Vector2(r.end.x, r.end.y)])
+			for e in edges:
+				var a2: Vector2 = iso(e[0]) - Vector2(0, 26)
+				var b2: Vector2 = iso(e[1]) - Vector2(0, 26)
+				draw_line(a2, b2, rail, 6.0)
+				draw_line(a2 + Vector2(0, 16), b2 + Vector2(0, 16), rail, 6.0)
+				var steps := int(a2.distance_to(b2) / (cell * 0.4))
+				for k in steps + 1:
+					var p := a2.lerp(b2, float(k) / maxf(1.0, steps))
+					draw_rect(Rect2(p - Vector2(5, 14), Vector2(10, 44)), post)
+
+	func _draw_area_sign(a: int) -> void:
+		var r := GameState.farm_area_rect(a)
+		var p := iso(Vector2(r.position) + Vector2(r.size) / 2.0)
+		var bob := sin(_time * 2.0 + a) * 4.0
+		# a wooden post and board with a padlock and the price or level
+		draw_rect(Rect2(p + Vector2(-7, -40), Vector2(14, 70)), Color("7a4e26"))
+		var board := Rect2(p + Vector2(-120, -150 + bob), Vector2(240, 120))
+		draw_style_box(UiKit.box(Color("c98a4b"), 20, 6, 5, Color("6e4320")), board)
+		var lock_tex: Texture2D = load("res://assets/ui/icon_lock.png")
+		if lock_tex:
+			draw_texture_rect(lock_tex, Rect2(board.position + Vector2(14, 22), Vector2(70, 70)), false)
+		var font := UiKit.FONT_BOLD
+		var reach := GameState.farm_level >= GameState.farm_area_level(a)
+		var text := str(GameState.farm_area_price(a)) if reach else "Lv %d" % GameState.farm_area_level(a)
+		if reach:
+			FarmLandScript.draw_cash(self, board.position + Vector2(92, 26), 26.0)
+		var at := board.position + Vector2(92, 96)
+		draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, 7, Color("4a2c1a"))
+		draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, Color.WHITE)
 
 	func _draw_item(id: String, centre: Vector2, alpha: float) -> void:
 		var kind := GameState.farm_item_kind(id)
