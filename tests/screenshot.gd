@@ -141,7 +141,7 @@ func _ready() -> void:
 					main._refresh()
 					for k in 3:
 						await get_tree().process_frame
-					main._customers_scroll().scroll_horizontal = 0
+					main.row_go("events")
 					await get_tree().create_timer(1.3).timeout
 				"world":
 					GS.level = maxi(GS.level, 3)

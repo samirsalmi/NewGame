@@ -87,6 +87,20 @@ var _market_areas: Dictionary = {}   # stall kind -> its MarketArea while the ma
 var _farm_lands: Dictionary = {}     # stall kind -> its FarmLand while the farm is open
 var _events: Array = []               # the farm, market and renovation cards left of the orders
 var _events_tab: Control              # the gold tab that brings the events into view
+# The orders row has two stops, the orders and the events. Each holds the row
+# at its edge; only a firm pull past it (or a quick flick) moves to the other.
+const ROW_PULL := 150.0        # how far the row gives at its lock, at most
+const ROW_SWITCH := 200.0      # how far past the lock a drag must reach to change stop
+const ROW_FLICK := 1400.0      # or how fast a release must be going toward the other stop
+var _row_zone := "orders"
+var _row_pressed := false
+var _row_guard := false
+var _row_settling := false     # after a move: the row stays on its stop until the next touch
+var _row_tween: Tween
+var _row_target := 0.0
+var _row_slide_end := 0.0      # when the current slide reaches its stop
+var _row_over := 0.0           # how far the drag reaches past the lock
+var _row_samples: Array = []   # [time, value] of the last moments of the drag
 var _farm_cash_label: Label
 
 
@@ -343,7 +357,9 @@ func _build_customers() -> Control:
 		_cards.append(card)
 	_events_tab = _make_events_tab(scroll)
 	holder.add_child(_events_tab)
-	scroll.get_h_scroll_bar().value_changed.connect(func(_v): _refresh_events_tab())
+	scroll.get_h_scroll_bar().value_changed.connect(func(v: float):
+		_on_row_scrolled(v)
+		_refresh_events_tab())
 	# Once laid out, show the first order, with the events just off to the left.
 	var home := func(): _try_home_orders.call_deferred()
 	scroll.get_h_scroll_bar().changed.connect(home)
@@ -394,9 +410,7 @@ func _make_events_tab(scroll: ScrollContainer) -> Control:
 		for i in 3:
 			tab.draw_circle(Vector2(cx, 82 + i * 26), 9.0, [Color("6cc24a"), Color("e8483b"), Color("3aa6dd")][i])
 			tab.draw_arc(Vector2(cx, 82 + i * 26), 9.0, 0, TAU, 20, Color.WHITE, 2.0, true))
-	tab.pressed.connect(func():
-		scroll.create_tween().tween_property(scroll, "scroll_horizontal", 0, 0.4) \
-				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT))
+	tab.pressed.connect(func(): row_go("events"))
 	var badge := Juice.Badge.new(40.0)
 	badge.name = "TabBadge"
 	tab.add_child(badge)
@@ -418,8 +432,130 @@ func _try_home_orders() -> void:
 			or scroll.get_h_scroll_bar().max_value < _orders_start() + scroll.size.x:
 		return
 	scroll.set_meta("homed", true)
-	scroll.scroll_horizontal = int(_orders_start())
+	_row_zone = "orders"
+	_set_row(_orders_start())
 	_refresh_events_tab()
+
+
+# --- The orders row's two stops ---------------------------------------------------
+
+## The furthest the row can go at its current stop: the orders hold at the
+## first order (and scroll freely to the right); the events hold between the
+## first event and the divider.
+func _row_bounds() -> Vector2:
+	var start := _orders_start()
+	if _row_zone == "orders":
+		return Vector2(start, INF)
+	return Vector2(0.0, maxf(0.0, start - _customers_scroll().size.x))
+
+
+func _set_row(value: float) -> void:
+	_row_guard = true
+	_customers_scroll().scroll_horizontal = int(round(value))
+	_row_guard = false
+
+
+## How far the row shows a pull of `over` past its lock: less and less.
+func _row_pull(over: float) -> float:
+	return ROW_PULL * (1.0 - exp(-over / (ROW_PULL * 1.4)))
+
+
+## Every change of the row's scroll passes here: while dragging, a pull past
+## the lock is shown with resistance; otherwise the row stays on its stop.
+func _on_row_scrolled(v: float) -> void:
+	if _row_guard or _cards.is_empty():
+		return
+	if _row_settling:
+		if not _row_pressed and Time.get_ticks_msec() / 1000.0 >= _row_slide_end:
+			_set_row(_row_target)   # a fling still gliding stops on the stop
+		return
+	var b := _row_bounds()
+	if _row_pressed:
+		var over := 0.0
+		var shown := v
+		if v < b.x:
+			over = b.x - v
+			shown = b.x - _row_pull(over)
+		elif v > b.y:
+			over = v - b.y
+			shown = b.y + _row_pull(over)
+		_row_over = over
+		_row_samples.append([Time.get_ticks_msec() / 1000.0, v])
+		while _row_samples.size() > 6:
+			_row_samples.pop_front()
+		if over > 0.0:
+			_set_row(shown)
+	elif v < b.x or v > b.y:
+		_set_row(clampf(v, b.x, b.y))
+
+
+## How fast the drag was going at its end, in pixels a second (+ is right).
+func _row_speed() -> float:
+	if _row_samples.size() < 2:
+		return 0.0
+	var a: Array = _row_samples[0]
+	var z: Array = _row_samples[-1]
+	var dt: float = z[0] - a[0]
+	return 0.0 if dt <= 0.0 else (z[1] - a[1]) / dt
+
+
+func _row_press() -> void:
+	_row_pressed = true
+	_row_settling = false
+	_row_over = 0.0
+	_row_samples = []
+	if _row_tween:
+		_row_tween.kill()
+
+
+func _row_release() -> void:
+	if not _row_pressed:
+		return
+	_row_pressed = false
+	var speed := _row_speed()
+	var toward_other := speed < 0.0 if _row_zone == "orders" else speed > 0.0
+	if _row_over >= ROW_SWITCH or (_row_over > 30.0 and toward_other and absf(speed) >= ROW_FLICK):
+		row_go("events" if _row_zone == "orders" else "orders")
+	elif _row_over > 0.0:
+		var b := _row_bounds()
+		var current := float(_customers_scroll().scroll_horizontal)
+		_row_slide_to(clampf(current, b.x, b.y), 0.25)
+	_row_over = 0.0
+
+
+## Slides the row to a stop: "orders" (the first order) or "events".
+func row_go(zone: String) -> void:
+	_row_zone = zone
+	_row_slide_to(_orders_start() if zone == "orders" else 0.0, 0.4)
+
+
+func _row_slide_to(value: float, seconds: float) -> void:
+	if _row_tween:
+		_row_tween.kill()
+	_row_target = value
+	_row_slide_end = Time.get_ticks_msec() / 1000.0 + seconds
+	_row_settling = true
+	var scroll := _customers_scroll()
+	_row_tween = scroll.create_tween()
+	_row_tween.tween_method(func(x: float): _set_row(x), float(scroll.scroll_horizontal), value, seconds) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_row_tween.tween_callback(func(): _refresh_events_tab())
+	# A fling's glide is over by then; after it the wheel and drags move freely again
+	_row_tween.tween_interval(1.2)
+	_row_tween.tween_callback(func(): _row_settling = false)
+
+
+func _input(event: InputEvent) -> void:
+	# Presses and releases on the orders row, to know when a drag ends
+	var touch: bool = event is InputEventScreenTouch
+	var click: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT
+	if not (touch or click) or _cards.is_empty():
+		return
+	if event.pressed:
+		if _customers_scroll().get_global_rect().has_point(event.position):
+			_row_press()
+	else:
+		_row_release()
 
 
 ## Where the first order starts in the row: the row's home position.
@@ -868,9 +1004,8 @@ func _bring_card_forward(from: int) -> void:
 			card.slide_in(step * (from - front))
 		elif card.seat > front and card.seat <= from:
 			card.slide_in(-step)
-	if scroll:
-		scroll.create_tween().tween_property(scroll, "scroll_horizontal", int(_orders_start()), 0.35) \
-				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if scroll and _row_zone == "orders":
+		_row_slide_to(_orders_start(), 0.35)
 
 
 # --- Effects ---------------------------------------------------------------
@@ -2813,7 +2948,8 @@ func start_guide() -> bool:
 		show_toast("Free %d more %s on the board first." % [missing, "space" if missing == 1 else "spaces"])
 		return false
 	_select(-1)
-	_customers_scroll().scroll_horizontal = int(_orders_start())
+	_row_zone = "orders"
+	_set_row(_orders_start())
 	_guide = GuideScript.new()
 	_guide.main = self
 	_guide.finished.connect(_on_guide_finished)

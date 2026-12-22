@@ -846,9 +846,8 @@ func _test_workshop() -> void:
 
 ## Scrolls the orders row to its start, where the events are.
 func _show_events() -> void:
-	_main._customers_scroll().scroll_horizontal = 0
-	await get_tree().process_frame
-	await get_tree().process_frame
+	_main.row_go("events")
+	await get_tree().create_timer(0.5).timeout
 
 
 func _test_customers() -> void:
@@ -1681,6 +1680,38 @@ func _test_screen() -> void:
 	await _tap(_main._events_tab)
 	await get_tree().create_timer(0.6).timeout
 	check(row_scroll.scroll_horizontal == 0 and not _main._events_tab.visible, "the events tab slides the events into view")
+	# The row's two stops hold until a firm pull
+	var row_start: float = _main._orders_start()
+	var events_end: float = _main._row_bounds().y
+	_main._row_press()
+	row_scroll.scroll_horizontal = int(events_end + 100)
+	check(row_scroll.scroll_horizontal < events_end + _main.ROW_PULL and row_scroll.scroll_horizontal > events_end,
+			"a short pull from the events toward the orders only gives a little")
+	_main._row_release()
+	await get_tree().create_timer(0.4).timeout
+	check(row_scroll.scroll_horizontal <= int(events_end) + 1 and _main._row_zone == "events", "and lets go back to the events")
+	_main._row_press()
+	row_scroll.scroll_horizontal = int(events_end + 400)
+	_main._row_release()
+	await get_tree().create_timer(0.6).timeout
+	check(absf(row_scroll.scroll_horizontal - row_start) <= 1.0 and _main._row_zone == "orders", "a firm pull moves on to the first order")
+	_main._row_press()
+	row_scroll.scroll_horizontal = int(row_start - 120)
+	check(row_scroll.scroll_horizontal > row_start - _main.ROW_PULL, "the orders hold at the first order while pulled a little")
+	_main._row_release()
+	await get_tree().create_timer(0.4).timeout
+	check(absf(row_scroll.scroll_horizontal - row_start) <= 1.0, "and spring back to it")
+	_main._row_press()
+	_main._row_pressed = false
+	row_scroll.scroll_horizontal = int(row_start - 300)
+	check(absf(row_scroll.scroll_horizontal - row_start) <= 1.0, "a glide or the wheel stops at the first order")
+	row_scroll.scroll_horizontal = int(row_start + 300)
+	check(absf(row_scroll.scroll_horizontal - (row_start + 300)) <= 1.0, "the orders still scroll freely to the right")
+	_main._row_press()
+	row_scroll.scroll_horizontal = int(row_start - 400)
+	_main._row_release()
+	await get_tree().create_timer(0.6).timeout
+	check(row_scroll.scroll_horizontal == 0 and _main._row_zone == "events", "a firm pull from the orders moves on to the events")
 	await _tap(_main._shop_button)
 	await get_tree().process_frame
 	check(_has_title("Shop"), "the square under the stations opens the shop")
