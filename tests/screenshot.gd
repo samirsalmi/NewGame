@@ -92,23 +92,37 @@ func _ready() -> void:
 					GS.market["dairy"] = 5
 					main._market_fresh = []
 					main._show_local_market()
-				"farm", "farmmap", "farmmove", "farmbuild", "farmbarn":
+				"farm", "farmmap", "farmmove", "farmbuild", "farmbarn", "farmdig", "farmout", "farmmill":
 					GS.level = maxi(GS.level, 14)
 					GS.catch_up()
-					GS.cash = 260
-					GS.buy_land("butcher")
-					GS.cash = 5000
-					GS.buy_plot("fruit_stall")
-					GS.buy_plot("fruit_stall")
-					GS.cash = 186
+					GS.farm_level = 6
+					GS.farm_xp = GS.farm_level_start()
+					GS.cash = 20000
+					GS.farm_areas = [0, 1]
 					var t: float = GS.now()
-					GS.farm["fruit_stall"]["fields"] = [t - 1, t + 30, t + 90, 0.0]
-					GS.farm["fruit_stall"]["stock"] = 26
-					GS.farm["vegetable_stall"]["fields"] = [t + 20, t - 1]
-					GS.farm["vegetable_stall"]["stock"] = 6
-					GS.farm["butcher"]["fields"] = [t + 200, 0.0]
-					GS.farm["butcher"]["stock"] = 0
-					GS._layout_farm()
+					# a big field of corn, carrots, apples and wheat beside the barn, with paths
+					var crops := {"corn": [Rect2i(2, 2, 4, 5), t - 1.0], "carrot": [Rect2i(8, 6, 4, 2), t + 300.0],
+							"apple": [Rect2i(2, 8, 3, 2), t + 900.0], "wheat": [Rect2i(8, 8, 4, 2), t - 1.0], "sunflower": [Rect2i(2, 11, 3, 2), t + 600.0]}
+					for crop in crops:
+						var r: Rect2i = crops[crop][0]
+						for y in range(r.position.y, r.end.y):
+							for x in range(r.position.x, r.end.x):
+								if GS.farm_obstacle(Vector2i(x, y)) == "" and GS.farm_building_at(Vector2i(x, y)) == "":
+									GS.farm_tiles[Vector2i(x, y)] = {"t": "soil", "crop": crop, "end": crops[crop][1] + (x + y) * 2.0}
+					for x in range(6, 13):
+						if GS.farm_building_at(Vector2i(x, 5)) == "":
+							GS.farm_tiles[Vector2i(x, 5)] = {"t": "path"}
+					for y in range(1, 5):
+						GS.farm_tiles[Vector2i(8, y)] = {"t": "path"}
+					GS.buy_farm_building("feed_mill", Vector2i(9, 3))
+					GS.buy_farm_building("coop", Vector2i(12, 2))
+					GS.buy_farm_building("orders", Vector2i(9, 1))
+					GS.buy_farm_building("cow_barn", Vector2i(12, 6))
+					GS.farm_barn = {"corn": 6, "egg": 3, "milk": 2, "chicken_feed": 2}
+					GS.start_farm_job("feed_mill", 0)
+					GS.start_farm_job("coop#1", 0)
+					GS.farm_stock = {"vegetable_stall": {"stock": 6, "clock": t}}
+					GS.cash = 186
 					if arg.trim_prefix("--panel=") == "farm":
 						main._show_farm()
 					else:
@@ -119,6 +133,12 @@ func _ready() -> void:
 							"farmmove": main._farm_map.set_move_mode(true)
 							"farmbuild": main._farm_map.open_build()
 							"farmbarn": main._farm_map.open_barn()
+							"farmdig": main._farm_map.set_tool("dig")
+							"farmmill":
+								main._farm_map.view.pan = main._farm_map.view._centre("bld:feed_mill") - main._farm_map.view.size / 2.0
+							"farmout":
+								main._farm_map.view.zoom_by(0.4, main._farm_map.view.size / 2.0)
+								main._farm_map.view.centre_on_farm()
 						for k in 8:
 							await get_tree().process_frame
 				"cafe", "cafe_half", "cafe_start", "cafe_task":
@@ -138,8 +158,8 @@ func _ready() -> void:
 						GS.coins = 1200
 						GS.renovations["algiers_cafe"] = 5
 						var now: float = GS.now()
-						for kind in GS.farm:
-							GS.farm[kind]["fields"][0] = now - 1.0
+						for c in GS.farm_tiles:
+							GS.farm_tiles[c]["end"] = now - 1.0
 					main._refresh()
 					for k in 3:
 						await get_tree().process_frame

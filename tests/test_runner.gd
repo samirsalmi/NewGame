@@ -1140,10 +1140,8 @@ func _test_compost() -> void:
 	GS.board[1] = "onion"
 	GS.compost(1)
 	check(GS.compost_bags == 1 and GS.compost_fill == GS.compost_points("onion") - 1, "a full bar makes a bag and the rest carries over")
-	GS.sell_compost()
-	check(GS.compost_bags == 0 and GS.coins == coins_before + GS.compost_bag_price(), "tapping the bin sells the bag for coins")
-	GS.sell_compost()
-	check(GS.coins == coins_before + GS.compost_bag_price(), "an empty bin sells nothing")
+	GS.tap_compost_bin()
+	check(GS.compost_bags == 1 and GS.coins == coins_before, "tapping the bin sells nothing: the bag is for the farm")
 	GS.compost(5)
 	check(GS.compost_fill == GS.compost_points("onion") - 1, "an empty cell adds nothing")
 	GS.board[2] = "carrot_and_apple_salad"
@@ -1237,88 +1235,118 @@ func _test_farm() -> void:
 	section("farm")
 	fresh(2)
 	GS.catch_up()
-	check(not GS.farm_open() and GS.farm.is_empty() and GS.cash == 0, "the farm is closed at level 2")
+	check(not GS.farm_open() and GS.farm_tiles.is_empty() and GS.cash == 0, "the farm is closed at level 2")
 	GS.level = 3
 	GS.catch_up()
-	check(GS.farm_open() and GS.land_owned("fruit_stall") and GS.land_owned("vegetable_stall") and not GS.land_owned("butcher"),
-			"at level 3 the farm opens with the orchard and the vegetable field")
-	check(GS.cash == 30, "and 30 cash to start")
-	check(GS.plot_count("fruit_stall") == 2 and GS.field_state("fruit_stall", 0) == "empty", "a land starts with 2 empty plots")
-	check(GS.farm_boost("fruit_stall") == 0.0, "an empty stock gives no boost")
-	check(GS.plant("fruit_stall", 0) and GS.cash == 29 and GS.field_state("fruit_stall", 0) == "growing", "planting costs 1 cash")
-	check(not GS.plant("fruit_stall", 0), "a growing plot can't be planted again")
-	check(not GS.harvest("fruit_stall", 0), "a growing plot can't be harvested")
-	GS.farm["fruit_stall"]["fields"][0] = GS.now() - 1.0
-	check(GS.field_state("fruit_stall", 0) == "ripe" and GS.ripe_count() == 1, "it ripens after its time")
-	var yield_n: int = GS.harvest_yield("fruit_stall")
-	check(yield_n == 6, "an orchard plot gives 6")
-	check(GS.harvest("fruit_stall", 0) and GS.land_stock("fruit_stall") == 6 and GS.field_state("fruit_stall", 0) == "empty",
-			"harvesting fills the stock and empties the plot")
-	check(GS.stock_cap("fruit_stall") == 20, "2 plots hold 20 in stock")
-	var boost: float = GS.farm_boost("fruit_stall")
-	check(absf(boost - 0.07 * 2 * 6.0 / 20.0) < 0.001, "the boost follows how full the stock is")
-	var s: Dictionary = GS.placed_of("fruit_stall")[0]
-	check(GS.stall_refill_seconds(s) < GD.stall_refill_seconds(1), "the fruit stall refills faster")
+	check(GS.farm_open() and GS.farm_buildings.has("barn") and GS.cash == 30, "at level 3 the farm opens with the barn and 30 cash")
+	check(GS.soil_count() == int(GS.rule("farm_free_soil", 8)), "and a few free soil tiles beside the barn")
+	var soil: Array = GS.farm_tiles.keys()
+	var c0: Vector2i = soil[0]
+	check(GS.tile_state(c0) == "empty" and GS.crop_unlocked("carrot") and GS.crop_unlocked("apple") and not GS.crop_unlocked("corn"),
+			"carrots and apples can be planted at first, corn waits for farm level 2")
+	check(GS.plant_tile(c0, "carrot") and GS.cash == 30 - GS.seed_price("carrot") and GS.tile_state(c0) == "growing", "planting a tile costs its seeds")
+	check(not GS.plant_tile(c0, "carrot") and not GS.harvest_tile(c0), "a growing tile can't be planted or harvested")
+	check(float(GS.crop_data("carrot")["grow_seconds"]) >= 600, "crops take a while to grow: plant, go merge, come back")
+	GS.farm_tiles[c0]["end"] = GS.now() - 1.0
+	check(GS.tile_state(c0) == "ripe" and GS.ripe_count() == 1, "it ripens after its time")
+	var barn_before: int = GS.barn_count("carrot")
+	check(GS.harvest_tile(c0) and GS.land_stock("vegetable_stall") == 2 and GS.tile_state(c0) == "empty" and GS.tile_crop(c0) == "carrot",
+			"harvesting fills the stall stock and empties the tile, which keeps its crop")
+	check(GS.barn_count("carrot") == barn_before + 1, "one also goes to the barn")
+	# Compost from the kitchen's bin halves a growing crop's time left
+	GS.compost_bags = 1
+	check(GS.plant_tile(c0, "carrot"), "replanted")
+	var left_before: int = GS.tile_left(c0)
+	check(GS.compost_crop(c0) and GS.compost_bags == 0 and absi(GS.tile_left(c0) - left_before / 2) <= 2, "a bag of compost halves the time left")
+	check(not GS.compost_crop(c0), "with no compost left, nothing happens")
+	GS.farm_tiles[c0]["end"] = GS.now() - 1.0
+	GS.harvest_tile(c0)
+	GS.farm_stock["vegetable_stall"] = {"stock": 2, "clock": GS.now()}
+	# Stock and boost follow how much of the farm grows a stall's crops
+	for i in 4:
+		GS.farm_tiles[soil[i]]["crop"] = "carrot"
+	check(absf(GS.farm_fields_for("vegetable_stall") - 1.0) < 0.001 and GS.stock_cap("vegetable_stall") == 10, "4 carrot tiles make a field: 10 in stock")
+	var boost: float = GS.farm_boost("vegetable_stall")
+	check(absf(boost - 0.07 * 1.0 * 2.0 / 10.0) < 0.001, "the boost follows how full the stock is")
 	var veg: Dictionary = GS.placed_of("vegetable_stall")[0]
-	check(GS.stall_refill_seconds(veg) == GD.stall_refill_seconds(1), "other stalls don't")
-	check(GS.land_data("fruit_stall")["grow_seconds"] >= 600, "crops take a while to grow: plant, go merge, come back")
-	# Selling over time, also while away: slowly, so a full stock lasts the night
-	var every: float = float(GS.land_data("fruit_stall")["sell_seconds"])
-	check(every * GS.stock_cap("fruit_stall") / GS.plot_count("fruit_stall") >= 8 * 3600, "a full stock lasts 8 hours")
-	GS.farm["fruit_stall"]["clock"] = GS.now() - every * 1.5
+	check(GS.stall_refill_seconds(veg) < GD.stall_refill_seconds(1), "the vegetable stall refills faster")
+	var every: float = float(GS.rule("farm_sell_seconds", 2880))
+	check(every * GS.stock_cap("vegetable_stall") / GS.farm_fields_for("vegetable_stall") >= 8 * 3600, "a full stock lasts 8 hours")
+	GS.farm_stock["vegetable_stall"]["clock"] = GS.now() - every * 1.5
 	var before: int = GS.cash
-	var unit: int = GS.unit_price("fruit_stall")
+	var unit: int = GS.unit_price("vegetable_stall")
 	GS.catch_up()
-	check(GS.land_stock("fruit_stall") == 4 and GS.cash == before + 2 * unit, "each plot sells one unit every %d minutes" % int(every / 60))
-	GS.farm["fruit_stall"]["clock"] = GS.now() - every * 100.0
+	check(GS.land_stock("vegetable_stall") == 1 and GS.cash == before + unit, "a field sells one unit every %d minutes" % int(every / 60))
+	GS.farm_stock["vegetable_stall"]["clock"] = GS.now() - every * 100.0
 	GS.catch_up()
-	check(GS.land_stock("fruit_stall") == 0 and GS.cash == before + 6 * unit, "selling stops when the stock runs out")
-	check(GS.farm_boost("fruit_stall") == 0.0, "and the boost is gone")
-	# Full stock
-	GS.farm["fruit_stall"]["stock"] = 20
-	GS.farm["fruit_stall"]["clock"] = GS.now()
-	GS.farm["fruit_stall"]["fields"][1] = GS.now() - 1.0
-	check(not GS.harvest("fruit_stall", 1) and GS.field_state("fruit_stall", 1) == "ripe", "a full stock can't take a harvest")
-	check(absf(GS.farm_boost("fruit_stall") - 0.14) < 0.001, "a full stock gives the whole boost")
-	# Plots and lands
+	check(GS.land_stock("vegetable_stall") == 0 and GS.cash == before + 2 * unit and GS.farm_boost("vegetable_stall") == 0.0,
+			"selling stops when the stock runs out, and the boost is gone")
+	GS.farm_stock["vegetable_stall"] = {"stock": 10, "clock": GS.now()}
+	GS.farm_barn = {"egg": GS.barn_capacity()}
+	GS.farm_tiles[c0]["end"] = GS.now() - 1.0
+	check(not GS.harvest_tile(c0) and GS.tile_state(c0) == "ripe", "a full stock and a full barn take no harvest")
+	GS.farm_barn = {}
+	# Digging soil with the shovel
 	GS.cash = 1000
-	check(GS.plot_price("fruit_stall") == 40 and GS.plot_price("vegetable_stall") == 65, "a third plot costs 40, more for later lands")
-	check(GS.buy_plot("fruit_stall") and GS.plot_count("fruit_stall") == 3 and GS.cash == 960 and GS.stock_cap("fruit_stall") == 30,
-			"buying a plot adds a plot and stock room")
-	GS.cash = 100000
-	for i in 10:
-		GS.buy_plot("fruit_stall")
-	check(GS.plot_count("fruit_stall") == 6 and GS.plot_price("fruit_stall") == -1, "a land has at most 6 plots")
+	var barn_cell: Vector2i = GS.farm_item_cell("bld:barn")
+	var far := Vector2i(12, 8)
+	check(GS.farm_tile_buildable(far) and not GS.dig_soil(far), "new soil must touch the farm")
+	var beside := barn_cell + Vector2i(2, 0)
+	var price: int = GS.dig_price()
+	check(GS.dig_soil(beside) and GS.farm_tile_kind(beside) == "soil" and GS.cash == 1000 - price, "soil beside the barn can be dug for cash")
+	check(not GS.dig_soil(beside) and not GS.dig_soil(barn_cell), "not twice, and not under a building")
+	check(GS.dig_price() >= price, "each soil tile costs a little more")
+	var dug := 0
+	var x := beside.x + 1
+	while GS.soil_count() < GS.soil_cap() and x < 15:
+		if GS.dig_soil(Vector2i(x, beside.y)):
+			dug += 1
+		x += 1
+	check(GS.soil_count() == GS.soil_cap() and GS.soil_cap() == int(GS.rule("farm_soil_start", 12)), "farm level 1 allows 12 soil tiles")
+	check(not GS.dig_soil(Vector2i(beside.x, beside.y + 1)), "and no more until the next farm level")
+	GS.farm_level = 30
+	check(GS.soil_cap() == int(GS.rule("farm_soil_max", 150)), "at most 150 soil tiles, however high the farm level")
+	GS.farm_level = 1
+	# Paths and removing
+	var path_cell := Vector2i(beside.x, beside.y + 1)
+	check(GS.lay_path(path_cell) and GS.farm_tile_kind(path_cell) == "path" and GS.soil_count() == GS.soil_cap(), "paths don't count as soil")
+	var cash_then: int = GS.cash
+	check(GS.clear_tile(path_cell) and GS.farm_tile_kind(path_cell) == "" and GS.cash == cash_then - 1, "removing a path costs 1 cash")
+	cash_then = GS.cash
+	check(GS.clear_tile(beside) and GS.cash == cash_then - 3 and GS.soil_count() == GS.soil_cap() - 1, "removing soil costs 3 cash")
 	GS.cash = 0
-	check(not GS.plant("vegetable_stall", 0), "no cash, no planting")
-	check(not GS.land_open("butcher"), "the hen house waits for the Butcher")
-	GS.level = 6
-	GS.catch_up()
-	check(GS.land_open("butcher") and not GS.land_owned("butcher"), "at level 6 the hen house can be bought")
-	GS.cash = 149
-	check(not GS.buy_land("butcher"), "it costs 150 cash")
-	GS.cash = 150
-	check(GS.buy_land("butcher") and GS.land_owned("butcher") and GS.cash == 0, "bought for 150 cash")
+	check(not GS.plant_tile(soil[1], "carrot"), "no cash, no planting")
 	# Save and load
-	GS.farm["butcher"]["stock"] = 5
+	GS.farm_tiles[soil[1]] = {"t": "soil", "crop": "apple", "end": GS.now() + 500.0}
+	GS.farm_tiles[path_cell] = {"t": "path"}
+	GS.farm_stock["vegetable_stall"] = {"stock": 5, "clock": GS.now()}
 	GS.cash = 77
+	var tiles_before: int = GS.farm_tiles.size()
 	GS.save_game()
-	GS.farm = {}
+	GS.farm_tiles = {}
+	GS.farm_stock = {}
 	GS.cash = 0
 	check(GS.load_game(), "the save loads")
-	check(GS.cash == 77 and GS.land_stock("butcher") == 5 and GS.plot_count("fruit_stall") == 6 and GS.farm["fruit_stall"]["fields"].size() == 6,
-			"cash, lands, plots and stock come back")
+	check(GS.cash == 77 and GS.land_stock("vegetable_stall") == 5 and GS.farm_tiles.size() == tiles_before
+			and GS.tile_crop(soil[1]) == "apple" and GS.tile_state(soil[1]) == "growing" and GS.farm_tile_kind(path_cell) == "path",
+			"cash, soil, crops, paths and stock come back")
+	# An older save with lands of 2 x 2 fields becomes soil tiles and animal houses
+	var data := {"farm": {"fruit_stall": {"plots": 2, "stock": 7, "clock": GS.now(), "fields": [GS.now() + 60.0, 0.0], "spots": [[2, 7], [4, 7]]},
+			"butcher": {"plots": 1, "stock": 0, "fields": [0.0], "spots": [[10, 7]]}}}
+	GS.farm_tiles = {}
+	GS.farm_stock = {}
+	GS._from_old_farm(data["farm"])
+	check(GS.farm_tile_kind(Vector2i(2, 7)) == "soil" and GS.tile_crop(Vector2i(3, 8)) == "apple" and GS.tile_state(Vector2i(3, 8)) == "growing"
+			and GS.tile_crop(Vector2i(4, 7)) == "apple" and GS.land_stock("fruit_stall") == 7, "old fields become apple soil with their stock")
+	check(GS.farm_building_count("coop") >= 1, "and the old hen house becomes a chicken coop")
+	GS.load_game()
 	_test_farm_map()
 
 
 func _test_farm_map() -> void:
 	section("farm map")
 	var ids: Array = GS.farm_item_ids()
-	var expected := 0
-	for kind in GS.farm:
-		expected += 1 + GS.plot_count(kind)
-	expected += GS.farm_buildings.size()
-	check(ids.size() == expected and GS.farm_buildings.has("barn"), "every land has its stand and fields on the map, and the barn stands")
+	check(ids.size() == GS.farm_buildings.size() and ids.has("bld:barn"), "every building is on the map")
 	var all_placed := true
 	var no_overlap := true
 	for a in ids:
@@ -1331,58 +1359,36 @@ func _test_farm_map() -> void:
 		for b in ids:
 			if a != b and GS.farm_item_cell(b) != null and ra.intersects(GS.farm_item_rect(b)):
 				no_overlap = false
+		for y in range(ra.position.y, ra.end.y):
+			for x in range(ra.position.x, ra.end.x):
+				if GS.farm_tiles.has(Vector2i(x, y)):
+					no_overlap = false
 	check(all_placed, "all of them sit inside the map")
-	var on_lots := true
-	for a in ids:
-		if GS.farm_item_cell(a) != null and not GS.farm_is_lot(GS.farm_item_cell(a)):
-			on_lots = false
-	check(on_lots, "every field and building stands on a lot of the grid, never on a path")
-	check(not GS.farm_cell_free("fruit_stall:0", Vector2i(7, 3)) and not GS.farm_cell_free("fruit_stall:0", Vector2i(2, 5)), "paths stay free")
-	var snapped: Vector2i = GS.farm_nearest_lot(Vector2(6.8, 4.6))
-	check(GS.farm_is_lot(snapped) and Vector2(snapped).distance_to(Vector2(6.8, 4.6)) < 2.5, "a drop snaps to the nearest lot")
-	GS.farm_buildings["barn"]["cell"] = Vector2i(6, 4)   # an older save: the barn on the crossroad
-	GS._layout_farm()
-	check(GS.farm_is_lot(GS.farm_item_cell("bld:barn")), "a barn left on a path moves to a lot")
-	check(no_overlap, "and none stands on another")
-	check(GS.farm_item_size("fruit_stall:home") == Vector2i(2, 2) and GS.farm_item_size("fruit_stall:0") == Vector2i(2, 2), "stands and fields take 2 x 2 cells")
-	var spot: Vector2i = GS.farm_item_cell("fruit_stall:0")
-	var taken: Vector2i = GS.farm_item_cell("fruit_stall:1")
-	check(not GS.move_farm_item("fruit_stall:0", taken) and GS.farm_item_cell("fruit_stall:0") == spot, "a field can't move onto another")
-	check(not GS.move_farm_item("fruit_stall:0", Vector2i(-1, 0)), "or off the map")
-	var free_cell: Variant = null
-	for y in GS.farm_map_size().y - 1:
-		for x in GS.farm_map_size().x - 1:
-			if free_cell == null and GS.farm_cell_free("fruit_stall:0", Vector2i(x, y)) and Vector2i(x, y) != spot:
-				free_cell = Vector2i(x, y)
-	check(free_cell != null and GS.move_farm_item("fruit_stall:0", free_cell) and GS.farm_item_cell("fruit_stall:0") == free_cell,
-			"it moves to a free spot")
+	check(no_overlap, "none stands on another or on soil or a path")
+	check(GS.farm_item_size("bld:barn") == Vector2i(2, 2), "buildings take 2 x 2 cells")
+	var spot: Vector2i = GS.farm_item_cell("bld:barn")
+	var soil_cell: Vector2i = GS.farm_tiles.keys()[0]
+	check(not GS.move_farm_item("bld:barn", soil_cell) and GS.farm_item_cell("bld:barn") == spot, "a building can't move onto soil")
+	check(not GS.move_farm_item("bld:barn", Vector2i(-1, 0)), "or off the map")
+	var free_cell := Vector2i(10, 6)
+	check(GS.farm_cell_free("bld:barn", free_cell) and GS.move_farm_item("bld:barn", free_cell) and GS.farm_item_cell("bld:barn") == free_cell,
+			"it moves to any free place, no lots or fixed paths")
 	GS.save_game()
-	GS.farm = {}
-	check(GS.load_game() and GS.farm_item_cell("fruit_stall:0") == free_cell, "where things stand comes back after loading")
-	GS.cash = 1000
-	var before: int = GS.plot_count("vegetable_stall")
-	check(GS.buy_plot("vegetable_stall") and GS.farm_item_cell("vegetable_stall:%d" % before) != null, "a new field gets its own spot")
-	GS.farm["vegetable_stall"].erase("spots")
-	GS.farm["vegetable_stall"]["home"] = null
-	GS._layout_farm()
-	check(GS.farm_item_cell("vegetable_stall:home") != null and GS.farm_item_cell("vegetable_stall:0") != null,
-			"a farm from an older save gets laid out")
+	GS.farm_buildings = {}
+	check(GS.load_game() and GS.farm_item_cell("bld:barn") == free_cell, "where things stand comes back after loading")
+	GS.move_farm_item("bld:barn", spot)
 	# Areas: only the first is open; the next opens with cash at its farm level
 	check(GS.farm_area_open(0) and not GS.farm_area_open(1) and GS.farm_area_reachable(1), "the farm starts with one open area")
-	var outside: Vector2i = GS.farm_area_rect(1).position
-	for y in range(GS.farm_area_rect(1).position.y, GS.farm_area_rect(1).end.y):
-		for x in range(GS.farm_area_rect(1).position.x, GS.farm_area_rect(1).end.x):
-			var c := Vector2i(x, y)
-			if not GS.farm_is_lot(outside) and GS.farm_is_lot(c) and GS.farm_obstacle(c) == "" and GS.farm_obstacle(c + Vector2i(1, 0)) == "" \
-					and GS.farm_obstacle(c + Vector2i(0, 1)) == "" and GS.farm_obstacle(c + Vector2i(1, 1)) == "":
-				outside = c
-	check(not GS.farm_cell_free("fruit_stall:0", outside), "nothing goes on a locked area")
+	var outside: Vector2i = GS.farm_area_rect(1).position + Vector2i(3, 0)
+	while GS.farm_obstacle(outside) != "":
+		outside.x += 1
+	check(not GS.farm_tile_buildable(outside) and not GS.farm_cell_free("bld:barn", outside), "nothing goes on a locked area")
 	GS.farm_level = 1
 	GS.cash = 5000
 	check(not GS.open_farm_area(1), "an area waits for its farm level")
 	GS.farm_level = GS.farm_area_level(1)
 	check(GS.open_farm_area(1) and GS.farm_area_open(1) and GS.cash == 5000 - GS.farm_area_price(1), "then it opens for its cash")
-	check(GS.farm_cell_free("fruit_stall:0", outside) or GS.farm_item_cell("fruit_stall:0") == outside, "and things can go there")
+	check(GS.farm_tile_buildable(outside), "and soil can go there")
 	# Trees and rocks grow on the areas past the first, always in the same cells
 	var rock: Variant = null
 	var ar: Rect2i = GS.farm_area_rect(1)
@@ -1392,7 +1398,7 @@ func _test_farm_map() -> void:
 				rock = Vector2i(x, y)
 	check(rock != null and GS.farm_obstacle(GS.farm_area_rect(0).position + Vector2i(2, 2)) == "", "the second area has trees and rocks, the first none")
 	if rock != null:
-		check(not GS.farm_cell_free("fruit_stall:0", rock), "nothing goes where a tree or rock stands")
+		check(not GS.farm_tile_buildable(rock), "nothing goes where a tree or rock stands")
 		var kind: String = GS.farm_obstacle(rock)
 		var cash_then: int = GS.cash
 		check(GS.clear_farm_obstacle(rock) and GS.farm_obstacle(rock) == "" and GS.cash == cash_then - GS.farm_clear_price(kind),
@@ -1408,10 +1414,12 @@ func _test_farm_map() -> void:
 	var bolts_before: int = GS.bolts
 	GS.add_farm_xp(GS.farm_level_goal())
 	check(GS.farm_level == 2 and GS.energy == energy_before + 40 and GS.bolts == bolts_before + 4, "farm level 2 gives energy and bolts")
-	GS.farm["fruit_stall"]["stock"] = 0
-	GS.farm["fruit_stall"]["fields"][0] = GS.now() - 1.0
+	check(GS.soil_cap() == int(GS.rule("farm_soil_start", 12)) + int(GS.rule("farm_soil_step", 6)), "and room for 6 more soil tiles")
+	GS.farm_stock = {}
+	var c0: Vector2i = GS.farm_tiles.keys().filter(func(c): return GS.farm_tile_kind(c) == "soil")[0]
+	GS.farm_tiles[c0] = {"t": "soil", "crop": "carrot", "end": GS.now() - 1.0}
 	var xp_before: int = GS.farm_xp
-	GS.harvest("fruit_stall", 0)
+	GS.harvest_tile(c0)
 	check(GS.farm_xp > xp_before, "harvests bring farm XP")
 	GS.save_game()
 	GS.farm_areas = [0]
@@ -1423,37 +1431,71 @@ func _test_farm_production() -> void:
 	section("farm buildings")
 	GS.farm_level = 1
 	GS.cash = 5000
-	check(not GS.land_open("corn_field") and not GS.buy_farm_building("feed_mill"), "the corn field and feed mill wait for farm level 2")
+	check(not GS.buy_farm_building("feed_mill"), "the feed mill waits for farm level 2")
 	GS.farm_level = 5
-	check(GS.buy_land("corn_field") and GS.stock_cap("corn_field") == 0, "the corn field fills the barn, not a stall stock")
-	check(GS.plant("corn_field", 0), "corn is planted")
-	GS.farm["corn_field"]["fields"][0] = GS.now() - 1.0
+	check(GS.crop_unlocked("corn") and GS.crop_stall("corn") == "", "corn fills the barn, not a stall stock")
+	var c0: Vector2i = GS.farm_tiles.keys().filter(func(c): return GS.farm_tile_kind(c) == "soil")[0]
+	GS.farm_tiles[c0] = {"t": "soil", "crop": "", "end": 0.0}
+	check(GS.plant_tile(c0, "corn"), "corn is planted")
+	GS.farm_tiles[c0]["end"] = GS.now() - 1.0
 	var corn_before: int = GS.barn_count("corn")
-	check(GS.harvest("corn_field", 0) and GS.barn_count("corn") == corn_before + 3, "a corn harvest puts 3 corn in the barn")
-	check(GS.land_feed("butcher") == "", "before the feed mill, hens are planted with cash")
+	check(GS.harvest_tile(c0) and GS.barn_count("corn") == corn_before + 2, "a corn tile puts 2 corn in the barn")
 	check(GS.buy_farm_building("feed_mill") and GS.farm_item_cell("bld:feed_mill") != null, "the feed mill is built and placed")
-	check(GS.land_feed("butcher") == "chicken_feed" and GS.land_feed("dairy") == "cow_feed", "then hens and cows eat feed")
 	GS.farm_barn["corn"] = 2
 	check(GS.start_farm_job("feed_mill", 0) and GS.barn_count("corn") == 0 and GS.farm_job_state("feed_mill") == "working", "the mill takes 2 corn and starts")
 	check(not GS.start_farm_job("feed_mill", 0), "one job at a time")
 	GS.farm_buildings["feed_mill"]["job"]["end"] = GS.now() - 1.0
 	check(GS.farm_job_state("feed_mill") == "ready" and GS.collect_farm_job("feed_mill") and GS.barn_count("chicken_feed") == 2, "collecting puts 2 chicken feed in the barn")
-	GS.farm["butcher"]["fields"][0] = 0.0
-	check(GS.plant("butcher", 0) and GS.barn_count("chicken_feed") == 1, "feeding the hens takes one feed")
-	GS.farm["butcher"]["fields"][0] = GS.now() - 1.0
-	GS.farm["butcher"]["stock"] = 0
+	# Paths: a building with a path beside it works faster
+	var mill: Vector2i = GS.farm_item_cell("bld:feed_mill")
+	for c in GS.farm_tiles.keys():
+		if GS.farm_tile_kind(c) == "path":
+			GS.farm_tiles.erase(c)
+	check(not GS.farm_building_on_path("feed_mill"), "the mill has no path beside it yet")
+	GS.farm_tiles[mill + Vector2i(2, 0)] = {"t": "path"}
+	check(GS.farm_building_on_path("feed_mill"), "a path along its side counts")
+	GS.farm_barn["corn"] = 2
+	GS.start_farm_job("feed_mill", 0)
+	var secs: float = float(GS.farm_recipes("feed_mill")[0]["seconds"])
+	check(absf(float(GS.farm_buildings["feed_mill"]["job"]["end"]) - GS.now() - secs * float(GS.rule("farm_path_speed", 0.85))) < 2.0, "and the job is 15% faster")
+	GS.farm_buildings["feed_mill"]["job"] = {}
+	# Animal houses: more than one, fed with feed or cash, filling their stall's stock
+	GS.level = 6
+	GS.catch_up()
+	check(GS.buy_farm_building("coop") and GS.farm_building_count("coop") == 1, "a chicken coop is built")
+	var most: int = GS.farm_building_max("coop")
+	check(most > 1, "the farm can keep more than one coop")
+	for i in most:
+		GS.buy_farm_building("coop")
+	check(GS.farm_building_count("coop") == most and not GS.buy_farm_building("coop"), "up to the farm level's limit")
+	var coop := "coop#1"
+	check(GS.farm_buildings.has(coop) and GS.farm_is_animal_house(coop), "each coop has its own name")
+	check(GS.farm_feed(coop) == "chicken_feed" and GS.start_farm_job(coop, 0) and GS.barn_count("chicken_feed") == 1, "hens eat feed from the barn")
+	GS.farm_barn.erase("chicken_feed")
+	var cash_then: int = GS.cash
+	check(GS.start_farm_job("coop#2", 0) and GS.cash == cash_then - GS.farm_feed_cash("coop#2"), "with no feed they're fed with cash")
+	GS.farm_buildings[coop]["job"]["end"] = GS.now() - 1.0
+	GS.farm_stock = {}
 	var eggs: int = GS.barn_count("egg")
-	check(GS.harvest("butcher", 0) and GS.barn_count("egg") == eggs + 1 and GS.land_stock("butcher") > 0, "eggs fill the stall stock and one goes to the barn")
+	check(GS.collect_farm_job(coop) and GS.barn_count("egg") == eggs + 1 and GS.land_stock("butcher") > 0, "eggs fill the stall stock and one goes to the barn")
+	# Removing a building costs cash; the barn stays
+	var price: int = GS.remove_building_price(coop)
+	cash_then = GS.cash
+	check(GS.remove_farm_building(coop) and not GS.farm_buildings.has(coop) and GS.cash == cash_then - price, "a building can be removed for cash")
+	check(not GS.remove_farm_building("barn"), "the barn can't be removed")
+	check(GS.buy_farm_building("coop") and GS.farm_buildings.has("coop#1"), "and its place can take another")
 	check(GS.buy_farm_building("dairy_house") and GS.buy_farm_building("bakery"), "the dairy and bakery are built at farm level 5")
 	GS.farm_barn["flour"] = 2
 	GS.farm_barn["egg"] = 1
 	check(GS.start_farm_job("bakery", 0), "the bakery bakes bread from flour and an egg")
+	var at := Vector2i(12, 7)
+	check(GS.buy_farm_building("juice_maker", at) and GS.farm_item_cell("bld:juice_maker") == at, "a building can be bought onto a chosen free place")
 	# The barn fills up and grows
 	var cap: int = GS.barn_capacity()
 	GS.farm_barn["corn"] = cap
 	check(GS.barn_room() == 0, "the barn can fill up")
-	GS.farm["corn_field"]["fields"][0] = GS.now() - 1.0
-	check(not GS.harvest("corn_field", 0), "a full barn takes no more corn")
+	GS.farm_tiles[c0] = {"t": "soil", "crop": "corn", "end": GS.now() - 1.0}
+	check(not GS.harvest_tile(c0), "a full barn takes no more corn")
 	check(GS.upgrade_barn() and GS.barn_capacity() > cap, "an upgrade gives it more room")
 	GS.farm_barn = {}
 	# Orders
@@ -1461,15 +1503,16 @@ func _test_farm_production() -> void:
 	var order: Dictionary = GS.farm_orders[0]
 	check(not GS.deliver_farm_order(0), "an order waits until the barn has its goods")
 	GS.add_to_barn(order["want"])
-	var cash_then: int = GS.cash
+	cash_then = GS.cash
 	check(GS.deliver_farm_order(0) and GS.cash == cash_then + int(order["cash"]) and GS.farm_orders.size() == 3, "sending it pays cash and a new order comes")
 	check(GS.skip_farm_order(1) and not GS.farm_order_ready(1), "a skipped order is replaced after a wait")
 	GS.save_game()
 	GS.farm_buildings = {}
 	GS.farm_orders = []
 	GS.farm_barn = {}
-	check(GS.load_game() and GS.farm_building_built("bakery") and GS.farm_job_state("bakery") == "working" and GS.farm_orders.size() == 3,
-			"buildings, their jobs and the orders come back after loading")
+	check(GS.load_game() and GS.farm_building_built("bakery") and GS.farm_job_state("bakery") == "working" and GS.farm_orders.size() == 3
+			and GS.farm_building_count("coop") == most and GS.farm_job_state("coop#2") == "working",
+			"buildings, coops, their jobs and the orders come back after loading")
 
 
 func _test_renovations() -> void:
@@ -1844,45 +1887,105 @@ func _test_screen() -> void:
 		check(is_instance_valid(map) and _main._overlay == null, "the farm event opens the farm map on its own screen")
 		if is_instance_valid(map):
 			var view: Control = map.view
-			check(view.item_screen_rect("fruit_stall:0").size.x > 100.0, "its fields are drawn big enough to tap")
-			var cash_before: int = GS.cash
-			GS.farm["fruit_stall"]["fields"][0] = 0.0
-			await _tap_at(view, view.item_screen_rect("fruit_stall:0").get_center())
-			check(GS.field_state("fruit_stall", 0) == "growing" and GS.cash == cash_before - 1, "tapping an empty field plants it")
-			GS.farm["fruit_stall"]["fields"][0] = GS.now() - 1.0
-			await _tap_at(view, view.item_screen_rect("fruit_stall:0").get_center())
-			check(GS.field_state("fruit_stall", 0) == "empty" and GS.land_stock("fruit_stall") > 0, "tapping a ripe field harvests it")
-			await _tap_at(view, view.item_screen_rect("fruit_stall:home").get_center())
-			check(map.find_child("StandCard", true, false) != null, "tapping a stand shows its stock")
-			map._close_popup()
+			GS.cash = 500
+			var row: Array = [Vector2i(2, 3), Vector2i(3, 3), Vector2i(4, 3), Vector2i(5, 3)]
+			for c in row:
+				GS.farm_tiles[c] = {"t": "soil", "crop": "", "end": 0.0}
+			view.invalidate_ground()
+			var px := func(c: Vector2i) -> Vector2: return view.to_view(Vector2(c) + Vector2(0.5, 0.5))
+			check(view.cell > 100.0 and Rect2(Vector2.ZERO, view.size).has_point(px.call(row[0])), "soil tiles are on screen and big enough to tap")
+			await _tap_at(view, px.call(row[0]))
 			await get_tree().process_frame
-			var from: Vector2i = GS.farm_item_cell("fruit_stall:0")
-			var pan_before: Vector2 = view.pan
-			var a: Vector2 = view.global_position + view.item_screen_rect("fruit_stall:0").get_center()
-			await _mouse(a, true)
+			check(map.find_child("SeedsWindow", true, false) != null, "tapping empty soil offers seeds")
+			var plant: Control = map.find_child("Plant_carrot", true, false)
+			var cash_before: int = GS.cash
+			if plant:
+				await _tap(plant)
+				await get_tree().process_frame
+			var bar: Control = map.find_child("ModeBar", true, false)
+			check(GS.tile_state(row[0]) == "growing" and GS.cash == cash_before - GS.seed_price("carrot") and map.tool == "plant:carrot"
+					and bar != null and bar.visible, "picking carrots plants the tile and keeps the seeds in hand")
+			# one drag across the row plants the rest
+			var pa: Vector2 = view.global_position + px.call(row[1])
+			var pb: Vector2 = view.global_position + px.call(row[3])
+			await _mouse(pa, true)
+			for k in range(1, 11):
+				await _mouse(pa.lerp(pb, k / 10.0))
+			await _mouse(pb, false)
+			check(row.all(func(c): return GS.tile_state(c) == "growing" and GS.tile_crop(c) == "carrot"), "dragging over soil plants every tile it crosses")
+			map.set_tool("")
+			GS.compost_bags = 2
+			await _tap_at(view, px.call(row[0]))
+			await get_tree().process_frame
+			var use: Control = map.find_child("UseCompost", true, false)
+			check(map.find_child("CropWindow", true, false) != null and use != null, "tapping a growing crop shows its time and the compost")
+			var left_before: int = GS.tile_left(row[0])
+			if use:
+				await _tap(use)
+				await get_tree().process_frame
+			check(GS.compost_bags == 1 and GS.tile_left(row[0]) < left_before and map.tool == "compost", "compost halves its time and stays in hand")
+			map.set_tool("plant:carrot")
+			var done: Control = map.find_child("DoneButton", true, false)
+			if done:
+				await _tap(done)
+				await get_tree().process_frame
+			check(map.tool == "" and not bar.visible and map.find_child("Buttons", true, false).visible, "Done puts the seeds away")
+			for c in row:
+				GS.farm_tiles[c]["end"] = GS.now() - 1.0
+			GS.farm_stock = {}
+			await _tap_at(view, px.call(row[0]))
+			check(GS.tile_state(row[0]) == "empty" and map.tool == "harvest", "tapping a ripe crop harvests it and picks up the sickle")
+			pa = view.global_position + px.call(row[1])
+			await _mouse(pa, true)
+			for k in range(1, 11):
+				await _mouse(pa.lerp(pb, k / 10.0))
+			await _mouse(pb, false)
+			check(row.all(func(c): return GS.tile_state(c) == "empty") and GS.land_stock("vegetable_stall") > 0, "dragging the sickle harvests the rest")
+			map.set_tool("")
+			map.open_build()
+			await get_tree().process_frame
+			var dig: Control = map.find_child("Tool_dig", true, false)
+			check(dig != null and map.find_child("Tool_path", true, false) != null and map.find_child("Tool_remove", true, false) != null,
+					"Build offers the shovel, paths and the remover")
+			if dig:
+				await _tap(dig)
+				await get_tree().process_frame
+			var barn_cell: Vector2i = GS.farm_item_cell("bld:barn")
+			var new_soil := barn_cell + Vector2i(2, 1)
+			var soil_before: int = GS.soil_count()
+			await _tap_at(view, px.call(new_soil))
+			check(map.tool == "dig" and GS.farm_tile_kind(new_soil) == "soil" and GS.soil_count() == soil_before + 1, "the shovel digs soil where you tap")
+			map.set_tool("remove")
+			await _tap_at(view, px.call(new_soil))
+			check(GS.farm_tile_kind(new_soil) == "", "the remover takes it back to grass")
+			map.set_tool("")
+			await get_tree().process_frame
+			var from: Vector2i = barn_cell
+			pa = view.global_position + view.item_screen_rect("bld:barn").get_center()
+			await _mouse(pa, true)
 			for k in range(1, 7):
-				await _mouse(a + Vector2(-20.0 * k, 0))
-			await _mouse(a + Vector2(-120.0, 0), false)
-			check(GS.farm_item_cell("fruit_stall:0") == from, "a quick drag scrolls the map and doesn't move a field")
-			# find a free spot, hold the field to pick it up and drag it there
+				await _mouse(pa + Vector2(-20.0 * k, 0))
+			await _mouse(pa + Vector2(-120.0, 0), false)
+			check(GS.farm_item_cell("bld:barn") == from, "a quick drag scrolls the map and doesn't move the barn")
+			# find a free place, hold the barn to pick it up and drag it there
 			var target: Variant = null
 			for y in GS.farm_map_size().y - 1:
 				for x in GS.farm_map_size().x - 1:
 					var c := Vector2i(x, y)
-					if target == null and GS.farm_cell_free("fruit_stall:0", c) and c != from \
+					if target == null and GS.farm_cell_free("bld:barn", c) and c != from \
 							and view.to_view(Vector2(c)).distance_to(view.to_view(Vector2(from))) < 450.0:
 						target = c
-			check(target != null, "there is a free spot near the field")
+			check(target != null, "there is a free place near the barn")
 			if target != null:
-				var start: Vector2 = view.global_position + view.item_screen_rect("fruit_stall:0").get_center()
+				var start: Vector2 = view.global_position + view.item_screen_rect("bld:barn").get_center()
 				var end: Vector2 = start + view.to_view(Vector2(target)) - view.to_view(Vector2(from))
 				await _mouse(start, true)
 				await get_tree().create_timer(0.6).timeout
-				check(map.move_mode, "holding a field picks it up")
+				check(map.move_mode, "holding a building picks it up")
 				for k in range(1, 9):
 					await _mouse(start.lerp(end, k / 8.0))
 				await _mouse(end, false)
-				check(GS.farm_item_cell("fruit_stall:0") == target and not map.move_mode, "and it drops on a free spot")
+				check(GS.farm_item_cell("bld:barn") == target and not map.move_mode, "and it drops on a free place")
 			var opened := 0
 			for pair in [["BuildButton", "BuildWindow"], ["BarnButton", "BarnWindow"]]:
 				var b: Control = map.find_child(pair[0], true, false)
@@ -1896,7 +1999,7 @@ func _test_screen() -> void:
 			check(opened == 2, "Build and Barn open their windows on the farm, not over the kitchen")
 			map.open_build()
 			await get_tree().process_frame
-			check(map.find_child("Field_fruit_stall", true, false) != null or GS.plot_price("fruit_stall") < 0, "Build offers another field")
+			check(map.find_child("Building_feed_mill", true, false) != null or GS.farm_level < 2, "Build lists the buildings")
 			map._close_popup()
 			var locked := -1
 			for area_i in GS.farm_area_count():
@@ -1986,13 +2089,8 @@ func _test_screen() -> void:
 	GS.catch_up()
 	_main._show_farm()
 	await get_tree().process_frame
-	var orchard: Control = _main._farm_lands.get("fruit_stall")
-	check(orchard != null and _main._farm_lands.has("vegetable_stall"), "the farm shows the orchard and the vegetable field")
-	if orchard:
-		orchard.press_plot(0)
-		await get_tree().process_frame
-		check(GS.field_state("fruit_stall", 0) == "growing", "tapping an empty plot plants it")
-	GS.farm = {}
+	check(_has_title("Farm") and _main._overlay.find_child("MapButton", true, false) != null, "the farm panel leads to the farm map")
+	GS.farm_tiles = {}
 	GS.cash = 0
 	GS.level = 1
 	_main._show_local_market()

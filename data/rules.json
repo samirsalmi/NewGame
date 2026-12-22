@@ -38,7 +38,7 @@
     100
   ],
   "compost_dish_points": 40,
-  "compost_bag_price": 20,
+  "compost_speed": 0.5,
   "start_stalls": [
     "fruit_stall",
     "vegetable_stall"
@@ -277,256 +277,7 @@
   "farm_level_energy": 20,
   "farm_level_bolts": 2,
   "farm_start_cash": 30,
-  "farm_start_plots": 2,
-  "farm_max_plots": 6,
-  "farm_plot_cash": [
-    40,
-    120,
-    300,
-    800
-  ],
-  "farm_kind_step": 0.6,
-  "farm_stock_per_plot": 10,
   "farm_boost_per_plot": 0.07,
-  "farm_lands": [
-    {
-      "kind": "fruit_stall",
-      "name": "Orchard",
-      "crop": "apple",
-      "ground": "grass",
-      "grow_seconds": 1200,
-      "seed_cash": 1,
-      "unit_cash": 6,
-      "sell_seconds": 2880,
-      "land_cash": 0,
-      "art": {
-        "empty": "farm/fields/empty",
-        "grow": [
-          "farm/fields/seeds",
-          "farm/fields/apple_young"
-        ],
-        "ripe": "farm/fields/apple_ripe",
-        "home": "farm/build/juice_press"
-      },
-      "art_old": {
-        "empty": "farm/plots/soil_empty",
-        "grow": [
-          "farm/plots/soil_seeds",
-          "farm/crops/orchard/sapling",
-          "farm/crops/orchard/sapling"
-        ],
-        "ripe": "farm/crops/orchard/tree_ripe"
-      },
-      "yield": 6
-    },
-    {
-      "kind": "vegetable_stall",
-      "name": "Vegetable field",
-      "crop": "carrot",
-      "ground": "soil",
-      "grow_seconds": 600,
-      "seed_cash": 1,
-      "unit_cash": 5,
-      "sell_seconds": 2880,
-      "land_cash": 0,
-      "art": {
-        "empty": "farm/fields/empty",
-        "grow": [
-          "farm/fields/seeds",
-          "farm/fields/carrot_sprout"
-        ],
-        "ripe": "farm/fields/carrot_ripe",
-        "home": "farm/build/market_stall"
-      },
-      "art_old": {
-        "empty": "farm/plots/soil_empty",
-        "grow": [
-          "farm/plots/soil_seeds",
-          "farm/plots/soil_sprout",
-          "farm/plots/soil_young"
-        ],
-        "ripe": "farm/crops/carrot/4_ripe",
-        "decor": "farm/scarecrow"
-      },
-      "yield": 5
-    },
-    {
-      "kind": "corn_field",
-      "name": "Corn field",
-      "crop": "corn",
-      "ground": "soil",
-      "barn_only": true,
-      "farm_level": 2,
-      "grow_seconds": 480,
-      "seed_cash": 1,
-      "unit_cash": 0,
-      "sell_seconds": 60,
-      "land_cash": 40,
-      "barn_yield": 3,
-      "art": {
-        "empty": "farm/fields/empty",
-        "grow": [
-          "farm/fields/seeds",
-          "farm/fields/corn_sprout"
-        ],
-        "ripe": "farm/fields/corn_ripe",
-        "home": "farm/build/barn"
-      }
-    },
-    {
-      "kind": "butcher",
-      "name": "Hen house",
-      "crop": "egg",
-      "ground": "grass",
-      "grow_seconds": 1800,
-      "seed_cash": 3,
-      "unit_cash": 10,
-      "sell_seconds": 2880,
-      "land_cash": 150,
-      "art": {
-        "empty": "farm/build/coop",
-        "grow": [
-          "farm/build/coop"
-        ],
-        "ripe": "farm/build/coop",
-        "ripe_item": true,
-        "home": "farm/build/coop_2",
-        "animal": "chicken"
-      },
-      "art_old": {
-        "empty": "farm/plots/soil_empty",
-        "grow": [
-          "farm/animals/hen_nest"
-        ],
-        "ripe": "farm/animals/hen_nest",
-        "ripe_item": true,
-        "decor": "farm/buildings/hen_house"
-      },
-      "feed": "chicken_feed",
-      "yield": 5
-    },
-    {
-      "kind": "dairy",
-      "name": "Cow pasture",
-      "crop": "milk",
-      "ground": "grass",
-      "grow_seconds": 3600,
-      "seed_cash": 4,
-      "unit_cash": 16,
-      "sell_seconds": 2880,
-      "land_cash": 400,
-      "art": {
-        "empty": "farm/build/cow_barn",
-        "grow": [
-          "farm/build/cow_barn"
-        ],
-        "ripe": "farm/build/cow_barn",
-        "ripe_item": true,
-        "home": "farm/build/cow_barn_2",
-        "animal": "cow"
-      },
-      "art_old": {
-        "empty": "farm/plots/soil_empty",
-        "grow": [
-          "farm/animals/cow"
-        ],
-        "ripe": "farm/animals/cow",
-        "ripe_item": true,
-        "decor": "farm/buildings/red_barn"
-      },
-      "feed": "cow_feed",
-      "yield": 5
-    },
-    {
-      "kind": "grocer",
-      "name": "Wheat field",
-      "crop": "flour",
-      "ground": "soil",
-      "grow_seconds": 2700,
-      "seed_cash": 6,
-      "unit_cash": 20,
-      "sell_seconds": 2880,
-      "land_cash": 900,
-      "art": {
-        "empty": "farm/fields/empty",
-        "grow": [
-          "farm/fields/seeds",
-          "farm/fields/wheat_sprout"
-        ],
-        "ripe": "farm/fields/wheat_ripe",
-        "home": "farm/build/windmill"
-      },
-      "art_old": {
-        "empty": "farm/plots/soil_empty",
-        "grow": [
-          "farm/plots/soil_seeds",
-          "farm/crops/wheat_field/sprouts",
-          "farm/crops/wheat_field/sprouts"
-        ],
-        "ripe": "farm/crops/wheat_field/ripe"
-      },
-      "yield": 5
-    },
-    {
-      "kind": "fishmonger",
-      "name": "Fish pond",
-      "crop": "sardine",
-      "ground": "water",
-      "grow_seconds": 5400,
-      "seed_cash": 10,
-      "unit_cash": 30,
-      "sell_seconds": 2880,
-      "land_cash": 2000,
-      "art": {
-        "empty": "farm/build/fish_pond",
-        "grow": [
-          "farm/build/fish_pond"
-        ],
-        "ripe": "farm/build/fish_pond",
-        "ripe_item": true,
-        "home": "farm/build/well"
-      },
-      "art_old": {
-        "empty": "farm/buildings/fish_pond",
-        "grow": [
-          "farm/buildings/fish_pond"
-        ],
-        "ripe": "farm/buildings/fish_pond",
-        "ripe_item": true
-      },
-      "yield": 5
-    },
-    {
-      "kind": "cafe",
-      "name": "Coffee garden",
-      "crop": "coffee_beans",
-      "ground": "grass",
-      "grow_seconds": 7200,
-      "seed_cash": 12,
-      "unit_cash": 40,
-      "sell_seconds": 2880,
-      "land_cash": 3500,
-      "art": {
-        "empty": "farm/fields/empty",
-        "grow": [
-          "farm/fields/seeds",
-          "farm/fields/coffee_sprout"
-        ],
-        "ripe": "farm/fields/coffee_ripe",
-        "home": "farm/build/bakery"
-      },
-      "art_old": {
-        "empty": "farm/plots/soil_empty",
-        "grow": [
-          "farm/plots/soil_seeds",
-          "farm/plots/soil_sprout",
-          "farm/crops/orchard/sapling"
-        ],
-        "ripe": "farm/crops/coffee/bush_ripe"
-      },
-      "yield": 5
-    }
-  ],
   "restaurants": [
     {
       "id": "algiers_cafe",
@@ -692,6 +443,26 @@
       "name": "Apple juice",
       "icon": "farm/goods/apple_juice",
       "value": 14
+    },
+    "tomato": {
+      "name": "Tomato",
+      "item": "tomato",
+      "value": 3
+    },
+    "strawberry": {
+      "name": "Strawberry",
+      "item": "strawberry",
+      "value": 4
+    },
+    "orange": {
+      "name": "Orange",
+      "item": "orange",
+      "value": 5
+    },
+    "sunflower": {
+      "name": "Sunflower",
+      "icon": "farm/fields/sunflower_ripe_plants",
+      "value": 5
     }
   },
   "farm_buildings": [
@@ -793,6 +564,50 @@
           "seconds": 1800
         }
       ]
+    },
+    {
+      "id": "coop",
+      "name": "Chicken coop",
+      "art": "farm/build/coop",
+      "level": 1,
+      "cash": 150,
+      "animal": "chicken",
+      "stall": "butcher",
+      "good": "egg",
+      "feed": "chicken_feed",
+      "feed_cash": 3,
+      "seconds": 1800,
+      "yield": 5,
+      "many": true
+    },
+    {
+      "id": "cow_barn",
+      "name": "Cow barn",
+      "art": "farm/build/cow_barn",
+      "level": 1,
+      "cash": 400,
+      "animal": "cow",
+      "stall": "dairy",
+      "good": "milk",
+      "feed": "cow_feed",
+      "feed_cash": 5,
+      "seconds": 3600,
+      "yield": 5,
+      "many": true
+    },
+    {
+      "id": "fish_pond",
+      "name": "Fish pond",
+      "art": "farm/build/fish_pond",
+      "level": 1,
+      "cash": 900,
+      "stall": "fishmonger",
+      "good": "sardine",
+      "feed": "",
+      "feed_cash": 10,
+      "seconds": 5400,
+      "yield": 5,
+      "many": true
     }
   ],
   "farm_barn_capacity": 50,
@@ -814,5 +629,150 @@
     "per_level": 1,
     "every_5th_level": 2,
     "from_level": 2
-  }
+  },
+  "farm_crops": {
+    "carrot": {
+      "name": "Carrots",
+      "stall": "vegetable_stall",
+      "good": "carrot",
+      "grow_seconds": 600,
+      "seed_cash": 1,
+      "yield": 2,
+      "level": 1,
+      "art": {
+        "seeds": "farm/fields/seeds",
+        "sprout": "farm/fields/carrot_sprout",
+        "ripe": "farm/fields/carrot_ripe"
+      }
+    },
+    "apple": {
+      "name": "Apple trees",
+      "stall": "fruit_stall",
+      "good": "apple",
+      "grow_seconds": 1200,
+      "seed_cash": 2,
+      "yield": 2,
+      "level": 1,
+      "art": {
+        "seeds": "farm/fields/seeds",
+        "sprout": "farm/fields/apple_young",
+        "ripe": "farm/fields/apple_ripe"
+      }
+    },
+    "corn": {
+      "name": "Corn",
+      "stall": "",
+      "good": "corn",
+      "grow_seconds": 480,
+      "seed_cash": 1,
+      "yield": 2,
+      "level": 2,
+      "art": {
+        "seeds": "farm/fields/seeds",
+        "sprout": "farm/fields/corn_sprout",
+        "ripe": "farm/fields/corn_ripe"
+      }
+    },
+    "wheat": {
+      "name": "Wheat",
+      "stall": "grocer",
+      "good": "flour",
+      "grow_seconds": 2700,
+      "seed_cash": 3,
+      "yield": 2,
+      "level": 2,
+      "art": {
+        "seeds": "farm/fields/seeds",
+        "sprout": "farm/fields/wheat_sprout",
+        "ripe": "farm/fields/wheat_ripe"
+      }
+    },
+    "tomato": {
+      "name": "Tomatoes",
+      "stall": "",
+      "good": "tomato",
+      "grow_seconds": 900,
+      "seed_cash": 2,
+      "yield": 2,
+      "level": 3,
+      "art": {
+        "seeds": "farm/fields/seeds",
+        "sprout": "farm/fields/tomato_sprout",
+        "ripe": "farm/fields/tomato_ripe"
+      }
+    },
+    "coffee": {
+      "name": "Coffee",
+      "stall": "cafe",
+      "good": "coffee_beans",
+      "grow_seconds": 7200,
+      "seed_cash": 6,
+      "yield": 2,
+      "level": 4,
+      "art": {
+        "seeds": "farm/fields/seeds",
+        "sprout": "farm/fields/coffee_sprout",
+        "ripe": "farm/fields/coffee_ripe"
+      }
+    },
+    "strawberry": {
+      "name": "Strawberries",
+      "stall": "",
+      "good": "strawberry",
+      "grow_seconds": 1500,
+      "seed_cash": 2,
+      "yield": 2,
+      "level": 4,
+      "art": {
+        "seeds": "farm/fields/seeds",
+        "sprout": "farm/fields/strawberry_sprout",
+        "ripe": "farm/fields/strawberry_ripe"
+      }
+    },
+    "orange": {
+      "name": "Orange trees",
+      "stall": "",
+      "good": "orange",
+      "grow_seconds": 2400,
+      "seed_cash": 3,
+      "yield": 2,
+      "level": 5,
+      "art": {
+        "seeds": "farm/fields/seeds",
+        "sprout": "farm/fields/orange_young",
+        "ripe": "farm/fields/orange_ripe"
+      }
+    },
+    "sunflower": {
+      "name": "Sunflowers",
+      "stall": "",
+      "good": "sunflower",
+      "grow_seconds": 1800,
+      "seed_cash": 2,
+      "yield": 2,
+      "level": 6,
+      "art": {
+        "seeds": "farm/fields/seeds",
+        "sprout": "farm/fields/sunflower_sprout",
+        "ripe": "farm/fields/sunflower_ripe"
+      }
+    }
+  },
+  "farm_stall_cash": {
+    "fruit_stall": 6,
+    "vegetable_stall": 5,
+    "butcher": 10,
+    "dairy": 16,
+    "grocer": 20,
+    "fishmonger": 30,
+    "cafe": 40
+  },
+  "farm_sell_seconds": 2880,
+  "farm_soil_start": 12,
+  "farm_soil_step": 6,
+  "farm_soil_max": 150,
+  "farm_free_soil": 8,
+  "farm_path_cash": 1,
+  "farm_path_max": 300,
+  "farm_path_speed": 0.85
 }

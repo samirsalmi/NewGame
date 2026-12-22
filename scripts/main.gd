@@ -84,7 +84,6 @@ var _organize_glow: Control
 var _guide: Control             # the first-sale guide, while it runs
 var _market_fresh: Array = []   # stalls placed since the market was last open: they drop in
 var _market_areas: Dictionary = {}   # stall kind -> its MarketArea while the market is open
-var _farm_lands: Dictionary = {}     # stall kind -> its FarmLand while the farm is open
 var _events: Array = []               # the farm, market and renovation cards left of the orders
 var _events_tab: Control              # the gold tab that brings the events into view
 # The orders row is two pages, the orders and the events. Each scrolls freely
@@ -165,7 +164,6 @@ func _ready() -> void:
 	GameState.merged.connect(func(i: int):
 		_cells[i].squash()
 		_select(i))
-	GameState.compost_sold.connect(_on_compost_sold)
 	GameState.item_added.connect(func(i: int): _cells[i].pop())
 	GameState.served.connect(_on_served)
 	GameState.seat_left.connect(_shift_cards)
@@ -1130,12 +1128,6 @@ func _confetti() -> void:
 		tween.chain().tween_callback(bit.queue_free)
 
 
-func _on_compost_sold(bags: int, coins: int) -> void:
-	var at := _bin.get_global_rect().get_center()
-	_fly_coins(at, clampi(2 + bags * 2, 3, 8))
-	_float_text("+%d" % coins, at + Vector2(0, -60), UiKit.SUN)
-
-
 ## First tap selects an item (details in the info strip); a second tap on it
 ## opens its full card.
 func _on_cell_tapped(index: int) -> void:
@@ -1980,9 +1972,7 @@ func _ask_store_stall(uid: int) -> void:
 
 # --- The farm ------------------------------------------------------------------
 
-## The farm: a land per stall kind, each with plots to plant and harvest by
-## hand and a stock crate that sells for cash over time. The fuller a land's
-## stock, the faster its stall kind refills. Opens from the market.
+## The farm's small panel: its cash, and the way to the farm map (or when the farm opens).
 func _show_farm() -> void:
 	GameState.catch_up()
 	_remember(func(): _show_farm())
@@ -2010,7 +2000,6 @@ func _show_farm() -> void:
 		map.name = "MapButton"
 		top.add_child(map)
 	body.add_child(top)
-	_farm_lands = {}
 	if not GameState.farm_open():
 		var row := HBoxContainer.new()
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -2018,79 +2007,7 @@ func _show_farm() -> void:
 		row.add_child(_title("Farm", 36, SOFT, false))
 		row.add_child(Picto.row(["lock", "level:%d" % int(GameState.rule("farm_unlock_level", 3))], 64.0, SOFT))
 		body.add_child(_card(row, 24))
-	else:
-		for kind in GameState.land_kinds():
-			if GameState.land_data(kind).get("barn_only", false):
-				continue   # fields that fill the barn live on the farm map only
-			if not GameState.land_open(kind):
-				body.add_child(_locked_land(kind))
-				break   # only the next land to open is shown
-			body.add_child(_farm_land_card(kind) if GameState.land_owned(kind) else _buy_land_card(kind))
 	_open_panel("Farm", body)
-
-
-func _farm_land_card(kind: String) -> Control:
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 10)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 12)
-	var name := _title(str(GameState.land_data(kind)["name"]), 36, BROWN, false)
-	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(name)
-	# The boost it gives its stall kind right now
-	var boost := Picto.row(["stall:" + kind, "clock", "t:-%d%%" % int(round(GameState.farm_boost(kind) * 100.0))], 48.0, Color("2f6b2f"))
-	boost.name = "Boost_" + kind
-	head.add_child(boost)
-	column.add_child(head)
-	var land := FarmLandScript.new()
-	land.name = "Land_" + kind
-	land.setup(kind, PANEL_WIDTH - 240.0)
-	_farm_lands[kind] = land
-	column.add_child(land)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_END
-	row.add_theme_constant_override("separation", 16)
-	var price := GameState.plot_price(kind)
-	if price >= 0:
-		row.add_child(_title("+1 plot", 30, BROWN, false))
-		var buy := _cash_button(price, func():
-			if GameState.buy_plot(kind):
-				_rebuild_farm())
-		buy.name = "Plot_" + kind
-		row.add_child(buy)
-	else:
-		row.add_child(_title("Top level", 30, GOLD, false))
-	column.add_child(row)
-	return _card(column, 20)
-
-
-func _buy_land_card(kind: String) -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 20)
-	var data := GameState.land_data(kind)
-	row.add_child(Picto.row([str(data["crop"])], 110.0, BROWN))
-	var name := _title(str(data["name"]), 36, BROWN, false)
-	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(name)
-	var buy := _cash_button(GameState.land_price(kind), func():
-		if GameState.buy_land(kind):
-			_rebuild_farm())
-	buy.name = "Land_buy_" + kind
-	row.add_child(buy)
-	return _card(row, 20)
-
-
-func _locked_land(kind: String) -> Control:
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 20)
-	row.add_child(Picto.row(["shadow:" + str(GameState.land_data(kind)["crop"])], 100.0, BROWN))
-	var words := VBoxContainer.new()
-	words.alignment = BoxContainer.ALIGNMENT_CENTER
-	words.add_child(_title("New land", 34, SOFT, false))
-	words.add_child(Picto.row(["lock", "level:%d" % int(GameData.shops[kind]["unlock_level"])], 60.0, SOFT))
-	row.add_child(words)
-	return _card(row, 20)
 
 
 func _rebuild_farm() -> void:

@@ -57,7 +57,6 @@ func _ready() -> void:
 	GameState.leveled_up.connect(func(_level: int, _unlocks: Array, _c: int, _e: int, _b: int): play("level_up"))
 	GameState.composted.connect(_on_composted)
 	GameState.gained.connect(_on_gained)
-	GameState.compost_sold.connect(func(_bags: int, _coins: int): play("coins"))
 	GameState.built.connect(func(_what: String): play("collect"))
 	get_tree().node_added.connect(_on_node_added)
 	_note_finished_stations()

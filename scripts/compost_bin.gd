@@ -1,7 +1,7 @@
 extends PanelContainer
 ## The compost bin in the dock below the board. Drag items you don't need onto
 ## it: each fills the bar, higher tiers more, and a full bar makes a bag of
-## compost. Tap the bin to sell the bags (until the farm is built). The bin
+## compost, which goes to the farm to speed up crops. The bin
 ## shows empty art while it holds nothing and full art otherwise.
 
 const UiKit := preload("res://scripts/ui_kit.gd")
@@ -89,7 +89,7 @@ func refresh() -> void:
 	var holding := GameState.compost_fill > 0 or GameState.compost_bags > 0
 	_picture.texture = _full_tex if holding else _empty_tex
 	_badge.set_text(str(GameState.compost_bags) if GameState.compost_bags > 0 else "")
-	_hint.text = "Tap to sell" if GameState.compost_bags > 0 else "Drop items here"
+	_hint.text = "For the farm" if GameState.compost_bags > 0 else "Drop items here"
 
 
 func _on_composted(_bags_made: int) -> void:
@@ -114,7 +114,7 @@ func _gui_input(event: InputEvent) -> void:
 		if event.pressed:
 			_press_position = event.position
 		elif event.position.distance_to(_press_position) < TAP_DISTANCE:
-			GameState.sell_compost()
+			GameState.tap_compost_bin()
 
 
 func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
