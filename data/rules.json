@@ -148,8 +148,8 @@
   ],
   "energy_pack_bolts": 50,
   "batch_orders_start": 3,
-  "batch_orders_every": 6,
-  "batch_orders_max": 10,
+  "batch_orders_every": 8,
+  "batch_orders_max": 8,
   "batch_dish_share": {
     "start": 0.34,
     "per_level": 0.06,

@@ -48,7 +48,7 @@ Vegetable soup | Soup vegetables + Parsley | 1 | 4 | 20 s | 54
 Omelette | Egg + Onion + Parsley | 1 | 6 | 20 s | 27
 Chicken soup | Soup vegetables + Chicken breast + Parsley | 1 | 7 | 45 s | 160
 Mashed potatoes | Potato + Butter + Milk | 1 | 13 | 20 s | 105
-Beef stew | Soup vegetables + Beef ribs + Rosemary | 1 | 15 | 7 min | 820
+Beef stew | Soup vegetables + Beef ribs + Rosemary | 1 | 15 | 4 min | 820
 Shakshuka | Egg + Tomato + Bell pepper + Onion | 1 | 16 | 4 min 27 s | 735
 Pumpkin soup | Pumpkin + Onion + Cream | 1 | 24 | 1 min 30 s | 290
 Pancakes | Pancake batter + Butter | 1 | 25 | 30 s | 120
@@ -74,7 +74,7 @@ Chicken skewers | Chicken breast + Skewer vegetables + Garlic | 1 | 30 | 7 min |
 Chicken tacos | Tortilla + Chicken breast + Salsa mix | 1 | 31 | 3 min 42 s | 637
 Grilled sardines | Sardine + Lemon + Parsley | 1 | 42 | 1 min | 82
 Chicken burger | Burger bun + Chicken breast + Burger toppings | 2 | 45 | 1 min 37 s | 339
-Grilled vegetables | Skewer vegetables + Olive oil | 1 | 46 | 15 min | 1,130
+Grilled vegetables | Skewer vegetables + Olive oil | 1 | 47 | 8 min | 1,130
 Herb steak | Sirloin steak + Rosemary + Black pepper + Potato wedges | 3 | 69 | 45 min | 2,950
 BBQ beef ribs | Beef ribs + Honey + Garlic + Black pepper | 3 | 76 | 30 min | 1,850
 Grilled sea bass | Sea bass + Lemon + Parsley + Olive oil | 3 | 79 | 15 min | 1,420
@@ -116,8 +116,8 @@ Roast potatoes | Potato wedges + Rosemary + Salt | 1 | 39 | 2 min | 105
 Bread loaf | Bread dough | 1 | 40 | 2 min | 28
 Roast chicken | Whole chicken + Soup vegetables + Rosemary + Garlic | 1 | 43 | 5 min | 455
 Creme caramel | Custard + Caramel | 1 | 46 | 59 s | 230
-Margherita pizza | Bread dough + Tomato + Mozzarella + Basil | 2 | 48 | 10 min | 615
-Lasagne | Pasta + Beef mince + Tomato + Ricotta | 2 | 54 | 15 min | 900
+Margherita pizza | Bread dough + Tomato + Mozzarella + Basil | 2 | 48 | 7 min | 615
+Lasagne | Pasta + Beef mince + Tomato + Ricotta | 2 | 54 | 8 min | 900
 Butter cookies | Cookie dough | 1 | 58 | 2 min | 140
 Cinnamon rolls | Bread dough + Cinnamon + Sugar | 2 | 61 | 2 min | 165
 Apple pie | Cookie dough + Apple + Cinnamon | 2 | 72 | 3 min | 295

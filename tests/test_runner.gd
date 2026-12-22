@@ -374,8 +374,8 @@ func _test_stalls() -> void:
 
 func _test_batches() -> void:
 	section("orders per level")
-	check(GS.batch_size(1) == 3 and GS.batch_size(6) == 3 and GS.batch_size(7) == 4 and GS.batch_size(43) == 10 and GS.batch_size(90) == 10,
-			"3 orders at level 1, one more every 6 levels, 10 at most")
+	check(GS.batch_size(1) == 3 and GS.batch_size(8) == 3 and GS.batch_size(9) == 4 and GS.batch_size(41) == 8 and GS.batch_size(90) == 8,
+			"3 orders at level 1, one more every 8 levels, 8 at most")
 	fresh(1)
 	GS._new_batch()
 	check(GS.batch.size() == 3, "level 1 has 3 orders")
@@ -1062,6 +1062,12 @@ func _test_helper_focus() -> void:
 			if chains.has("nuts"):
 				nut_orders += 1
 	check(nut_orders * 100 >= orders * 5, "at level 30 at least 5%% of the level's orders use nuts (%d of %d)" % [nut_orders, orders])
+	# The energy bar grows with the level, and a level has at most 8 orders.
+	fresh(1)
+	check(GS.energy_cap() == 240, "the energy bar holds 240 at level 1")
+	GS.level = 41
+	check(GS.energy_cap() == 400, "and 400 at level 41")
+	check(GS.batch_size(60) == 8 and GS.batch_size(9) == 4, "a level has at most 8 orders, one more every 8 levels")
 	# One level 2 and two level 1 stations make exactly one level 3.
 	fresh(1)
 	GS.machines.clear()

@@ -559,7 +559,7 @@ func _seat_ready(i: int) -> bool:
 func catch_up() -> void:
 	var dirty := false
 	var interval := float(GameData.settings.get("minutes_per_energy", 2)) * 60.0
-	var cap := int(GameData.settings.get("energy_cap", 100))
+	var cap := energy_cap()
 	var t := now()
 	if energy >= cap:
 		energy_clock = t
@@ -589,8 +589,10 @@ func seconds_to_next_energy() -> int:
 	return maxi(0, int(ceil(energy_clock + interval - now())))
 
 
+## The energy bar's top: 240, and 4 more for each level, so later levels
+## (which need more taps) start from a bigger refill.
 func energy_cap() -> int:
-	return int(GameData.settings.get("energy_cap", 100))
+	return int(GameData.settings.get("energy_cap", 100)) + int(GameData.settings.get("energy_cap_per_level", 0)) * (level - 1)
 
 
 func _today() -> String:
