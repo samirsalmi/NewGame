@@ -1667,13 +1667,6 @@ func _show_local_market(celebrate := "") -> void:
 	_remember(func(): _show_local_market())
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 18)
-	var top := HBoxContainer.new()
-	top.alignment = BoxContainer.ALIGNMENT_END
-	top.add_theme_constant_override("separation", 16)
-	var shop := _merge_button(func(): _go(_show_shop), "Shop")
-	shop.name = "ShopButton"
-	top.add_child(shop)
-	body.add_child(top)
 	_market_areas = {}
 	for kind in GameData.shop_order:
 		if not GameState.market_area_open(kind):
@@ -1813,9 +1806,6 @@ func _show_farm() -> void:
 		var map := _merge_button(func(): _open_farm_map(), "Map")
 		map.name = "MapButton"
 		top.add_child(map)
-	var market := _merge_button(func(): _show_local_market(), "Market")
-	market.name = "MarketButton"
-	top.add_child(market)
 	body.add_child(top)
 	_farm_lands = {}
 	if not GameState.farm_open():
@@ -1929,12 +1919,6 @@ func _show_world() -> void:
 	_remember(func(): _show_world())
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 18)
-	var top := HBoxContainer.new()
-	top.alignment = BoxContainer.ALIGNMENT_END
-	var market := _merge_button(func(): _show_local_market(), "Market")
-	market.name = "MarketButton"
-	top.add_child(market)
-	body.add_child(top)
 	for id in GameState.restaurant_ids():
 		body.add_child(_restaurant_card(id))
 	_open_panel("World", body)

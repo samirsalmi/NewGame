@@ -1647,7 +1647,8 @@ func _test_screen() -> void:
 	if true:
 		await _tap(_main._events[2])
 		await get_tree().process_frame
-		check(_has_title("World"), "the renovation event opens the world")
+		check(_has_title("World") and _main._overlay.find_child("MarketButton", true, false) == null,
+				"the renovation event opens the world, with no button to another event")
 		var open_cafe: Button = _main._overlay.find_child("Open_algiers_cafe", true, false)
 		check(open_cafe != null, "the café can be opened at level 3")
 		if open_cafe:
@@ -1691,12 +1692,13 @@ func _test_screen() -> void:
 	GS.level = 1
 	_main._show_local_market()
 	await get_tree().process_frame
-	var shop_button: Button = _main._overlay.find_child("ShopButton", true, false)
-	check(shop_button != null, "the market has a Shop button")
-	if shop_button:
-		await _tap(shop_button)
-		await get_tree().process_frame
-	check(_has_title("Shop") and _find_button(_main._overlay, "20") != null, "the Shop button opens the shop, with planks for 20")
+	check(_main._overlay.find_child("ShopButton", true, false) == null, "the market stands on its own, with no Shop button")
+	_main._close_panel(false)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _tap(_main._shop_button)
+	await get_tree().process_frame
+	check(_has_title("Shop") and _find_button(_main._overlay, "20") != null, "the shop square opens the shop, with planks for 20")
 	_main._close_panel()
 	await get_tree().process_frame
 	_main._coins_button.pressed.emit()
