@@ -7,7 +7,7 @@ extends Control
 
 signal order_tapped(id: String)
 
-const SERVE_SIZE := 150.0   # the bell over a ready order: big enough for a thumb
+const SERVE_SIZE := 124.0   # the bell over a ready order: big enough for a thumb
 
 const UiKit := preload("res://scripts/ui_kit.gd")
 const GlyphScript := preload("res://scripts/glyph.gd")
@@ -289,7 +289,8 @@ func _process(delta: float) -> void:
 	if _serve and _serve.visible:
 		var area := _boxes.get_global_rect()
 		_serve.global_position = area.get_center() - _serve.size / 2.0 + Vector2(0, -6.0 * absf(sin(_time * 3.0)))
-		_serve.modulate.a = 0.86 + 0.1 * sin(_time * 4.0)
+		# Fades right down between pulses, so the order behind it shows through
+		_serve.modulate.a = 0.5 + 0.42 * sin(_time * 3.2)
 	if _icon2 and _icon2.visible:
 		_icon2.pivot_offset = _icon2.size / 2.0
 		_icon2.scale = Vector2.ONE * (1.0 + 0.04 * sin(_time * 2.6 + seat + 1.3))
@@ -340,7 +341,24 @@ func _gui_input(event: InputEvent) -> void:
 			if GameState.seat_ready(seat):
 				GameState.serve_all(seat)
 			else:
-				order_tapped.emit(_order)
+				var tapped := _tapped_order(event.global_position)
+				GameState.set_focus(tapped)
+				order_tapped.emit(tapped)
+
+
+## The order a tap at `at` (on screen) means: the second plate of a double
+## order when the tap lands on it (or nearer it than the first), else the first.
+func _tapped_order(at: Vector2) -> String:
+	var second := GameState.order2_of(seat)
+	if second == "" or not _order_box2.visible:
+		return _order
+	var box2 := _order_box2.get_global_rect()
+	if box2.grow(12).has_point(at):
+		return second
+	var box1 := _order_box.get_global_rect()
+	if box1.grow(12).has_point(at):
+		return _order
+	return second if at.distance_to(box2.get_center()) < at.distance_to(box1.get_center()) else _order
 
 
 func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:

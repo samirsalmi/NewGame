@@ -85,6 +85,7 @@ var crates_opened: Array = []    # which crates the player opened
 var batch: Array = []            # this level's orders: {"order": id, "xp": int, "done": bool}
 var batch_swapped := false       # the one free swap of this level is used
 var found: Dictionary = {}       # every item, prep item and dish the player has had (id -> true)
+var focus_order := ""            # the order the player last tapped: the helper leans toward it
 
 # While the first-sale guide runs (not saved): what each stall kind drops
 # next, for free (an empty list means that stall is kept for later in the
@@ -467,8 +468,15 @@ func _ensure_start_kit() -> void:
 		var first := GameData.machine_part(kind, 1)
 		var second := GameData.machine_part(kind, 2)
 		if machine_kind_unlocked(kind) and machines_of(kind).is_empty() and part_count(first) == 0 \
-				and part_count(second) == 0 and not kind in rule("start_machines", []):
+				and part_count(second) == 0 and not kind in rule("start_machines", []) \
+				and not _reward_waits(first) and not _reward_waits(second):
 			_give_part(first, int(rule("station_pieces", 4)))
+
+
+## Whether a part waits in the rewards panel, not claimed yet. (The pieces a
+## level-up gives wait there, so a reload must not hand them out a second time.)
+func _reward_waits(part_id: String) -> bool:
+	return rewards.any(func(r): return str(r.get("kind", "")) == "part" and str(r.get("id", "")) == part_id)
 
 
 func request_save() -> void:
@@ -2409,22 +2417,89 @@ func seat_ready(seat: int) -> bool:
 ## the dish or prep item it is mixed into. A dish or prep item already made
 ## (on the board or ready in a station) isn't looked into further.
 func order_steps() -> Dictionary:
-	var steps := {}
+	# Every recipe each item could go into, from the orders waiting now...
+	var options := {}   # id -> [[into, root order, order number], ...]
 	var counts := holdings()
+	var n := 0
 	for i in seats.size():
 		for id in seat_wants(i):
-			_walk_steps(id, id, counts, steps, 0)
+			_walk_steps(id, id, id, n, counts, options, 0)
+			n += 1
+	# ...and for each item the one the player is most likely making: the one a
+	# station is already being filled for, then the order they last tapped,
+	# then the one with most of its ingredients on hand, then the first order.
+	var steps := {}
+	for id in options:
+		var best: Array = options[id][0]
+		var best_score := -INF
+		for option in options[id]:
+			var score := _step_score(option, counts)
+			if score > best_score:
+				best_score = score
+				best = option
+		steps[id] = best[0]
 	return steps
 
 
-func _walk_steps(id: String, into: String, counts: Dictionary, steps: Dictionary, depth: int) -> void:
+func _walk_steps(id: String, into: String, root: String, order_number: int, counts: Dictionary,
+		options: Dictionary, depth: int) -> void:
 	if depth > 5:
 		return
-	if not steps.has(id):
-		steps[id] = into
+	var list: Array = options.get(id, [])
+	if not list.any(func(o): return o[0] == into and o[1] == root):
+		list.append([into, root, order_number])
+	options[id] = list
 	if GameData.is_recipe(id) and counts.get(id, 0) == 0:
 		for ingredient in GameData.entry(id)["ingredients"]:
-			_walk_steps(ingredient, id, counts, steps, depth + 1)
+			_walk_steps(ingredient, id, root, order_number, counts, options, depth + 1)
+
+
+## How sure the helper is that an item goes into `option` ([into, root, n]).
+func _step_score(option: Array, counts: Dictionary) -> float:
+	var into: String = option[0]
+	var root: String = option[1]
+	var score := -0.01 * float(option[2])
+	for recipe in [into, root]:
+		if GameData.is_recipe(recipe):
+			score += 100.0 * _station_progress(recipe)
+	if focus_order != "" and root == focus_order:
+		score += 50.0
+	if GameData.is_recipe(into):
+		score += 10.0 * _on_hand_share(into, counts)
+	return score
+
+
+## How many of a recipe's ingredients sit in an idle station of its kind.
+func _station_progress(recipe_id: String) -> int:
+	var recipe := GameData.entry(recipe_id)
+	var best := 0
+	for m in machines_of(str(recipe.get("machine", ""))):
+		if m["recipe"] != "" or m["contents"].is_empty() or not _covers(recipe["ingredients"], m["contents"]):
+			continue
+		best = maxi(best, m["contents"].size())
+	return best
+
+
+## The share of a recipe's ingredients the player holds (0 .. 1).
+func _on_hand_share(recipe_id: String, counts: Dictionary) -> float:
+	var ingredients: Array = GameData.entry(recipe_id)["ingredients"]
+	if ingredients.is_empty():
+		return 0.0
+	var left := counts.duplicate()
+	var have := 0
+	for id in ingredients:
+		if int(left.get(id, 0)) > 0:
+			left[id] = int(left[id]) - 1
+			have += 1
+	return float(have) / float(ingredients.size())
+
+
+## The player tapped an order: the helper now leans toward its recipe when an
+## item could go into more than one waiting order.
+func set_focus(order_id: String) -> void:
+	if focus_order != order_id:
+		focus_order = order_id
+		changed.emit()
 
 
 func wanted_ids() -> Dictionary:

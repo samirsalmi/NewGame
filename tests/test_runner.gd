@@ -928,8 +928,77 @@ func _test_customers() -> void:
 
 # --- What customers ask for ------------------------------------------------
 
+## The helper picks the recipe the player is making when an item goes into
+## two waiting orders: the one a station is being filled for, then the one
+## they tapped, then the first.
+func _test_helper_focus() -> void:
+	section("helper")
+	var found := []
+	for a in GD.dishes:
+		for b in GD.dishes:
+			if a >= b or GD.dishes[a]["machine"] == GD.dishes[b]["machine"]:
+				continue
+			for x in GD.dishes[a]["ingredients"]:
+				if GD.dishes[b]["ingredients"].has(x) and GD.dishes[b]["ingredients"].size() > 1:
+					var other := ""
+					for y in GD.dishes[b]["ingredients"]:
+						if y != x:
+							other = y
+					if other != "" and not GD.dishes[a]["ingredients"].has(other):
+						found = [a, b, x, other]
+	check(not found.is_empty(), "two dishes on different stations share an ingredient")
+	if found.is_empty():
+		return
+	var a: String = found[0]
+	var b: String = found[1]
+	var x: String = found[2]
+	var other: String = found[3]
+	fresh(int(max(GD.dishes[a]["unlock_level"], GD.dishes[b]["unlock_level"])))
+	GS.machines.clear()
+	GS._add_machine(GD.dishes[a]["machine"], 5)
+	var mb: Dictionary = GS._add_machine(GD.dishes[b]["machine"], 5)
+	GS.focus_order = ""
+	GS.seats[0] = {"order": a, "look": 0}
+	GS.seats[1] = {"order": b, "look": 0}
+	check(GS.order_steps().get(x, "") == a, "with nothing else to go on, the helper shows the first order's recipe")
+	GS.set_focus(b)
+	check(GS.order_steps().get(x, "") == b, "after tapping the second order, the helper shows its recipe")
+	GS.focus_order = ""
+	mb["contents"] = [other]
+	check(GS.order_steps().get(x, "") == b, "a station already holding part of a recipe wins")
+	mb["contents"] = []
+	# Reloading with station pieces still waiting in the rewards panel must
+	# not hand out a second set.
+	var kind := ""
+	for k in GD.machine_order:
+		if int(GD.machines[k]["unlock_level"]) > 5 and kind == "":
+			kind = k
+	var opens := int(GD.machines[kind]["unlock_level"])
+	fresh(opens - 4)
+	for i in 4:
+		GS._add_xp(GS.xp_needed())
+	GS.save_game()
+	GS.load_game()
+	GS.claim_all_rewards()
+	var first: String = GD.machine_part(kind, 1)
+	check(GS.part_count(first) == int(GS.rule("station_pieces", 4)), "a reload doesn't double the station pieces waiting to be claimed (%d)" % GS.part_count(first))
+	# One level 2 and two level 1 stations make exactly one level 3.
+	fresh(1)
+	GS.machines.clear()
+	GS._add_machine("cutting_board", 2)
+	GS._add_machine("cutting_board", 1)
+	GS._add_machine("cutting_board", 1)
+	var pair: Array = GS.machine_pair("cutting_board", 1)
+	GS.merge_machines(pair[0], pair[1])
+	pair = GS.machine_pair("cutting_board", 2)
+	GS.merge_machines(pair[0], pair[1])
+	var levels: Array = GS.machines_of("cutting_board").map(func(m): return int(m["level"]))
+	check(levels == [3], "a level 2 and two level 1 cutting boards make one level 3 and nothing else (%s)" % str(levels))
+
+
 func _test_orders() -> void:
 	section("orders")
+	_test_helper_focus()
 	for level in [1, 3, 5, 9, 12]:
 		fresh(level)
 		var seen_dish := false
@@ -1781,7 +1850,7 @@ func _test_screen() -> void:
 	GS.changed.emit()
 	await get_tree().process_frame
 	var card: Control = _main._cards[0]
-	check(card._serve.visible and card._serve.size.x >= 140.0, "a ready order shows a big bell")
+	check(card._serve.visible and card._serve.size.x >= 120.0, "a ready order shows a big bell")
 	var coins_at_tap: int = GS.coins
 	var spot := card.get_global_rect().position + Vector2(60, card.size.y - 50)
 	await _mouse(spot, true)
