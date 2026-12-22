@@ -90,6 +90,23 @@ func _ready() -> void:
 					GS.market["dairy"] = 5
 					main._market_fresh = []
 					main._show_local_market()
+				"farm":
+					GS.level = maxi(GS.level, 14)
+					GS.catch_up()
+					GS.cash = 260
+					GS.buy_land("butcher")
+					GS.cash = 5000
+					GS.buy_plot("fruit_stall")
+					GS.buy_plot("fruit_stall")
+					GS.cash = 186
+					var t: float = GS.now()
+					GS.farm["fruit_stall"]["fields"] = [t - 1, t + 30, t + 90, 0.0]
+					GS.farm["fruit_stall"]["stock"] = 26
+					GS.farm["vegetable_stall"]["fields"] = [t + 20, t - 1]
+					GS.farm["vegetable_stall"]["stock"] = 6
+					GS.farm["butcher"]["fields"] = [t + 200, 0.0]
+					GS.farm["butcher"]["stock"] = 0
+					main._show_farm()
 				"station": main._show_machine(GS.machines[1]["uid"])
 				"recipes": main._show_recipes("salad_bowl")
 				"workshop": main._show_workshop("stalls")

@@ -19,6 +19,9 @@ signal gained(kinds: Array)                     # gifts came in: "coins", "energ
 signal sound(name: String)                      # a moment with its own sound effect (see sfx.gd)
 signal stall_placed(uid: int)                    # a stall was set up on its spot in the market
 signal market_upgraded(kind: String)             # a market area got one more spot
+signal farm_harvested(kind: String, plot: int, amount: int)   # a ripe plot went into its land's stock
+signal farm_planted(kind: String, plot: int)
+signal farm_sold(kind: String, units: int, earned: int)       # stock sold for cash
 
 const SAVE_PATH := "user://save.json"
 const SAVE_VERSION := 2
@@ -38,6 +41,12 @@ var open_cells := 0              # cells 0 .. open_cells - 1 are open
 # the rest wait in storage until a spot is free.
 var stalls: Array = []
 var market: Dictionary = {}      # stall kind -> its market area's level (1 when never upgraded)
+var cash := 0                    # the farm's own money: earned by selling farm stock, spent on the farm
+# The farm: one land per stall kind, once bought. Each land is {"plots": n,
+# "stock": units waiting to sell, "clock": unix time the next sale counts from,
+# "fields": [end time per plot, 0 when empty]}. A field whose end has passed is
+# ripe and waits to be harvested by hand.
+var farm: Dictionary = {}
 # Every machine: {"uid", "kind", "level", "slot" (page * 10 + place, or -1 when
 # spare in the workshop), "contents": [ids], "recipe": "" or what it cooks,
 # "end": unix time the job is done}. A machine with a recipe whose end has
@@ -123,6 +132,8 @@ func new_game() -> void:
 	open_cells = int(rule("start_open_cells", 49))
 	stalls = []
 	market = {}
+	cash = 0
+	farm = {}
 	machines = []
 	parts = {}
 	pages = 1
@@ -166,7 +177,7 @@ func save_game() -> void:
 		"coins": coins, "energy": energy, "energy_clock": energy_clock, "bolts": bolts,
 		"xp": xp, "level": level,
 		"board": board, "open_cells": open_cells,
-		"stalls": stalls, "market": market, "machines": machines, "parts": parts, "pages": pages,
+		"stalls": stalls, "market": market, "cash": cash, "farm": farm, "machines": machines, "parts": parts, "pages": pages,
 		"planks_bought": planks_bought, "parts_bought": parts_bought, "next_uid": next_uid,
 		"seats": seats, "free_tap_at": free_tap_at,
 		"packs_bought": packs_bought, "packs_day": packs_day,
@@ -221,6 +232,23 @@ func load_game() -> bool:
 			if GameData.shops.has(str(kind)):
 				market[str(kind)] = clampi(int(saved_market[kind]), 1, market_max_level())
 	_fit_market()
+	cash = maxi(0, int(data.get("cash", 0)))
+	farm = {}
+	var saved_farm: Variant = data.get("farm", {})
+	if saved_farm is Dictionary:
+		for kind in saved_farm:
+			var land: Variant = saved_farm[kind]
+			if not land_data(str(kind)).is_empty() and land is Dictionary:
+				var plots := clampi(int(land.get("plots", 2)), 1, farm_max_plots())
+				var fields: Array = []
+				for end in land.get("fields", []):
+					fields.append(float(end))
+				fields.resize(plots)
+				for i in plots:
+					if fields[i] == null:
+						fields[i] = 0.0
+				farm[str(kind)] = {"plots": plots, "stock": maxi(0, int(land.get("stock", 0))),
+						"clock": float(land.get("clock", now())), "fields": fields}
 	machines = []
 	for m in data.get("machines", []):
 		if GameData.machines.has(str(m.get("kind", ""))):
@@ -459,6 +487,8 @@ func catch_up() -> void:
 			energy = mini(cap, energy + gained)
 			energy_clock = t if energy >= cap else energy_clock + gained * interval
 			dirty = true
+	if _farm_tick(t):
+		dirty = true
 	for s in stalls:
 		if _refill(s, t):
 			dirty = true
@@ -691,6 +721,239 @@ func stall_stock_cap() -> int:
 	return int(rule("stall_stock", 10))
 
 
+# --- The farm --------------------------------------------------------------------
+# A calm side of the game that never feeds the board. Each stall kind has a land
+# (an orchard for the Fruit stall, a hen house for the Butcher...). The player
+# plants and harvests its plots by hand; harvests go into the land's stock,
+# which sells slowly for cash, also while the game is closed. Cash buys lands
+# and plots. The fuller a land's stock, the faster its stall kind refills.
+
+func farm_open() -> bool:
+	return level >= int(rule("farm_unlock_level", 3))
+
+
+func farm_max_plots() -> int:
+	return int(rule("farm_max_plots", 6))
+
+
+## The land's numbers from rules.json, or {} for a kind with no land.
+func land_data(kind: String) -> Dictionary:
+	for land in rule("farm_lands", []):
+		if str(land.get("kind", "")) == kind:
+			return land
+	return {}
+
+
+func land_kinds() -> Array:
+	return rule("farm_lands", []).map(func(land): return str(land["kind"]))
+
+
+## A land can be bought once the farm is open and its stall kind is unlocked.
+func land_open(kind: String) -> bool:
+	return farm_open() and GameData.shops.has(kind) and stall_kind_unlocked(kind) and not land_data(kind).is_empty()
+
+
+func land_owned(kind: String) -> bool:
+	return farm.has(kind)
+
+
+func land_price(kind: String) -> int:
+	return int(land_data(kind).get("land_cash", 0))
+
+
+func buy_land(kind: String) -> bool:
+	if not land_open(kind) or land_owned(kind):
+		return false
+	var price := land_price(kind)
+	if cash < price:
+		_refuse("You need %d cash for this land." % price)
+		return false
+	cash -= price
+	_add_land(kind)
+	sound.emit("spend")
+	built.emit("land")
+	_changed()
+	return true
+
+
+func _add_land(kind: String) -> void:
+	var plots := int(rule("farm_start_plots", 2))
+	var fields: Array = []
+	fields.resize(plots)
+	fields.fill(0.0)
+	farm[kind] = {"plots": plots, "stock": 0, "clock": now(), "fields": fields}
+
+
+## When the farm opens: its free lands and the starting cash.
+func _open_farm() -> bool:
+	if not farm_open():
+		return false
+	var opened := false
+	for kind in land_kinds():
+		if land_open(kind) and not land_owned(kind) and land_price(kind) == 0:
+			if farm.is_empty():
+				cash += int(rule("farm_start_cash", 30))
+				toast.emit("The farm is open! Find it in the market.")
+			_add_land(kind)
+			opened = true
+	return opened
+
+
+func plot_count(kind: String) -> int:
+	return int(farm[kind]["plots"]) if farm.has(kind) else 0
+
+
+## Cash for the land's next plot, or -1 when it has them all.
+func plot_price(kind: String) -> int:
+	if not farm.has(kind) or plot_count(kind) >= farm_max_plots():
+		return -1
+	var prices: Array = rule("farm_plot_cash", [40, 120, 300, 800])
+	var at := clampi(plot_count(kind) - int(rule("farm_start_plots", 2)), 0, prices.size() - 1)
+	var factor := 1.0 + float(maxi(0, land_kinds().find(kind))) * float(rule("farm_kind_step", 0.6))
+	return int(round(float(prices[at]) * factor / 5.0)) * 5
+
+
+func buy_plot(kind: String) -> bool:
+	var price := plot_price(kind)
+	if price < 0:
+		return false
+	if cash < price:
+		_refuse("You need %d cash for another plot." % price)
+		return false
+	cash -= price
+	var land: Dictionary = farm[kind]
+	land["plots"] = int(land["plots"]) + 1
+	land["fields"].append(0.0)
+	sound.emit("spend")
+	built.emit("plot")
+	_changed()
+	return true
+
+
+## "empty", "growing" or "ripe".
+func field_state(kind: String, plot: int) -> String:
+	if not farm.has(kind) or plot < 0 or plot >= plot_count(kind):
+		return ""
+	var end := float(farm[kind]["fields"][plot])
+	if end <= 0.0:
+		return "empty"
+	return "ripe" if now() >= end else "growing"
+
+
+func field_left(kind: String, plot: int) -> int:
+	if field_state(kind, plot) != "growing":
+		return 0
+	return maxi(0, int(ceil(float(farm[kind]["fields"][plot]) - now())))
+
+
+## 0 .. 1: how far the plot has grown.
+func field_progress(kind: String, plot: int) -> float:
+	match field_state(kind, plot):
+		"ripe":
+			return 1.0
+		"growing":
+			var grow := float(land_data(kind)["grow_seconds"])
+			return clampf(1.0 - float(field_left(kind, plot)) / grow, 0.0, 1.0)
+	return 0.0
+
+
+func seed_price(kind: String) -> int:
+	return int(land_data(kind).get("seed_cash", 1))
+
+
+func plant(kind: String, plot: int) -> bool:
+	if field_state(kind, plot) != "empty":
+		return false
+	if cash < seed_price(kind):
+		_refuse("Planting costs %d cash. Your stock sells for cash over time." % seed_price(kind))
+		return false
+	cash -= seed_price(kind)
+	farm[kind]["fields"][plot] = now() + float(land_data(kind)["grow_seconds"])
+	sound.emit("place")
+	farm_planted.emit(kind, plot)
+	_changed()
+	return true
+
+
+## Units one ripe plot gives: enough that a land kept planted keeps its stock up.
+func harvest_yield(kind: String) -> int:
+	var land := land_data(kind)
+	return int(ceil(float(land["grow_seconds"]) / float(land["sell_seconds"]))) + 1
+
+
+func stock_cap(kind: String) -> int:
+	return plot_count(kind) * int(rule("farm_stock_per_plot", 10))
+
+
+func land_stock(kind: String) -> int:
+	return int(farm[kind]["stock"]) if farm.has(kind) else 0
+
+
+func harvest(kind: String, plot: int) -> bool:
+	if field_state(kind, plot) != "ripe":
+		return false
+	var land: Dictionary = farm[kind]
+	var room := stock_cap(kind) - int(land["stock"])
+	if room <= 0:
+		_refuse("The stock is full. It sells over time.")
+		return false
+	var amount := mini(harvest_yield(kind), room)
+	if int(land["stock"]) == 0:
+		land["clock"] = now()   # sales start counting from now, not from when it ran out
+	land["stock"] = int(land["stock"]) + amount
+	land["fields"][plot] = 0.0
+	sound.emit("collect")
+	farm_harvested.emit(kind, plot, amount)
+	_changed()
+	return true
+
+
+## How much faster the land's stall kind refills, 0 .. under 1: more plots give
+## more, and it follows how full the stock is.
+func farm_boost(kind: String) -> float:
+	if not farm.has(kind) or stock_cap(kind) <= 0:
+		return 0.0
+	var full := float(land_stock(kind)) / float(stock_cap(kind))
+	return clampf(float(rule("farm_boost_per_plot", 0.07)) * plot_count(kind) * full, 0.0, 0.9)
+
+
+## Cash per unit of the land's stock.
+func unit_price(kind: String) -> int:
+	return int(land_data(kind).get("unit_cash", 1))
+
+
+## Sells farm stock for the time passed: every sell_seconds, one unit per plot.
+func _farm_tick(t: float) -> bool:
+	var dirty := _open_farm()
+	for kind in farm:
+		var land: Dictionary = farm[kind]
+		var every := float(land_data(kind).get("sell_seconds", 30))
+		if int(land["stock"]) <= 0:
+			land["clock"] = t
+			continue
+		var rounds := int(floor((t - float(land["clock"])) / every))
+		if rounds <= 0:
+			continue
+		var units := mini(int(land["stock"]), rounds * int(land["plots"]))
+		land["stock"] = int(land["stock"]) - units
+		land["clock"] = t if int(land["stock"]) <= 0 else float(land["clock"]) + rounds * every
+		var earned := units * unit_price(kind)
+		cash += earned
+		farm_sold.emit(kind, units, earned)
+		dirty = true
+	return dirty
+
+
+## Ripe plots on the whole farm, for the badge on the market button.
+func ripe_count() -> int:
+	var n := 0
+	for kind in farm:
+		for i in plot_count(kind):
+			if field_state(kind, i) == "ripe":
+				n += 1
+	return n
+
+
 # --- The local market ----------------------------------------------------------
 # Every stall in the dock stands on a spot in the local market. Each stall kind
 # has its own area there, which opens with the kind (by player level) and starts
@@ -818,7 +1081,7 @@ func _refill(s: Dictionary, t: float) -> bool:
 	if int(s["stock"]) >= cap:
 		s["clock"] = t
 		return false
-	var interval := GameData.stall_refill_seconds(int(s["level"]))
+	var interval := stall_refill_seconds(s)
 	var gained := int(floor((t - float(s["clock"])) / interval))
 	if gained <= 0:
 		return false
@@ -831,7 +1094,13 @@ func _refill(s: Dictionary, t: float) -> bool:
 func stall_wait(s: Dictionary) -> int:
 	if int(s["stock"]) >= stall_stock_cap():
 		return 0
-	return maxi(0, int(ceil(float(s["clock"]) + GameData.stall_refill_seconds(int(s["level"])) - now())))
+	return maxi(0, int(ceil(float(s["clock"]) + stall_refill_seconds(s) - now())))
+
+
+## Seconds between items coming back to a stall: its level's time, shortened by
+## its farm land's boost.
+func stall_refill_seconds(s: Dictionary) -> float:
+	return GameData.stall_refill_seconds(int(s["level"])) * (1.0 - farm_boost(str(s["kind"])))
 
 
 func free_tap_ready() -> bool:

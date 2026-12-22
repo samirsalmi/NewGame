@@ -28,6 +28,7 @@ func _ready() -> void:
 	_test_orders()
 	_test_compost()
 	_test_market()
+	_test_farm()
 	_test_save_load()
 	_test_guide_rules()
 	await _test_screen()
@@ -1075,6 +1076,79 @@ func _test_market() -> void:
 	check(GS.market_area_open("dairy"), "and opens at level 13")
 
 
+func _test_farm() -> void:
+	section("farm")
+	fresh(2)
+	GS.catch_up()
+	check(not GS.farm_open() and GS.farm.is_empty() and GS.cash == 0, "the farm is closed at level 2")
+	GS.level = 3
+	GS.catch_up()
+	check(GS.farm_open() and GS.land_owned("fruit_stall") and GS.land_owned("vegetable_stall") and not GS.land_owned("butcher"),
+			"at level 3 the farm opens with the orchard and the vegetable field")
+	check(GS.cash == 30, "and 30 cash to start")
+	check(GS.plot_count("fruit_stall") == 2 and GS.field_state("fruit_stall", 0) == "empty", "a land starts with 2 empty plots")
+	check(GS.farm_boost("fruit_stall") == 0.0, "an empty stock gives no boost")
+	check(GS.plant("fruit_stall", 0) and GS.cash == 29 and GS.field_state("fruit_stall", 0) == "growing", "planting costs 1 cash")
+	check(not GS.plant("fruit_stall", 0), "a growing plot can't be planted again")
+	check(not GS.harvest("fruit_stall", 0), "a growing plot can't be harvested")
+	GS.farm["fruit_stall"]["fields"][0] = GS.now() - 1.0
+	check(GS.field_state("fruit_stall", 0) == "ripe" and GS.ripe_count() == 1, "it ripens after its time")
+	var yield_n: int = GS.harvest_yield("fruit_stall")
+	check(yield_n == 7, "an orchard plot gives 7")
+	check(GS.harvest("fruit_stall", 0) and GS.land_stock("fruit_stall") == 7 and GS.field_state("fruit_stall", 0) == "empty",
+			"harvesting fills the stock and empties the plot")
+	check(GS.stock_cap("fruit_stall") == 20, "2 plots hold 20 in stock")
+	var boost: float = GS.farm_boost("fruit_stall")
+	check(absf(boost - 0.07 * 2 * 7.0 / 20.0) < 0.001, "the boost follows how full the stock is")
+	var s: Dictionary = GS.placed_of("fruit_stall")[0]
+	check(GS.stall_refill_seconds(s) < GD.stall_refill_seconds(1), "the fruit stall refills faster")
+	var veg: Dictionary = GS.placed_of("vegetable_stall")[0]
+	check(GS.stall_refill_seconds(veg) == GD.stall_refill_seconds(1), "other stalls don't")
+	# Selling over time, also while away
+	GS.farm["fruit_stall"]["clock"] = GS.now() - 45.0
+	var before: int = GS.cash
+	GS.catch_up()
+	check(GS.land_stock("fruit_stall") == 3 and GS.cash == before + 4, "every 20 s each plot sells one unit for 1 cash")
+	GS.farm["fruit_stall"]["clock"] = GS.now() - 3600.0
+	GS.catch_up()
+	check(GS.land_stock("fruit_stall") == 0 and GS.cash == before + 7, "selling stops when the stock runs out")
+	check(GS.farm_boost("fruit_stall") == 0.0, "and the boost is gone")
+	# Full stock
+	GS.farm["fruit_stall"]["stock"] = 20
+	GS.farm["fruit_stall"]["clock"] = GS.now()
+	GS.farm["fruit_stall"]["fields"][1] = GS.now() - 1.0
+	check(not GS.harvest("fruit_stall", 1) and GS.field_state("fruit_stall", 1) == "ripe", "a full stock can't take a harvest")
+	check(absf(GS.farm_boost("fruit_stall") - 0.14) < 0.001, "a full stock gives the whole boost")
+	# Plots and lands
+	GS.cash = 1000
+	check(GS.plot_price("fruit_stall") == 40 and GS.plot_price("vegetable_stall") == 65, "a third plot costs 40, more for later lands")
+	check(GS.buy_plot("fruit_stall") and GS.plot_count("fruit_stall") == 3 and GS.cash == 960 and GS.stock_cap("fruit_stall") == 30,
+			"buying a plot adds a plot and stock room")
+	GS.cash = 100000
+	for i in 10:
+		GS.buy_plot("fruit_stall")
+	check(GS.plot_count("fruit_stall") == 6 and GS.plot_price("fruit_stall") == -1, "a land has at most 6 plots")
+	GS.cash = 0
+	check(not GS.plant("vegetable_stall", 0), "no cash, no planting")
+	check(not GS.land_open("butcher"), "the hen house waits for the Butcher")
+	GS.level = 6
+	GS.catch_up()
+	check(GS.land_open("butcher") and not GS.land_owned("butcher"), "at level 6 the hen house can be bought")
+	GS.cash = 149
+	check(not GS.buy_land("butcher"), "it costs 150 cash")
+	GS.cash = 150
+	check(GS.buy_land("butcher") and GS.land_owned("butcher") and GS.cash == 0, "bought for 150 cash")
+	# Save and load
+	GS.farm["butcher"]["stock"] = 5
+	GS.cash = 77
+	GS.save_game()
+	GS.farm = {}
+	GS.cash = 0
+	check(GS.load_game(), "the save loads")
+	check(GS.cash == 77 and GS.land_stock("butcher") == 5 and GS.plot_count("fruit_stall") == 6 and GS.farm["fruit_stall"]["fields"].size() == 6,
+			"cash, lands, plots and stock come back")
+
+
 func _test_save_load() -> void:
 	section("save and load")
 	fresh(4)
@@ -1347,6 +1421,32 @@ func _test_screen() -> void:
 			await _tap(keep)
 			await get_tree().process_frame
 		check(_panel_title() == "Market", "Keep it goes back to the market")
+	var farm_button: Button = _main._overlay.find_child("FarmButton", true, false)
+	check(farm_button != null, "the market has a Farm button")
+	if farm_button:
+		await _tap(farm_button)
+		await get_tree().process_frame
+		check(_has_title("Farm"), "the Farm button opens the farm")
+		var to_market: Button = _main._overlay.find_child("MarketButton", true, false)
+		if to_market:
+			await _tap(to_market)
+			await get_tree().process_frame
+		check(_panel_title() == "Market", "the farm's Market button goes back to the market")
+	GS.level = 3
+	GS.catch_up()
+	_main._show_farm()
+	await get_tree().process_frame
+	var orchard: Control = _main._farm_lands.get("fruit_stall")
+	check(orchard != null and _main._farm_lands.has("vegetable_stall"), "the farm shows the orchard and the vegetable field")
+	if orchard:
+		orchard.press_plot(0)
+		await get_tree().process_frame
+		check(GS.field_state("fruit_stall", 0) == "growing", "tapping an empty plot plants it")
+	GS.farm = {}
+	GS.cash = 0
+	GS.level = 1
+	_main._show_local_market()
+	await get_tree().process_frame
 	var shop_button: Button = _main._overlay.find_child("ShopButton", true, false)
 	check(shop_button != null, "the market has a Shop button")
 	if shop_button:
@@ -1550,7 +1650,7 @@ func _test_pictures() -> void:
 	for open in [func(): _main._show_item("carrot"), func(): _main._show_item("carrot_and_apple_salad"),
 			func(): _main._show_item("carrot_and_apple_sticks"),
 			func(): _main._show_recipes("cutting_board"), func(): _main._show_machine(GS.machines[0]["uid"]),
-			func(): _main._show_shop_info(GS.stalls[0]["uid"]), func(): _main._show_shop(), func(): _main._show_local_market(),
+			func(): _main._show_shop_info(GS.stalls[0]["uid"]), func(): _main._show_shop(), func(): _main._show_local_market(), func(): _main._show_farm(),
 			func(): _main._show_workshop("stalls"), func(): _main._show_workshop("machines")]:
 		open.call()
 		await get_tree().process_frame

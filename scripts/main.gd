@@ -16,6 +16,7 @@ const MenuButtonScript := preload("res://scripts/menu_button.gd")
 const GuideScript := preload("res://scripts/guide.gd")
 const Picto := preload("res://scripts/picto.gd")
 const MarketAreaScript := preload("res://scripts/market_area.gd")
+const FarmLandScript := preload("res://scripts/farm_land.gd")
 
 const CELL_SIZE := 142
 const CELL_HEIGHT := 132   # a little less than the width, so the helper strip fits under the board
@@ -80,6 +81,9 @@ var _organize_glow: Control
 var _guide: Control             # the first-sale guide, while it runs
 var _market_fresh: Array = []   # stalls placed since the market was last open: they drop in
 var _market_areas: Dictionary = {}   # stall kind -> its MarketArea while the market is open
+var _farm_lands: Dictionary = {}     # stall kind -> its FarmLand while the farm is open
+var _market_badge: Control           # ripe plots on the farm, on the market button
+var _farm_cash_label: Label
 
 
 func _ready() -> void:
@@ -389,6 +393,9 @@ func _build_side_buttons() -> Control:
 	_organize_glow = glow
 	column.add_child(organize)
 	column.add_child(_market_button)   # reorder first, then the market
+	_market_badge = Juice.Badge.new(48.0)
+	_market_button.add_child(_market_badge)
+	_market_button.resized.connect(func(): _market_badge.place(Vector2(_market_button.size.x - 40, -12)))
 	_workshop_button = _square_button("button_workshop", func(): _show_workshop())
 	# Drop a held station on the workshop button to put it in the inventory
 	_workshop_button.set_drag_forwarding(Callable(),
@@ -525,6 +532,11 @@ func _build_toast() -> void:
 
 func _refresh() -> void:
 	_refresh_top_bar()
+	if _market_badge:
+		var ripe := GameState.ripe_count()
+		_market_badge.set_text(str(ripe) if ripe > 0 else "")
+	if is_instance_valid(_farm_cash_label):
+		_farm_cash_label.text = str(GameState.cash)
 	var wanted := GameState.wanted_ids()
 	var helpful := GameState.order_steps()
 	for cell in _cells:
@@ -1423,7 +1435,7 @@ func _show_shop_info(uid: int) -> void:
 	costs.add_theme_constant_override("separation", 14)
 	var tap_cost: Array = ["energy:1"] if GameData.shop_tap_price(kind) == 0 else ["coin:%d" % GameData.shop_tap_price(kind), "energy:1"]
 	costs.add_child(Picto.row(["stalllevel:%s:%d" % [kind, stall_level], "tap", "="] + tap_cost, 76.0, BROWN))
-	costs.add_child(Picto.row(["t:%d/%d" % [int(s["stock"]), GameState.stall_stock_cap()], "clock", "t:%ds" % int(GameData.stall_refill_seconds(stall_level)), ">", "t:+1"], 64.0, BROWN))
+	costs.add_child(Picto.row(["t:%d/%d" % [int(s["stock"]), GameState.stall_stock_cap()], "clock", "t:%ds" % int(GameState.stall_refill_seconds(s)), ">", "t:+1"], 64.0, BROWN))
 	costs.add_child(Picto.row(["clock", "t:%dh" % int(GameState.rule("free_tap_hours", 4)), ">", "tap", "=", "coin:0"], 64.0, BROWN))
 	body.add_child(_card(costs))
 	for side in [false, true]:
@@ -1519,6 +1531,9 @@ func _show_local_market(celebrate := "") -> void:
 	var top := HBoxContainer.new()
 	top.alignment = BoxContainer.ALIGNMENT_END
 	top.add_theme_constant_override("separation", 16)
+	var farm := _merge_button(func(): _show_farm(), "Farm")
+	farm.name = "FarmButton"
+	top.add_child(farm)
 	var shop := _merge_button(func(): _go(_show_shop), "Shop")
 	shop.name = "ShopButton"
 	top.add_child(shop)
@@ -1629,6 +1644,142 @@ func _ask_store_stall(uid: int) -> void:
 	buttons.add_child(keep)
 	body.add_child(buttons)
 	_open_panel("Move to storage?", body)
+
+
+# --- The farm ------------------------------------------------------------------
+
+## The farm: a land per stall kind, each with plots to plant and harvest by
+## hand and a stock crate that sells for cash over time. The fuller a land's
+## stock, the faster its stall kind refills. Opens from the market.
+func _show_farm() -> void:
+	GameState.catch_up()
+	_remember(func(): _show_farm())
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 18)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 16)
+	var pill := PanelContainer.new()
+	pill.add_theme_stylebox_override("panel", UiKit.margins(UiKit.box(Color("e3f2d6"), 30, 0, 3, Color("6aa843")), 22, 10))
+	var cash_row := HBoxContainer.new()
+	cash_row.add_theme_constant_override("separation", 10)
+	cash_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	cash_row.add_child(FarmLandScript.CashNote.new(40.0))
+	_farm_cash_label = _title(str(GameState.cash), 38, Color("2f6b2f"), false)
+	_farm_cash_label.name = "CashLabel"
+	cash_row.add_child(_farm_cash_label)
+	pill.add_child(cash_row)
+	pill.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	top.add_child(pill)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(gap)
+	var market := _merge_button(func(): _show_local_market(), "Market")
+	market.name = "MarketButton"
+	top.add_child(market)
+	body.add_child(top)
+	_farm_lands = {}
+	if not GameState.farm_open():
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 20)
+		row.add_child(_title("Farm", 36, SOFT, false))
+		row.add_child(Picto.row(["lock", "level:%d" % int(GameState.rule("farm_unlock_level", 3))], 64.0, SOFT))
+		body.add_child(_card(row, 24))
+	else:
+		for kind in GameState.land_kinds():
+			if not GameState.land_open(kind):
+				body.add_child(_locked_land(kind))
+				break   # only the next land to open is shown
+			body.add_child(_farm_land_card(kind) if GameState.land_owned(kind) else _buy_land_card(kind))
+	_open_panel("Farm", body)
+
+
+func _farm_land_card(kind: String) -> Control:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 10)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 12)
+	var name := _title(str(GameState.land_data(kind)["name"]), 36, BROWN, false)
+	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(name)
+	# The boost it gives its stall kind right now
+	var boost := Picto.row(["stall:" + kind, "clock", "t:-%d%%" % int(round(GameState.farm_boost(kind) * 100.0))], 48.0, Color("2f6b2f"))
+	boost.name = "Boost_" + kind
+	head.add_child(boost)
+	column.add_child(head)
+	var land := FarmLandScript.new()
+	land.name = "Land_" + kind
+	land.setup(kind, PANEL_WIDTH - 240.0)
+	_farm_lands[kind] = land
+	column.add_child(land)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_theme_constant_override("separation", 16)
+	var price := GameState.plot_price(kind)
+	if price >= 0:
+		row.add_child(_title("+1 plot", 30, BROWN, false))
+		var buy := _cash_button(price, func():
+			if GameState.buy_plot(kind):
+				_rebuild_farm())
+		buy.name = "Plot_" + kind
+		row.add_child(buy)
+	else:
+		row.add_child(_title("Top level", 30, GOLD, false))
+	column.add_child(row)
+	return _card(column, 20)
+
+
+func _buy_land_card(kind: String) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 20)
+	var data := GameState.land_data(kind)
+	row.add_child(Picto.row([str(data["crop"])], 110.0, BROWN))
+	var name := _title(str(data["name"]), 36, BROWN, false)
+	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(name)
+	var buy := _cash_button(GameState.land_price(kind), func():
+		if GameState.buy_land(kind):
+			_rebuild_farm())
+	buy.name = "Land_buy_" + kind
+	row.add_child(buy)
+	return _card(row, 20)
+
+
+func _locked_land(kind: String) -> Control:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 20)
+	row.add_child(Picto.row(["shadow:" + str(GameState.land_data(kind)["crop"])], 100.0, BROWN))
+	var words := VBoxContainer.new()
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_child(_title("New land", 34, SOFT, false))
+	words.add_child(Picto.row(["lock", "level:%d" % int(GameData.shops[kind]["unlock_level"])], 60.0, SOFT))
+	row.add_child(words)
+	return _card(row, 20)
+
+
+func _rebuild_farm() -> void:
+	var scroll := _panel_scroll()
+	var at := scroll.scroll_vertical if scroll else 0
+	_show_farm()
+	_restore_scroll(at)
+
+
+## A glossy green button showing a price in farm cash.
+func _cash_button(price: int, on_press: Callable) -> Button:
+	var button := Button.new()
+	button.text = str(price)
+	UiKit.style_button(button, "green", 38, 30)
+	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		button.get_theme_stylebox(state).content_margin_left = 86
+	button.custom_minimum_size = Vector2(210, 96)
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var note := FarmLandScript.CashNote.new(44.0)
+	button.add_child(note)
+	button.resized.connect(func(): note.position = Vector2(18, (button.size.y - UiKit.BUTTON_LIP - note.size.y) / 2.0 - 6.0))
+	button.disabled = GameState.cash < price
+	button.pressed.connect(on_press)
+	return button
 
 
 # --- The shop ------------------------------------------------------------------

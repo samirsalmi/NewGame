@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bq5h5i7i6h5wm"
-path="res://.godot/imported/barn.png-26d9da38a402d975c6344278c94272e7.ctex"
+uid="uid://rpnk60ruxrrx"
+path="res://.godot/imported/chicken_coop.png-640001937cc8e6c9ee60041e150b245a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/unused/generators/barn.png"
-dest_files=["res://.godot/imported/barn.png-26d9da38a402d975c6344278c94272e7.ctex"]
+source_file="res://assets/farm/buildings/chicken_coop.png"
+dest_files=["res://.godot/imported/chicken_coop.png-640001937cc8e6c9ee60041e150b245a.ctex"]
 
 [params]
 

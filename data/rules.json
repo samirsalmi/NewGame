@@ -191,5 +191,101 @@
     2500,
     6000
   ],
-  "market_kind_step": 0.5
+  "market_kind_step": 0.5,
+  "farm_unlock_level": 3,
+  "farm_start_cash": 30,
+  "farm_start_plots": 2,
+  "farm_max_plots": 6,
+  "farm_plot_cash": [
+    40,
+    120,
+    300,
+    800
+  ],
+  "farm_kind_step": 0.6,
+  "farm_stock_per_plot": 10,
+  "farm_boost_per_plot": 0.07,
+  "farm_lands": [
+    {
+      "kind": "fruit_stall",
+      "name": "Orchard",
+      "crop": "apple",
+      "ground": "grass",
+      "grow_seconds": 120,
+      "seed_cash": 1,
+      "unit_cash": 1,
+      "sell_seconds": 20,
+      "land_cash": 0
+    },
+    {
+      "kind": "vegetable_stall",
+      "name": "Vegetable field",
+      "crop": "carrot",
+      "stages": "carrot",
+      "ground": "soil",
+      "grow_seconds": 90,
+      "seed_cash": 1,
+      "unit_cash": 1,
+      "sell_seconds": 20,
+      "land_cash": 0
+    },
+    {
+      "kind": "butcher",
+      "name": "Hen house",
+      "crop": "egg",
+      "building": "chicken_coop",
+      "ground": "grass",
+      "grow_seconds": 240,
+      "seed_cash": 3,
+      "unit_cash": 2,
+      "sell_seconds": 30,
+      "land_cash": 150
+    },
+    {
+      "kind": "dairy",
+      "name": "Cow pasture",
+      "crop": "milk",
+      "building": "barn",
+      "ground": "grass",
+      "grow_seconds": 360,
+      "seed_cash": 4,
+      "unit_cash": 3,
+      "sell_seconds": 30,
+      "land_cash": 400
+    },
+    {
+      "kind": "grocer",
+      "name": "Wheat field",
+      "crop": "flour",
+      "stages": "wheat",
+      "ground": "soil",
+      "grow_seconds": 480,
+      "seed_cash": 6,
+      "unit_cash": 4,
+      "sell_seconds": 40,
+      "land_cash": 900
+    },
+    {
+      "kind": "fishmonger",
+      "name": "Fish pond",
+      "crop": "sardine",
+      "ground": "water",
+      "grow_seconds": 900,
+      "seed_cash": 10,
+      "unit_cash": 6,
+      "sell_seconds": 45,
+      "land_cash": 2000
+    },
+    {
+      "kind": "cafe",
+      "name": "Coffee garden",
+      "crop": "coffee_beans",
+      "ground": "grass",
+      "grow_seconds": 1200,
+      "seed_cash": 12,
+      "unit_cash": 8,
+      "sell_seconds": 60,
+      "land_cash": 3500
+    }
+  ]
 }
