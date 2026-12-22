@@ -14,7 +14,41 @@ import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
-NAMES = ["chicken", "chicken_walk", "cow_stand", "cow_walk", "cow", "sheep", "pig"]
+NAMES = ["chicken", "chicken_walk", "cow_stand", "cow_walk"]
+
+
+def paper_pockets(a, size=12):
+    """Pixels of pure white paper (the sheet's background) left inside a picture."""
+    rgb = a[:, :, :3].astype(int)
+    paper = (rgb.min(axis=2) > 236) & (rgb.max(axis=2) - rgb.min(axis=2) < 10) & (a[:, :, 3] > 0)
+    out = np.zeros_like(paper)
+    seen = np.zeros_like(paper)
+    h, w = paper.shape
+    for y0, x0 in zip(*np.nonzero(paper)):
+        if seen[y0, x0]:
+            continue
+        group = [(y0, x0)]
+        seen[y0, x0] = True
+        i = 0
+        while i < len(group):
+            y, x = group[i]
+            i += 1
+            for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                ny, nx = y + dy, x + dx
+                if 0 <= ny < h and 0 <= nx < w and paper[ny, nx] and not seen[ny, nx]:
+                    seen[ny, nx] = True
+                    group.append((ny, nx))
+        if len(group) >= size:
+            for y, x in group:
+                out[y, x] = True
+    # and the soft rim around each pocket
+    grown = out.copy()
+    grown[1:] |= out[:-1]
+    grown[:-1] |= out[1:]
+    grown[:, 1:] |= out[:, :-1]
+    grown[:, :-1] |= out[:, 1:]
+    rim = grown & (rgb.min(axis=2) > 215) & (rgb.max(axis=2) - rgb.min(axis=2) < 16)
+    return out | rim
 
 
 def clean(path):
@@ -71,7 +105,11 @@ def clean(path):
         col = np.nonzero(dark[band:, x])[0]
         start = band + col.max() + 2 if len(col) else band + int((bottom - band) * 0.15)
         below[start:, x] = ~dark[start:, x]
-    a[seen | edge | below, 3] = 0
+    # pockets of the sheet's white paper shut in between legs: pure, cool white,
+    # unlike the animals' warm whites
+    gap = paper_pockets(a)
+    cleared = seen | edge | below
+    a[cleared | gap, 3] = 0
     Image.fromarray(a).save(path)
     return int(seen.sum())
 

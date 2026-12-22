@@ -1865,7 +1865,7 @@ class MapView extends Control:
 	## Where animals stroll inside their house's fenced yard, as parts of the picture:
 	## [left, right, back, front] of where their feet may go, and their size. They stay
 	## behind the front fence, so none stands outside it.
-	const YARDS := {"chicken": [0.64, 0.72, 0.565, 0.575, 0.075, 1], "cow": [0.60, 0.66, 0.615, 0.625, 0.14, 1]}
+	const YARDS := {"chicken": [0.56, 0.72, 0.595, 0.65, 0.075, 2], "cow": [0.60, 0.66, 0.615, 0.625, 0.14, 1]}
 
 	## Chickens or cows strolling inside their coop's or barn's yard.
 	func _draw_animals(b: String, centre: Vector2, width: float, alpha: float) -> void:
@@ -1879,22 +1879,47 @@ class MapView extends Control:
 		var corner := centre - Vector2(pic / 2.0, pic * ART_CENTRE)
 		var side: float = pic * float(yard[4])
 		var seed := float(absi(b.hash()) % 100)
-		var count: int = int(yard[5])   # the picture already shows a couple; one more walks about
+		var count: int = int(yard[5])
 		for k in count:
 			var phase := _time * (0.25 + 0.07 * k) + seed * 1.7 + k * 2.3
 			var lane := (float(yard[1]) - float(yard[0])) / count   # each animal keeps to its own part of the yard
-			var u := float(yard[0]) + lane * (k + 0.5 + 0.5 * sin(phase))
-			var v := lerpf(float(yard[2]), float(yard[3]), float(k) / maxf(1.0, count - 1))
+			var u := float(yard[0]) + lane * (k + 0.5 + 0.32 * sin(phase))   # never at the edge of its part
+			var v := lerpf(float(yard[3]), float(yard[2]), float(k) / maxf(1.0, count - 1))   # the left one nearer the front
 			var facing := 1.0 if cos(phase) > 0.0 else -1.0
 			var foot := corner + Vector2(u, v) * pic
 			var tex := walk if int(_time * 4.0 + k) % 2 == 0 else stand
 			if tex == null:
 				continue
+			var lift := _feet_gap(tex) * side   # the picture's empty space under its feet
 			draw_set_transform(foot - pan, 0.0, Vector2(1.0, 0.35))   # one soft shadow right under its feet
 			draw_circle(Vector2(0, -side * 0.06), side * 0.3, Color(0.12, 0.08, 0.03, 0.22 * alpha))
 			draw_set_transform(foot - pan, 0.0, Vector2(-facing, 1.0))
-			draw_texture_rect(tex, Rect2(Vector2(-side / 2.0, -side * 0.96), Vector2(side, side)), false, Color(1, 1, 1, alpha))
+			draw_texture_rect(tex, Rect2(Vector2(-side / 2.0, -side + lift), Vector2(side, side)), false, Color(1, 1, 1, alpha))
 			draw_set_transform(-pan, 0.0, Vector2.ONE)
+
+	var _gaps: Dictionary = {}   # texture -> how much of it lies empty under the lowest pixels
+
+	## How much of a picture, from 0 to 1, is empty below its lowest visible row, so an
+	## animal's feet can be put right on the ground.
+	func _feet_gap(tex: Texture2D) -> float:
+		if _gaps.has(tex):
+			return _gaps[tex]
+		var gap := 0.04
+		var img := tex.get_image()
+		if img:
+			if img.is_compressed():
+				img.decompress()
+			var h := img.get_height()
+			for y in range(h - 1, 0, -1):
+				var solid := 0
+				for x in range(0, img.get_width(), 2):
+					if img.get_pixel(x, y).a > 0.5:
+						solid += 1
+				if solid >= 2:
+					gap = float(h - 1 - y) / h
+					break
+		_gaps[tex] = gap
+		return gap
 
 	## A farm building: the barn, the order board, an animal house, or one that makes
 	## goods, with what it is making and a bubble when it is done.
