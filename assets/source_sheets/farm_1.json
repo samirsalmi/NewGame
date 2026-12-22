@@ -88,5 +88,6 @@
   {
    "dest": "farm/tiles/grass.png"
   }
- ]
+ ],
+ "cell": 256
 }

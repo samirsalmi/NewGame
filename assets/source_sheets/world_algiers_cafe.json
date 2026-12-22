@@ -6,11 +6,13 @@
  "items": [
   {
    "dest": "world/algiers_cafe/room_before.png",
-   "group": "room"
+   "group": "room",
+   "cell": 512
   },
   {
    "dest": "world/algiers_cafe/room_after.png",
-   "group": "room"
+   "group": "room",
+   "cell": 512
   },
   {
    "dest": "world/algiers_cafe/counter.png"
@@ -78,5 +80,6 @@
   {
    "dest": "ui/medal.png"
   }
- ]
+ ],
+ "cell": 256
 }

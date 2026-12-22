@@ -14,6 +14,9 @@ where each cell goes:
       ]
     }
 
+Optional: "cell": 256 at the top makes smaller sprites (the default is 512),
+and "cell" on one item overrides it for that item.
+
 Optional per item: "align": "bottom" (stand on a shared baseline, for crop
 growth stages) and "group": "<name>" (items in a group share one scale, so
 growth stages or tiers keep their relative size).
@@ -158,7 +161,7 @@ def cells_from_sheet(im, cols, rows):
     return out
 
 
-def frame(crop, scale, align_bottom=False, baseline=None):
+def frame(crop, scale, align_bottom=False, baseline=None, cell=CELL):
     h, w = crop.shape[:2]
     nw, nh = max(1, round(w * scale)), max(1, round(h * scale))
     img = Image.fromarray(crop).resize((nw, nh), Image.LANCZOS)
@@ -166,6 +169,8 @@ def frame(crop, scale, align_bottom=False, baseline=None):
     x = (CELL - nw) // 2
     y = baseline - nh if align_bottom else (CELL - nh) // 2
     canvas.alpha_composite(img, (x, y))
+    if cell != CELL:
+        canvas = canvas.resize((cell, cell), Image.LANCZOS)
     return canvas
 
 
@@ -196,7 +201,7 @@ def cut(manifest_path):
             missing.append(f"cell {idx + 1}: {item['dest']}")
             continue
         scale = group_scale.get(item.get("group"), CELL * FILL / max(crop.shape[:2]))
-        img = frame(crop, scale, item.get("align") == "bottom", baseline)
+        img = frame(crop, scale, item.get("align") == "bottom", baseline, int(item.get("cell", spec.get("cell", CELL))))
         dest = ASSETS / item["dest"]
         dest.parent.mkdir(parents=True, exist_ok=True)
         img.save(dest)
