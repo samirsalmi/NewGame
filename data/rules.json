@@ -215,55 +215,97 @@
       "seed_cash": 1,
       "unit_cash": 1,
       "sell_seconds": 20,
-      "land_cash": 0
+      "land_cash": 0,
+      "art": {
+        "empty": "farm/plots/soil_empty",
+        "grow": [
+          "farm/plots/soil_seeds",
+          "farm/crops/orchard/sapling",
+          "farm/crops/orchard/sapling"
+        ],
+        "ripe": "farm/crops/orchard/tree_ripe"
+      }
     },
     {
       "kind": "vegetable_stall",
       "name": "Vegetable field",
       "crop": "carrot",
-      "stages": "carrot",
       "ground": "soil",
       "grow_seconds": 90,
       "seed_cash": 1,
       "unit_cash": 1,
       "sell_seconds": 20,
-      "land_cash": 0
+      "land_cash": 0,
+      "art": {
+        "empty": "farm/plots/soil_empty",
+        "grow": [
+          "farm/plots/soil_seeds",
+          "farm/plots/soil_sprout",
+          "farm/plots/soil_young"
+        ],
+        "ripe": "farm/crops/carrot/4_ripe",
+        "decor": "farm/scarecrow"
+      }
     },
     {
       "kind": "butcher",
       "name": "Hen house",
       "crop": "egg",
-      "building": "chicken_coop",
       "ground": "grass",
       "grow_seconds": 240,
       "seed_cash": 3,
       "unit_cash": 2,
       "sell_seconds": 30,
-      "land_cash": 150
+      "land_cash": 150,
+      "art": {
+        "empty": "farm/plots/soil_empty",
+        "grow": [
+          "farm/animals/hen_nest"
+        ],
+        "ripe": "farm/animals/hen_nest",
+        "ripe_item": true,
+        "decor": "farm/buildings/hen_house"
+      }
     },
     {
       "kind": "dairy",
       "name": "Cow pasture",
       "crop": "milk",
-      "building": "barn",
       "ground": "grass",
       "grow_seconds": 360,
       "seed_cash": 4,
       "unit_cash": 3,
       "sell_seconds": 30,
-      "land_cash": 400
+      "land_cash": 400,
+      "art": {
+        "empty": "farm/plots/soil_empty",
+        "grow": [
+          "farm/animals/cow"
+        ],
+        "ripe": "farm/animals/cow",
+        "ripe_item": true,
+        "decor": "farm/buildings/red_barn"
+      }
     },
     {
       "kind": "grocer",
       "name": "Wheat field",
       "crop": "flour",
-      "stages": "wheat",
       "ground": "soil",
       "grow_seconds": 480,
       "seed_cash": 6,
       "unit_cash": 4,
       "sell_seconds": 40,
-      "land_cash": 900
+      "land_cash": 900,
+      "art": {
+        "empty": "farm/plots/soil_empty",
+        "grow": [
+          "farm/plots/soil_seeds",
+          "farm/crops/wheat_field/sprouts",
+          "farm/crops/wheat_field/sprouts"
+        ],
+        "ripe": "farm/crops/wheat_field/ripe"
+      }
     },
     {
       "kind": "fishmonger",
@@ -274,7 +316,15 @@
       "seed_cash": 10,
       "unit_cash": 6,
       "sell_seconds": 45,
-      "land_cash": 2000
+      "land_cash": 2000,
+      "art": {
+        "empty": "farm/buildings/fish_pond",
+        "grow": [
+          "farm/buildings/fish_pond"
+        ],
+        "ripe": "farm/buildings/fish_pond",
+        "ripe_item": true
+      }
     },
     {
       "kind": "cafe",
@@ -285,7 +335,16 @@
       "seed_cash": 12,
       "unit_cash": 8,
       "sell_seconds": 60,
-      "land_cash": 3500
+      "land_cash": 3500,
+      "art": {
+        "empty": "farm/plots/soil_empty",
+        "grow": [
+          "farm/plots/soil_seeds",
+          "farm/plots/soil_sprout",
+          "farm/crops/orchard/sapling"
+        ],
+        "ripe": "farm/crops/coffee/bush_ripe"
+      }
     }
   ]
 }

@@ -11,7 +11,7 @@ const PictoScript := preload("res://scripts/picto.gd")
 const GlyphScript := preload("res://scripts/glyph.gd")
 const Juice := preload("res://scripts/juice.gd")
 
-const HEIGHT := 250.0
+const HEIGHT := 300.0
 const STALL_SIDE := 104.0
 
 var kind := ""
@@ -41,16 +41,16 @@ func rebuild() -> void:
 	var step := width / float(total)
 	for i in total:
 		var holder := Control.new()
-		holder.position = Vector2(step * i, 70)
-		holder.size = Vector2(step, HEIGHT - 80)
+		holder.position = Vector2(step * i, 96)
+		holder.size = Vector2(step, HEIGHT - 100)
 		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(holder)
 		spots.append(holder)
 		if i < placed.size():
 			_add_stall(holder, placed[i])
 		elif i >= open:
-			var padlock := GlyphScript.new("lock", 46.0, Color(0.45, 0.33, 0.2, 0.55))
-			padlock.position = (holder.size - padlock.size) / 2.0 + Vector2(0, 10)
+			var padlock := GlyphScript.new("lock", 40.0, Color(0.45, 0.33, 0.2, 0.8))
+			padlock.position = Vector2((holder.size.x - padlock.size.x) / 2.0, 6)
 			padlock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			holder.add_child(padlock)
 	queue_redraw()
@@ -73,7 +73,7 @@ func _add_stall(holder: Control, s: Dictionary) -> void:
 	for c in pic.find_children("*", "Control", true, false):
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(pic)
-	var rest := Vector2((holder.size.x - STALL_SIDE * 1.05) / 2.0, holder.size.y - STALL_SIDE - 22)
+	var rest := Vector2((holder.size.x - STALL_SIDE * 1.05) / 2.0, holder.size.y - STALL_SIDE - 46)
 	pic.position = rest
 	if fresh.has(uid):
 		fresh.erase(uid)
@@ -102,70 +102,81 @@ func celebrate() -> void:
 	Juice.sparkle_burst(self, size / 2.0, 12, 260.0, 56.0)
 
 
+const TILE_BY_LEVEL := ["market/tiles/dirt", "market/tiles/planks", "market/tiles/cobble", "market/tiles/stone", "market/tiles/stone"]
+
+
+static var _art_cache := {}   # kept loaded, so a picture drawn every frame isn't reloaded each time
+
+
+static func _art(path: String) -> Texture2D:
+	if path == "":
+		return null
+	if not _art_cache.has(path):
+		var full := "res://assets/%s.png" % path
+		_art_cache[path] = load(full) if ResourceLoader.exists(full) else null
+	return _art_cache[path]
+
+
+func _put(path: String, foot: Vector2, side: float, tint := Color.WHITE) -> void:
+	var tex := _art(path)
+	if tex:
+		draw_texture_rect(tex, Rect2(foot - Vector2(side / 2.0, side), Vector2(side, side)), false, tint)
+
+
 func _draw() -> void:
 	var w := size.x
 	var h := size.y
-	var ground := Rect2(0, 60, w, h - 60)
-	# Back wall / sky strip above the ground
-	draw_rect(Rect2(0, 0, w, 64), Color("f3e2c2") if _area_level >= 3 else Color("e6d3b0"))
-	match _area_level:
-		1:   # bare dirt with cracks
-			draw_rect(ground, Color("b58c5c"))
-			for i in 9:
-				var x := w * (0.06 + i * 0.11)
-				var y := 90.0 + float((i * 37) % 120)
-				draw_polyline(PackedVector2Array([Vector2(x, y), Vector2(x + 14, y + 10), Vector2(x + 6, y + 22), Vector2(x + 20, y + 30)]),
-						Color("8a6640"), 3.0)
-			# a couple of stones
-			draw_circle(Vector2(w * 0.32, h - 24), 9, Color("8e7a62"))
-			draw_circle(Vector2(w * 0.78, h - 30), 7, Color("8e7a62"))
-		2:   # wooden planks
-			draw_rect(ground, Color("c99a62"))
-			var y := ground.position.y
-			while y < h:
-				draw_line(Vector2(0, y), Vector2(w, y), Color("9c6f3e"), 3.0)
-				y += 30.0
-		_:   # stone, then cream stone
-			draw_rect(ground, Color("d8ccb4") if _area_level == 3 else Color("e9dfc9"))
-			var row := 0
-			var y := ground.position.y + 6
-			while y < h - 10:
-				var x := -20.0 if row % 2 == 0 else 20.0
-				while x < w:
-					draw_rect(Rect2(x + 4, y, 76, 26), Color("c4b79c") if _area_level == 3 else Color("d9ccb0"), false, 2.0)
-					x += 80.0
-				y += 30.0
-				row += 1
-	if _area_level >= 4:   # bunting along the top
-		var colours := [Color("e2574c"), Color("f3b63f"), Color("4fae6a"), Color("4a90d9")]
-		draw_line(Vector2(0, 10), Vector2(w, 10), Color("7a5634"), 2.0)
-		var n := int(w / 40.0)
-		for i in n:
-			var x := i * 40.0 + 4
-			draw_colored_polygon(PackedVector2Array([Vector2(x, 11), Vector2(x + 30, 11), Vector2(x + 15, 40)]), colours[i % colours.size()])
-	if _area_level >= 5:   # lamps on both ends and flower pots
-		for x in [18.0, w - 18.0]:
-			draw_line(Vector2(x, 44), Vector2(x, h - 8), Color("3f3a36"), 6.0)
-			draw_circle(Vector2(x, 44), 14, Color("ffe38a"))
-			draw_circle(Vector2(x, 44), 22, Color(1.0, 0.9, 0.5, 0.25))
-	# Spot outlines
+	var poor := _area_level <= 2
+	# The street behind: a row of shop fronts, dull while the area is poor
+	draw_rect(Rect2(0, 0, w, h), Color("cdb894") if poor else Color("e9dcc0"))
+	var front := _art("market/shop_front")
+	if front:
+		var fw := 150.0
+		var x := -20.0
+		var tint := Color(0.78, 0.72, 0.66) if poor else Color.WHITE
+		while x < w:
+			draw_texture_rect(front, Rect2(Vector2(x, -18), Vector2(fw, fw)), false, tint)
+			x += fw - 24.0
+	# the ground band
+	var ground := Rect2(0, 112, w, h - 112)
+	draw_rect(ground, [Color("b58c5c"), Color("c99a62"), Color("bdb5a4"), Color("e2d7c0"), Color("e9dfc9")][_area_level - 1])
+	# Decorations by level
+	if _area_level == 1:
+		_put("market/crate_broken", Vector2(40, 124), 70)
+		_put("market/rubble", Vector2(w - 50, 126), 70)
+	if _area_level == 2:
+		_put("market/crate_stack", Vector2(36, 126), 72)
+		_put("market/barrel", Vector2(w - 40, 124), 60)
+	if _area_level >= 3:
+		_put("market/handcart", Vector2(54, 128), 84)
+		_put("market/basket", Vector2(w - 44, 124), 60)
+	if _area_level == 3:
+		_put("market/lamp_old", Vector2(w * 0.5, 126), 110)
+	if _area_level >= 4:
+		var flags := _art("market/bunting")
+		if flags:
+			var fw := 140.0
+			var x := 0.0
+			while x < w:
+				draw_texture_rect(flags, Rect2(Vector2(x, -20), Vector2(fw, fw * 0.6)), false)
+				x += fw - 10.0
+		_put("market/planter", Vector2(w * 0.5, 128), 78)
+	if _area_level >= 5:
+		_put("market/lamp_fancy", Vector2(w * 0.33, 128), 110)
+		_put("market/lamp_fancy", Vector2(w * 0.67, 128), 110)
+		_put("market/olive_tree", Vector2(w - 120, 128), 86)
+	# Spots: each stands on a ground block; open ones show a chalk outline, locked ones are fenced off
 	var total := spots.size()
 	if total == 0:
 		return
 	var open := GameState.market_spots(kind)
 	var step := w / float(total)
+	var tile_path: String = TILE_BY_LEVEL[clampi(_area_level - 1, 0, TILE_BY_LEVEL.size() - 1)]
 	for i in total:
-		if i >= open:
-			continue
-		var r := Rect2(step * i + 8, h - 70, step - 16, 50)
-		var colour := Color(0.3, 0.2, 0.1, 0.35)
-		# dashed outline of the spot's footprint
-		var corners := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
-		for k in 4:
-			var a: Vector2 = corners[k]
-			var b: Vector2 = corners[(k + 1) % 4]
-			var length := a.distance_to(b)
-			var d := 0.0
-			while d < length:
-				draw_line(a.lerp(b, d / length), a.lerp(b, minf(d + 10.0, length) / length), colour, 3.0)
-				d += 18.0
+		var foot := Vector2(step * (i + 0.5), h - 6)
+		var side := minf(step + 6.0, 140.0)
+		if i < open:
+			var placed := i < GameState.placed_of(kind).size()
+			_put(tile_path if placed else "market/spot_empty", foot, side)
+		else:
+			_put("market/rubble" if poor else "market/fence_locked", foot, side * 0.85, Color(1, 1, 1, 0.9))
