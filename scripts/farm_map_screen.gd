@@ -525,7 +525,10 @@ func use_tool(cell: Vector2i) -> bool:
 	if tool == "compost":
 		return GameState.compost_crop(cell)
 	if tool.begins_with("plant:"):
-		return GameState.plant_tile(cell, tool.trim_prefix("plant:"))
+		var crop := tool.trim_prefix("plant:")
+		if GameState.tile_state(cell) == "empty" and not GameState.crop_reaches(cell, crop):
+			return false   # dragging over soil of another crop's building: skip it quietly
+		return GameState.plant_tile(cell, crop)
 	return false
 
 
@@ -538,7 +541,10 @@ func open_seeds(cell: Vector2i) -> void:
 		var name := str(c.get("name", crop))
 		var line := "%s, %d to %s" % [GameState.time_text(int(c.get("grow_seconds", 60))), int(c.get("yield", 2)),
 				"the barn" if GameState.crop_stall(crop) == "" else str(GameData.shops.get(GameState.crop_stall(crop), {}).get("name", "the barn")).to_lower()]
-		if GameState.crop_unlocked(crop):
+		if GameState.crop_unlocked(crop) and not GameState.crop_reaches(cell, crop):
+			var home := str(GameState.farm_building_data(GameState.crop_home(crop)).get("name", ""))
+			_row(column, crop_texture(crop), name, line, _lock_note("Needs %s" % home.to_lower()))
+		elif GameState.crop_unlocked(crop):
 			_row(column, crop_texture(crop), name, line, _cash_button("Plant_" + crop, GameState.seed_price(crop), func():
 				set_tool("plant:" + crop)
 				if GameState.plant_tile(cell, crop):
@@ -593,6 +599,8 @@ func open_build() -> void:
 			continue
 		var pic := FarmLandScript.art_texture(str(b.get("art", "")))
 		var makes := ", ".join(GameState.farm_recipes(id).map(func(r): return GameState.farm_good_name(str(r["out"]))))
+		if GameState.home_crop(id) != "":
+			makes = "Lets %s grow on soil joined to it" % str(GameState.crop_data(GameState.home_crop(id)).get("name", "")).to_lower()
 		if b.get("many", false):
 			makes += ", %d of %d" % [have, most]
 		var stall_kind := str(b.get("stall", ""))
@@ -826,6 +834,9 @@ func open_building(id: String) -> void:
 			Juice.sparkle_burst(self, view._centre("bld:" + id) - view.pan, 10, 90.0, 40.0)
 		return
 	var column := _window("BuildingWindow", str(data.get("name", "")), 860.0)
+	var grows := GameState.home_crop(GameState.farm_building_type(id))
+	if grows != "":
+		_row(column, crop_texture(grows), str(GameState.crop_data(grows).get("name", grows)), "Grow on soil joined to it", null)
 	if GameState.farm_building_on_path(id):
 		column.add_child(UiKit.label("Beside a path: works faster", 30, LEAF, false))
 	if state == "working":

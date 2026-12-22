@@ -57,6 +57,7 @@ var renovations: Dictionary = {}   # restaurant id -> renovation steps done
 var farm_areas: Array = [0]        # areas of the farm map that are open (see rules farm_areas)
 var farm_xp := 0                   # farm experience: harvests bring it, farm levels need it
 var farm_level := 1
+var farm_crop_homes_given := false   # existing farms got the buildings for the crops they grow
 var farm_cleared_cells: Dictionary = {}   # Vector2i -> true: trees and rocks already cleared
 var farm_barn: Dictionary = {}           # farm good -> how many the barn holds
 var farm_barn_level := 1
@@ -164,6 +165,7 @@ func new_game() -> void:
 	farm_areas = [0]
 	farm_xp = 0
 	farm_level = 1
+	farm_crop_homes_given = false
 	farm_cleared_cells = {}
 	farm_barn = {}
 	farm_barn_level = 1
@@ -216,7 +218,7 @@ func save_game() -> void:
 		"coins": coins, "energy": energy, "energy_clock": energy_clock, "bolts": bolts,
 		"xp": xp, "level": level,
 		"board": board, "open_cells": open_cells,
-		"stalls": stalls, "market": market, "cash": cash, "farm_tiles": _farm_for_save(), "farm_stock": farm_stock, "renovations": renovations, "farm_areas": farm_areas, "farm_xp": farm_xp, "farm_level": farm_level, "farm_cleared": farm_cleared_cells.keys().map(func(c): return [c.x, c.y]),
+		"stalls": stalls, "market": market, "cash": cash, "farm_tiles": _farm_for_save(), "farm_stock": farm_stock, "renovations": renovations, "farm_areas": farm_areas, "farm_xp": farm_xp, "farm_level": farm_level, "farm_crop_homes": farm_crop_homes_given, "farm_cleared": farm_cleared_cells.keys().map(func(c): return [c.x, c.y]),
 		"farm_barn": farm_barn, "farm_barn_level": farm_barn_level, "farm_buildings": _buildings_for_save(), "farm_orders": farm_orders, "machines": machines, "parts": parts, "pages": pages,
 		"planks_bought": planks_bought, "parts_bought": parts_bought, "next_uid": next_uid,
 		"seats": seats, "free_tap_at": free_tap_at,
@@ -316,6 +318,7 @@ func load_game() -> bool:
 		if cell != null:
 			farm_cleared_cells[cell] = true
 	farm_level = clampi(int(data.get("farm_level", 1)), 1, farm_max_level())
+	farm_crop_homes_given = bool(data.get("farm_crop_homes", false))
 	farm_stock = {}
 	var saved_stock: Variant = data.get("farm_stock", {})
 	if saved_stock is Dictionary:
@@ -851,6 +854,9 @@ func _open_farm() -> bool:
 			if n < free and farm_tile_buildable(Vector2i(x, y)):
 				farm_tiles[Vector2i(x, y)] = {"t": "soil", "crop": "", "end": 0.0}
 				n += 1
+	# the carrot shed comes free beside the first soil, so carrots can grow from the start
+	_add_building(crop_home("carrot"), Vector2i(2, 5))
+	farm_crop_homes_given = true
 	toast.emit("The farm is open! Find it beside the orders.")
 	return true
 
@@ -958,8 +964,132 @@ func farm_tile_buildable(cell: Vector2i) -> bool:
 func farm_tile_connected(cell: Vector2i) -> bool:
 	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 		var n: Vector2i = cell + d
-		if farm_tiles.has(n) or farm_building_at(n) == "barn":
+		if farm_tiles.has(n):
 			return true
+		var b := farm_building_at(n)
+		if b != "" and (farm_building_type(b) == "barn" or home_crop(farm_building_type(b)) != ""):
+			return true
+	return false
+
+
+## The building a crop grows from (its soil must connect to it), or "".
+func crop_home(crop: String) -> String:
+	for b in rule("farm_buildings", []):
+		if str(b.get("crop", "")) == crop:
+			return str(b["id"])
+	return ""
+
+
+## The crop a building grows, or "".
+func home_crop(type: String) -> String:
+	return str(farm_building_data(type).get("crop", ""))
+
+
+## Whether a soil tile can grow `crop`: the soil it belongs to (tiles joined side by side)
+## touches that crop's building. Soil beside only the barn grows nothing.
+func crop_reaches(cell: Vector2i, crop: String) -> bool:
+	var home := crop_home(crop)
+	if home == "" or str(farm_tile(cell).get("t", "")) != "soil":
+		return home == ""
+	var rects: Array = []
+	for b in farm_buildings:
+		if farm_building_type(b) == home and farm_buildings[b]["cell"] != null:
+			rects.append(farm_item_rect("bld:" + b))
+	if rects.is_empty():
+		return false
+	var seen := {cell: true}
+	var todo: Array = [cell]
+	while not todo.is_empty():
+		var c: Vector2i = todo.pop_back()
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = c + d
+			for r in rects:
+				if (r as Rect2i).has_point(n):
+					return true
+			if not seen.has(n) and str(farm_tiles.get(n, {}).get("t", "")) == "soil":
+				seen[n] = true
+				todo.append(n)
+	return false
+
+
+## Once, for a farm from before crops needed their buildings: the carrot shed, and the
+## building of every crop growing now, free, beside that crop's soil.
+func _give_crop_homes() -> bool:
+	if farm_crop_homes_given or not farm_buildings.has("barn"):
+		return false
+	farm_crop_homes_given = true
+	var crops := ["carrot"]
+	var near := {}
+	for c in farm_tiles:
+		var crop := str(farm_tiles[c].get("crop", ""))
+		if crop != "" and str(farm_tiles[c].get("t", "")) == "soil":
+			if not crops.has(crop):
+				crops.append(crop)
+			if not near.has(crop):
+				near[crop] = c
+	if not near.has("carrot"):
+		for c in farm_tiles:
+			if str(farm_tiles[c].get("t", "")) == "soil":
+				near["carrot"] = c
+				break
+	for crop in crops:
+		var home := crop_home(crop)
+		if home == "" or farm_building_built(home):
+			continue
+		var spot: Variant = _home_spot(home, near.get(crop, null))
+		if spot != null:
+			_add_building(home, spot)
+	return true
+
+
+## A free place for a crop building that touches the soil around `soil_cell`, or the
+## free place closest to it.
+func _home_spot(home: String, soil_cell: Variant) -> Variant:
+	if soil_cell == null:
+		return _free_cell_near("bld:" + home, farm_buildings.get("barn", {}).get("cell", Vector2i(7, 4)))
+	farm_buildings[home] = {"type": home, "cell": null, "job": {}}   # so the size checks work
+	var best: Variant = null
+	var best_d := INF
+	var size := farm_building_size(home)
+	for y in range(soil_cell.y - 8, soil_cell.y + 9):
+		for x in range(soil_cell.x - 8, soil_cell.x + 9):
+			var at := Vector2i(x, y)
+			if not farm_cell_free("bld:" + home, at) or not farm_area_open(farm_area_at(at)):
+				continue
+			farm_buildings[home]["cell"] = at
+			var touches := false
+			var r := Rect2i(at, size).grow(1)
+			for c in farm_tiles:
+				var side: bool = (c.x >= at.x and c.x < at.x + size.x) != (c.y >= at.y and c.y < at.y + size.y)
+				if r.has_point(c) and side and str(farm_tiles[c].get("t", "")) == "soil" and _same_soil(c, soil_cell):
+					touches = true
+					break
+			farm_buildings[home]["cell"] = null
+			var d := Vector2(at - soil_cell).length_squared()
+			if touches and d < best_d:
+				best = at
+				best_d = d
+	farm_buildings.erase(home)
+	if best == null:
+		return _free_cell_near("bld:" + home, soil_cell)
+	return best
+
+
+## Whether two soil tiles are joined through soil.
+func _same_soil(a: Vector2i, b: Vector2i) -> bool:
+	if a == b:
+		return true
+	var seen := {a: true}
+	var todo: Array = [a]
+	while not todo.is_empty():
+		var c: Vector2i = todo.pop_back()
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = c + d
+			if n == b:
+				return true
+			if not seen.has(n) and str(farm_tiles.get(n, {}).get("t", "")) == "soil":
+				seen[n] = true
+				todo.append(n)
 	return false
 
 
@@ -1051,6 +1181,9 @@ func tile_progress(cell: Vector2i) -> float:
 
 func plant_tile(cell: Vector2i, crop: String) -> bool:
 	if tile_state(cell) != "empty" or not crop_unlocked(crop):
+		return false
+	if not crop_reaches(cell, crop):
+		_refuse("%s grow only on soil connected to the %s." % [str(crop_data(crop).get("name", crop)), str(farm_building_data(crop_home(crop)).get("name", "")).to_lower()])
 		return false
 	if cash < seed_price(crop):
 		_refuse("Seeds cost %d cash. Your stock sells for cash over time." % seed_price(crop))
@@ -1147,6 +1280,8 @@ func unit_price(kind: String) -> int:
 ## Sells farm stock for the time passed, slowly: a full stock lasts many hours.
 func _farm_tick(t: float) -> bool:
 	var dirty := _open_farm()
+	if _give_crop_homes():
+		dirty = true
 	var every := float(rule("farm_sell_seconds", 2880))
 	for kind in farm_stock:
 		var s: Dictionary = farm_stock[kind]

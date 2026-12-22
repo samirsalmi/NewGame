@@ -281,7 +281,7 @@
   "restaurants": [
     {
       "id": "algiers_cafe",
-      "name": "Algiers caf\u00e9",
+      "name": "Algiers café",
       "unlock_level": 3,
       "outside": "world/outside_algiers_cafe",
       "scene": "world/algiers_cafe",
@@ -608,6 +608,78 @@
       "seconds": 5400,
       "yield": 5,
       "many": true
+    },
+    {
+      "id": "carrot_patch",
+      "name": "Carrot shed",
+      "art": "farm/build/crop_carrot",
+      "level": 1,
+      "cash": 40,
+      "crop": "carrot"
+    },
+    {
+      "id": "apple_orchard",
+      "name": "Apple orchard",
+      "art": "farm/build/crop_apple",
+      "level": 1,
+      "cash": 150,
+      "crop": "apple"
+    },
+    {
+      "id": "corn_crib",
+      "name": "Corn crib",
+      "art": "farm/build/crop_corn",
+      "level": 2,
+      "cash": 120,
+      "crop": "corn"
+    },
+    {
+      "id": "wheat_granary",
+      "name": "Wheat granary",
+      "art": "farm/build/crop_wheat",
+      "level": 2,
+      "cash": 250,
+      "crop": "wheat"
+    },
+    {
+      "id": "tomato_greenhouse",
+      "name": "Tomato greenhouse",
+      "art": "farm/build/crop_tomato",
+      "level": 3,
+      "cash": 300,
+      "crop": "tomato"
+    },
+    {
+      "id": "coffee_shed",
+      "name": "Coffee drying shed",
+      "art": "farm/build/crop_coffee",
+      "level": 4,
+      "cash": 900,
+      "crop": "coffee"
+    },
+    {
+      "id": "strawberry_hut",
+      "name": "Strawberry hut",
+      "art": "farm/build/crop_strawberry",
+      "level": 4,
+      "cash": 500,
+      "crop": "strawberry"
+    },
+    {
+      "id": "orange_grove",
+      "name": "Orange grove",
+      "art": "farm/build/crop_orange",
+      "level": 5,
+      "cash": 800,
+      "crop": "orange"
+    },
+    {
+      "id": "sunflower_press",
+      "name": "Sunflower press",
+      "art": "farm/build/crop_sunflower",
+      "level": 6,
+      "cash": 700,
+      "crop": "sunflower"
     }
   ],
   "farm_barn_capacity": 50,

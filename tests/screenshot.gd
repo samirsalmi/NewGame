@@ -143,6 +143,11 @@ func _ready() -> void:
 					# a big field of corn, carrots, apples and wheat beside the barn, with paths
 					var crops := {"corn": [Rect2i(2, 2, 4, 5), t - 1.0], "carrot": [Rect2i(8, 6, 4, 2), t + 300.0],
 							"apple": [Rect2i(2, 8, 3, 2), t + 900.0], "wheat": [Rect2i(8, 8, 4, 2), t - 1.0], "sunflower": [Rect2i(2, 11, 3, 2), t + 600.0]}
+					# each crop's building beside its field
+					if GS.farm_buildings.has("carrot_patch"):
+						GS.farm_buildings["carrot_patch"]["cell"] = Vector2i(6, 6)
+					for home in [["apple_orchard", Vector2i(5, 8)], ["corn_crib", Vector2i(0, 3)], ["wheat_granary", Vector2i(12, 8)], ["sunflower_press", Vector2i(5, 11)]]:
+						GS._add_building(home[0], home[1])
 					for crop in crops:
 						var r: Rect2i = crops[crop][0]
 						for y in range(r.position.y, r.end.y):

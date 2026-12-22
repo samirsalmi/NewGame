@@ -1455,7 +1455,36 @@ func _test_farm_production() -> void:
 	check(GS.crop_unlocked("corn") and GS.crop_stall("corn") == "", "corn fills the barn, not a stall stock")
 	var c0: Vector2i = GS.farm_tiles.keys().filter(func(c): return GS.farm_tile_kind(c) == "soil")[0]
 	GS.farm_tiles[c0] = {"t": "soil", "crop": "", "end": 0.0}
+	check(not GS.crop_reaches(c0, "corn") and not GS.plant_tile(c0, "corn"), "corn won't grow without a corn crib connected to its soil")
+	check(GS.crop_reaches(c0, "carrot"), "the free carrot shed lets carrots grow on the first soil")
+	var crib_at: Variant = null
+	for spot in [Vector2i(-2, 0), Vector2i(1, 0), Vector2i(0, -2), Vector2i(0, 1), Vector2i(-2, -1), Vector2i(-1, -2), Vector2i(1, -1), Vector2i(-1, 1)]:
+		if crib_at == null and GS.farm_cell_free("bld:corn_crib", c0 + spot):
+			crib_at = c0 + spot
+	if crib_at == null:   # no room beside it: a fresh strip of soil beside a free spot
+		crib_at = GS._free_cell_near("bld:corn_crib", c0)
+	check(GS.buy_farm_building("corn_crib", crib_at), "the corn crib can be built")
+	if not GS.crop_reaches(c0, "corn"):
+		c0 = Vector2i(crib_at.x - 1, crib_at.y)
+		GS.farm_tiles[c0] = {"t": "soil", "crop": "", "end": 0.0}
+	check(GS.crop_reaches(c0, "corn"), "and soil connected to it can grow corn")
 	check(GS.plant_tile(c0, "corn"), "corn is planted")
+	# a farm saved before crops needed their buildings gets them, once, beside its fields
+	var kept_buildings: Dictionary = GS.farm_buildings.duplicate(true)
+	var kept_tiles: Dictionary = GS.farm_tiles.duplicate(true)
+	for b in GS.farm_buildings.keys():
+		if GS.home_crop(GS.farm_building_type(b)) != "":
+			GS.farm_buildings.erase(b)
+	var apple_cell: Vector2i = GS.farm_tiles.keys().filter(func(c): return GS.farm_tile_kind(c) == "soil")[0]
+	GS.farm_tiles[apple_cell] = {"t": "soil", "crop": "apple", "end": GS.now() + 100.0}
+	GS.farm_crop_homes_given = false
+	check(GS._give_crop_homes() and GS.farm_building_built("apple_orchard") and GS.farm_building_built("carrot_patch"),
+			"an older farm gets its carrot shed and the building of each crop it grows, free")
+	GS.farm_tiles[apple_cell]["end"] = 0.0
+	check(GS.crop_reaches(apple_cell, "apple"), "and the orchard lands beside the apple field")
+	check(not GS._give_crop_homes(), "only once")
+	GS.farm_buildings = kept_buildings
+	GS.farm_tiles = kept_tiles
 	GS.farm_tiles[c0]["end"] = GS.now() - 1.0
 	var corn_before: int = GS.barn_count("corn")
 	check(GS.harvest_tile(c0) and GS.barn_count("corn") == corn_before + 2, "a corn tile puts 2 corn in the barn")
