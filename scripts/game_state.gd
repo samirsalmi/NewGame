@@ -83,6 +83,11 @@ var compost_bags := 0            # full bags waiting to be sold (used on the far
 var timers := 0                  # kitchen timers: each finishes a station's cooking at once
 var restocks := 0                # restock crates: each fills a stall's stock at once
 var guide_done := false          # the first-sale guide was finished or skipped
+# The guided start's later lessons that are done or skipped (id -> true):
+# "rewards" (the level 2 gifts), "own_order" (a sale on their own, with idle
+# hints), "hints_off" (the player turned the hints off).
+var lessons: Dictionary = {}
+const EARLY_LESSONS := ["rewards", "own_order"]
 var rewards: Array = []          # level-up rewards waiting to be claimed, one by one
 var fun_at := 0.0                # when the next small energy task is ready
 var fun_index := 0               # which kind of small task comes next (FUN_KINDS)
@@ -184,6 +189,7 @@ func new_game() -> void:
 	restocks = 0
 	recent_asks = []
 	guide_done = false
+	lessons = {}
 	found = {}
 	rewards = []
 	fun_at = now() + float(rule("fun_first_minutes", 10)) * 60.0
@@ -218,6 +224,7 @@ func save_game() -> void:
 		"compost_fill": compost_fill, "compost_bags": compost_bags,
 		"timers": timers, "restocks": restocks, "recent_asks": recent_asks,
 		"guide_done": guide_done,
+		"lessons": lessons.keys(),
 		"found": found.keys(),
 		"rewards": rewards,
 		"fun_at": fun_at, "fun_index": fun_index, "wheel_at": wheel_at,
@@ -368,6 +375,7 @@ func load_game() -> bool:
 	restocks = int(data.get("restocks", 0))
 	recent_asks = data.get("recent_asks", []).filter(func(c): return GameData.chain_items.has(str(c)))
 	guide_done = bool(data.get("guide_done", true))
+	_load_lessons(data)
 	fun_at = float(data.get("fun_at", now()))
 	fun_index = int(data.get("fun_index", 0))
 	wheel_at = float(data.get("wheel_at", now()))
@@ -489,6 +497,7 @@ func _from_version_1(data: Dictionary) -> void:
 	compost_fill = int(data.get("compost_fill", 0))
 	compost_bags = int(data.get("compost_bags", 0))
 	guide_done = bool(data.get("guide_done", true))
+	_load_lessons(data)
 	bolts = 0
 	for l in range(2, level + 1):
 		bolts += GameData.bolts_for_level(l)
@@ -2777,6 +2786,28 @@ func guide_start(dish := "carrot_and_apple_salad") -> bool:
 ## The guide hands the next items to a stall kind.
 func guide_give(kind: String, list: Array) -> void:
 	guide_drops[kind] = list.duplicate()
+
+
+## Lessons from a save. A save from before the lessons is a player who is past
+## them, so the early ones count as done.
+func _load_lessons(data: Dictionary) -> void:
+	lessons = {}
+	if data.has("lessons"):
+		for id in data["lessons"]:
+			lessons[str(id)] = true
+	else:
+		for id in EARLY_LESSONS:
+			lessons[id] = true
+
+
+func lesson_done(id: String) -> bool:
+	return lessons.has(id)
+
+
+func finish_lesson(id: String) -> void:
+	if not lessons.has(id):
+		lessons[id] = true
+		_changed()
 
 
 ## The guide finished or was skipped: back to normal play.

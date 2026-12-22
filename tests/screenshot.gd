@@ -68,6 +68,20 @@ func _ready() -> void:
 			await get_tree().process_frame
 	if guide_step >= 0:
 		await _guide_to(main, GS, guide_step)
+	# --hints=card: level 1 just after the guide, with the Your turn card;
+	# --hints=hint: the card closed and a hint showing after the idle wait
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--hints="):
+			GS.level = 1
+			GS.lessons = {}
+			main._hints._card_shown = false
+			for k in 10:
+				await get_tree().process_frame
+			if arg == "--hints=hint":
+				main._hints._close_card()
+				main._hints.idle = 11.0
+			for k in 30:
+				await get_tree().process_frame
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--panel="):
 			match arg.trim_prefix("--panel="):
@@ -183,6 +197,13 @@ func _ready() -> void:
 							{"kind": "coins", "n": 30}, {"kind": "energy", "n": 20}, {"kind": "bolts", "n": 8},
 							{"kind": "stall", "id": "dairy"}, {"kind": "part", "id": "iron_bars", "n": 2}]
 					main._on_leveled_up(6, GS.unlocks_at(6), 30, 20, 8)
+				"level2":
+					# The level 2 panel with its tip on the gifts
+					GS.level = 2
+					GS.lessons = {"own_order": true}
+					GS.rewards = [{"kind": "coins", "n": 30}, {"kind": "energy_fill", "n": 1}, {"kind": "bolts", "n": 6},
+							{"kind": "timers", "n": 1}, {"kind": "restocks", "n": 1}, {"kind": "part", "id": "wood_round", "n": 1}]
+					main._on_leveled_up(2, GS.unlocks_at(2), 30, 20, 6)
 				"rewards":
 					GS.rewards = [{"kind": "coins", "n": 60}, {"kind": "energy", "n": 20}, {"kind": "bolts", "n": 8},
 							{"kind": "stall", "id": "dairy"}, {"kind": "part", "id": "iron_bars", "n": 2}]
