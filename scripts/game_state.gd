@@ -807,7 +807,7 @@ func _open_farm() -> bool:
 		if land_open(kind) and not land_owned(kind) and land_price(kind) == 0:
 			if farm.is_empty():
 				cash += int(rule("farm_start_cash", 30))
-				toast.emit("The farm is open! Find it in the market.")
+				toast.emit("The farm is open! Scroll the orders left to find it.")
 			_add_land(kind)
 			opened = true
 	return opened
@@ -959,7 +959,7 @@ func _farm_tick(t: float) -> bool:
 	return dirty
 
 
-## Ripe plots on the whole farm, for the badge on the market button.
+## Ripe plots on the whole farm, for the badge on the farm event.
 func ripe_count() -> int:
 	var n := 0
 	for kind in farm:

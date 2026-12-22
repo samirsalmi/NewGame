@@ -125,6 +125,20 @@ func _ready() -> void:
 						for k in 3:
 							await get_tree().process_frame
 						main._renovation.open_task()
+				"events", "events_locked":
+					if arg.trim_prefix("--panel=") == "events":
+						GS.level = maxi(GS.level, 3)
+						GS.catch_up()
+						GS.coins = 1200
+						GS.renovations["algiers_cafe"] = 5
+						var now: float = GS.now()
+						for kind in GS.farm:
+							GS.farm[kind]["fields"][0] = now - 1.0
+					main._refresh()
+					for k in 3:
+						await get_tree().process_frame
+					main._customers_scroll().scroll_horizontal = 0
+					await get_tree().create_timer(1.3).timeout
 				"world":
 					GS.level = maxi(GS.level, 3)
 					GS.renovations["algiers_cafe"] = 5

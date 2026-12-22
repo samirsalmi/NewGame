@@ -844,6 +844,13 @@ func _test_workshop() -> void:
 
 # --- Customers -------------------------------------------------------------
 
+## Scrolls the orders row to its start, where the events are.
+func _show_events() -> void:
+	_main._customers_scroll().scroll_horizontal = 0
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
 func _test_customers() -> void:
 	section("customers")
 	fresh()
@@ -1414,9 +1421,9 @@ func _test_screen() -> void:
 	check(dock.current_kind() == "fruit_stall" and dock.tiles[0].visible and not dock.tiles[1].visible, "one stall shows at a time")
 	var screen_w := float(ProjectSettings.get_setting("display/window/size/viewport_width"))
 	check(dock.get_global_rect().end.x <= grid.get_global_rect().position.x
-			and grid.get_global_rect().end.y <= _main._market_button.get_global_rect().position.y + 1.0
+			and grid.get_global_rect().end.y <= _main._shop_button.get_global_rect().position.y + 1.0
 			and grid.get_global_rect().end.y <= _main._bin.get_global_rect().position.y + 1.0
-			and _main._market_button.get_global_rect().size.y >= 120.0,
+			and _main._shop_button.get_global_rect().size.y >= 120.0,
 			"the stall, then the row of stations with big square buttons under it")
 	check(grid.tiles[0].size.x >= 115.0, "station slots are at least 115 wide, got %d" % grid.tiles[0].size.x)
 	check(_main._cells[0].size.x >= 140.0, "the board reaches across the screen, cells %d wide" % _main._cells[0].size.x)
@@ -1484,10 +1491,26 @@ func _test_screen() -> void:
 		await _tap(close_x)
 		await get_tree().process_frame
 		check(_main._overlay == null, "the X closes the panel")
-	await _tap(_main._market_button)
+	# The orders row opens on the first order; the events wait to its left
+	var row_scroll: ScrollContainer = _main._customers_scroll()
+	check(_main._events.size() == 3 and _main._events[2].position.x < _main._cards[0].position.x,
+			"the farm, market and renovation events sit before the first order")
+	check(row_scroll.scroll_horizontal >= int(_main._orders_start()) - 2 and _main._events_tab.visible,
+			"the row opens on the first order, with the events tab at its left edge")
+	await _tap(_main._events_tab)
+	await get_tree().create_timer(0.6).timeout
+	check(row_scroll.scroll_horizontal == 0 and not _main._events_tab.visible, "the events tab slides the events into view")
+	await _tap(_main._shop_button)
+	await get_tree().process_frame
+	check(_has_title("Shop"), "the square under the stations opens the shop")
+	_main._close_panel(false)
+	await _show_events()
+	await _tap(_main._events[1])
 	await get_tree().process_frame
 	check(_panel_title() == "Market" and _main._market_areas.has("fruit_stall") and _main._market_areas.has("vegetable_stall"),
-			"the market button opens the local market, with the fruit and vegetable areas")
+			"the market event opens the local market, with the fruit and vegetable areas")
+	check(_main._overlay.find_child("FarmButton", true, false) == null and _main._overlay.find_child("WorldButton", true, false) == null,
+			"the market no longer has Farm and World buttons")
 	var stall_button: Button = _main._overlay.find_child("Stall%d" % _fruit_uid(), true, false)
 	check(stall_button != null, "the fruit stall stands on a spot in its market area")
 	check(_main._overlay.find_child("Upgrade_fruit_stall", true, false) != null, "each area has an upgrade button")
@@ -1500,17 +1523,23 @@ func _test_screen() -> void:
 			await _tap(keep)
 			await get_tree().process_frame
 		check(_panel_title() == "Market", "Keep it goes back to the market")
-	var farm_button: Button = _main._overlay.find_child("FarmButton", true, false)
-	check(farm_button != null, "the market has a Farm button")
 	var level_before: int = GS.level
+	GS.level = 1
+	_main._refresh()
+	check(_main._events[0]._lock_row.visible, "the farm event shows a lock before its level")
 	GS.level = 3
 	GS.catch_up()
-	if farm_button:
-		await _tap(farm_button)
+	_main._refresh()
+	_main._close_panel(false)
+	await _show_events()
+	var farm_event: Control = _main._events[0]
+	check(not farm_event._lock_row.visible, "the farm event opens at level 3")
+	if true:
+		await _tap(farm_event)
 		await get_tree().process_frame
 		await get_tree().process_frame
 		var map: Control = _main._farm_map
-		check(is_instance_valid(map) and _main._overlay == null, "the Farm button opens the farm map on its own screen")
+		check(is_instance_valid(map) and _main._overlay == null, "the farm event opens the farm map on its own screen")
 		if is_instance_valid(map):
 			var view: Control = map.view
 			check(view.item_screen_rect("fruit_stall:0").size.x > 100.0, "its fields are drawn big enough to tap")
@@ -1559,13 +1588,15 @@ func _test_screen() -> void:
 				await get_tree().process_frame
 			check(not is_instance_valid(map) and _panel_title() == "Market", "the farm's Market button goes back to the market")
 	GS.level = level_before
-	var world_button: Button = _main._overlay.find_child("WorldButton", true, false)
-	check(world_button != null, "the market has a World button")
 	GS.level = 3
-	if world_button:
-		await _tap(world_button)
+	_main._close_panel(false)
+	_main._refresh()
+	await _show_events()
+	check(_main._events[2]._line.text.ends_with("0/14"), "the renovation event shows the café's steps done")
+	if true:
+		await _tap(_main._events[2])
 		await get_tree().process_frame
-		check(_has_title("World"), "the World button opens the world")
+		check(_has_title("World"), "the renovation event opens the world")
 		var open_cafe: Button = _main._overlay.find_child("Open_algiers_cafe", true, false)
 		check(open_cafe != null, "the café can be opened at level 3")
 		if open_cafe:

@@ -16,6 +16,7 @@ const MenuButtonScript := preload("res://scripts/menu_button.gd")
 const GuideScript := preload("res://scripts/guide.gd")
 const Picto := preload("res://scripts/picto.gd")
 const MarketAreaScript := preload("res://scripts/market_area.gd")
+const EventCardScript := preload("res://scripts/event_card.gd")
 const FarmLandScript := preload("res://scripts/farm_land.gd")
 const RenovationScreenScript := preload("res://scripts/renovation_screen.gd")
 const FarmMapScript := preload("res://scripts/farm_map_screen.gd")
@@ -47,7 +48,7 @@ var _cards: Array = []
 var _bin: Control
 var _stall_dock: Control         # one stall at a time; swipe sideways for the kind, up or down for copies
 var _grid: Control               # the station grid of machines
-var _market_button: Control
+var _shop_button: Control   # the square under the stations that opens the shop
 var _rewards_button: TextureButton
 var _rewards_count: Label
 var _workshop_button: Control
@@ -84,7 +85,8 @@ var _guide: Control             # the first-sale guide, while it runs
 var _market_fresh: Array = []   # stalls placed since the market was last open: they drop in
 var _market_areas: Dictionary = {}   # stall kind -> its MarketArea while the market is open
 var _farm_lands: Dictionary = {}     # stall kind -> its FarmLand while the farm is open
-var _market_badge: Control           # ripe plots on the farm, on the market button
+var _events: Array = []               # the farm, market and renovation cards left of the orders
+var _events_tab: Control              # the gold tab that brings the events into view
 var _farm_cash_label: Label
 
 
@@ -311,22 +313,140 @@ func _resource_pill(kind: String, with_plus := true) -> Button:
 
 
 func _build_customers() -> Control:
-	# Six orders in a row; drag the row sideways to see them all.
+	# The special events (farm, market, renovation) first, then a divider and
+	# six orders; the row opens on the first order and drags sideways.
+	var holder := Control.new()
+	holder.custom_minimum_size = Vector2(0, 356)
+	holder.mouse_filter = Control.MOUSE_FILTER_PASS
 	var scroll := ScrollContainer.new()
+	scroll.name = "OrdersScroll"
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.custom_minimum_size = Vector2(0, 356)
 	scroll.follow_focus = false
+	holder.add_child(scroll)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	scroll.add_child(row)
+	_events = []
+	for kind in ["farm", "market", "renovation"]:
+		var event := EventCardScript.new(kind)
+		event.opened.connect(_open_event)
+		row.add_child(event)
+		_events.append(event)
+	row.add_child(_events_divider())
 	for seat in MAX_SEATS:
 		var card := CustomerCardScript.new()
 		card.seat = seat
 		card.order_tapped.connect(_show_item)
 		row.add_child(card)
 		_cards.append(card)
-	return scroll
+	_events_tab = _make_events_tab(scroll)
+	holder.add_child(_events_tab)
+	scroll.get_h_scroll_bar().value_changed.connect(func(_v): _refresh_events_tab())
+	# Once laid out, show the first order, with the events just off to the left.
+	var home := func(): _try_home_orders.call_deferred()
+	scroll.get_h_scroll_bar().changed.connect(home)
+	scroll.sort_children.connect(home)
+	row.sort_children.connect(home)
+	return holder
+
+
+## A thin gold post with a star between the events and the orders.
+func _events_divider() -> Control:
+	var post := Control.new()
+	post.custom_minimum_size = Vector2(26, 350)
+	post.mouse_filter = Control.MOUSE_FILTER_PASS
+	post.draw.connect(func():
+		var x := post.size.x / 2.0
+		post.draw_line(Vector2(x, 70), Vector2(x, post.size.y - 20), Color(BROWN, 0.35), 8.0, true)
+		post.draw_line(Vector2(x, 70), Vector2(x, post.size.y - 20), Color("f2b632"), 4.0, true)
+		post.draw_circle(Vector2(x, 62), 11.0, Color("f2b632"))
+		post.draw_circle(Vector2(x, 62), 5.0, Color("fff4c2")))
+	return post
+
+
+## The gold tab at the row's left edge while the orders are in view: a tap
+## slides the events in. It hides once they show.
+func _make_events_tab(scroll: ScrollContainer) -> Control:
+	var tab := Button.new()
+	tab.name = "EventsTab"
+	tab.flat = true
+	tab.focus_mode = Control.FOCUS_NONE
+	tab.size = Vector2(62, 170)
+	tab.position = Vector2(-14, 120)
+	for state in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+		tab.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	var time := [0.0]
+	tab.draw.connect(func():
+		var r := Rect2(Vector2(0, 0), tab.size)
+		var style := UiKit.box(Color("f2b632"), 0, 0, 3, Color("8a5a14"))
+		style.corner_radius_top_right = 26
+		style.corner_radius_bottom_right = 26
+		style.shadow_color = Color(BROWN, 0.35)
+		style.shadow_size = 4
+		style.shadow_offset = Vector2(2, 3)
+		tab.draw_style_box(style, r)
+		# Three little dots for the three events, and an arrow pointing left
+		var cx := 34.0
+		var nudge := sin(Time.get_ticks_msec() / 260.0) * 3.0
+		tab.draw_colored_polygon(PackedVector2Array([Vector2(cx + 8 + nudge, 26), Vector2(cx - 10 + nudge, 40), Vector2(cx + 8 + nudge, 54)]), Color.WHITE)
+		for i in 3:
+			tab.draw_circle(Vector2(cx, 82 + i * 26), 9.0, [Color("6cc24a"), Color("e8483b"), Color("3aa6dd")][i])
+			tab.draw_arc(Vector2(cx, 82 + i * 26), 9.0, 0, TAU, 20, Color.WHITE, 2.0, true))
+	tab.pressed.connect(func():
+		scroll.create_tween().tween_property(scroll, "scroll_horizontal", 0, 0.4) \
+				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT))
+	var badge := Juice.Badge.new(40.0)
+	badge.name = "TabBadge"
+	tab.add_child(badge)
+	badge.place(Vector2(30, -16))
+	var timer := Timer.new()   # the arrow nudges now and then
+	timer.wait_time = 0.05
+	timer.autostart = true
+	timer.timeout.connect(tab.queue_redraw)
+	tab.add_child(timer)
+	return tab
+
+
+## The first time the row is laid out, it scrolls to the first order.
+func _try_home_orders() -> void:
+	if _cards.is_empty():
+		return
+	var scroll := _customers_scroll()
+	if scroll.has_meta("homed") or _cards[0].position.x <= 0.0 \
+			or scroll.get_h_scroll_bar().max_value < _orders_start() + scroll.size.x:
+		return
+	scroll.set_meta("homed", true)
+	scroll.scroll_horizontal = int(_orders_start())
+	_refresh_events_tab()
+
+
+## Where the first order starts in the row: the row's home position.
+func _orders_start() -> float:
+	if _cards.is_empty():
+		return 0.0
+	return maxf(0.0, _cards[0].position.x - 14.0)
+
+
+func _refresh_events_tab() -> void:
+	if not is_instance_valid(_events_tab):
+		return
+	var scroll := _customers_scroll()
+	_events_tab.visible = scroll.scroll_horizontal > _orders_start() * 0.5
+	var waiting := 0
+	for event in _events:
+		if event._badge.visible:
+			waiting += 1
+	_events_tab.get_node("TabBadge").set_text(str(waiting) if waiting > 0 else "")
+
+
+## A tap on an event card: its own screen or panel opens.
+func _open_event(kind: String) -> void:
+	match kind:
+		"farm": _open_farm_map()
+		"market": _show_local_market()
+		"renovation": _show_world()
 
 
 func _build_board() -> Control:
@@ -379,7 +499,7 @@ func _build_dock() -> Control:
 func _build_side_buttons() -> Control:
 	var column := HBoxContainer.new()
 	column.add_theme_constant_override("separation", 10)
-	_market_button = _square_button("button_market", func(): _show_local_market())
+	_shop_button = _shop_square()
 	var organize := _square_button("organize_basket", func():
 		_select(-1)
 		GameState.organize())
@@ -394,10 +514,7 @@ func _build_side_buttons() -> Control:
 	organize.add_child(glow)
 	_organize_glow = glow
 	column.add_child(organize)
-	column.add_child(_market_button)   # reorder first, then the market
-	_market_badge = Juice.Badge.new(48.0)
-	_market_button.add_child(_market_badge)
-	_market_button.resized.connect(func(): _market_badge.place(Vector2(_market_button.size.x - 40, -12)))
+	column.add_child(_shop_button)   # reorder first, then the shop
 	_workshop_button = _square_button("button_workshop", func(): _show_workshop())
 	# Drop a held station on the workshop button to put it in the inventory
 	_workshop_button.set_drag_forwarding(Callable(),
@@ -464,6 +581,26 @@ func _square_button(art: String, on_press: Callable) -> Button:
 		button.scale = Vector2(0.9, 0.9)
 		button.create_tween().tween_property(button, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK)
 		on_press.call())
+	return button
+
+
+## The shop's square under the stations: a coin, energy and a bolt, the
+## things the shop sells, stacked like a little treasure pile.
+func _shop_square() -> Button:
+	var button := _square_button("icon_coin", func(): _go(_show_shop))
+	button.name = "ShopSquare"
+	var pic: TextureRect = button.get_child(0)
+	pic.visible = false
+	var pile := Control.new()
+	pile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(pile)
+	var side := SQUARE_BUTTON - 24
+	var parts := [["icon_bolt", Vector2(0.62, 0.36), 0.5], ["icon_energy", Vector2(0.16, 0.3), 0.56], ["icon_coin", Vector2(0.24, 0.06), 0.78]]
+	for p in parts:
+		var icon := Juice.picture(p[0], Vector2(side, side) * float(p[2]))
+		icon.position = Vector2(side, side) * p[1]
+		pile.add_child(icon)
+	button.resized.connect(func(): pile.position = (button.size - Vector2(side, side)) / 2.0)
 	return button
 
 
@@ -534,9 +671,9 @@ func _build_toast() -> void:
 
 func _refresh() -> void:
 	_refresh_top_bar()
-	if _market_badge:
-		var ripe := GameState.ripe_count()
-		_market_badge.set_text(str(ripe) if ripe > 0 else "")
+	for event in _events:
+		event.refresh()
+	_refresh_events_tab()
 	if is_instance_valid(_farm_cash_label):
 		_farm_cash_label.text = str(GameState.cash)
 	var wanted := GameState.wanted_ids()
@@ -732,7 +869,7 @@ func _bring_card_forward(from: int) -> void:
 		elif card.seat > front and card.seat <= from:
 			card.slide_in(-step)
 	if scroll:
-		scroll.create_tween().tween_property(scroll, "scroll_horizontal", 0, 0.35) \
+		scroll.create_tween().tween_property(scroll, "scroll_horizontal", int(_orders_start()), 0.35) \
 				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
@@ -1533,12 +1670,6 @@ func _show_local_market(celebrate := "") -> void:
 	var top := HBoxContainer.new()
 	top.alignment = BoxContainer.ALIGNMENT_END
 	top.add_theme_constant_override("separation", 16)
-	var farm := _merge_button(func(): _open_farm_map(), "Farm")
-	farm.name = "FarmButton"
-	top.add_child(farm)
-	var world := _merge_button(func(): _show_world(), "World")
-	world.name = "WorldButton"
-	top.add_child(world)
 	var shop := _merge_button(func(): _go(_show_shop), "Shop")
 	shop.name = "ShopButton"
 	top.add_child(shop)
@@ -2672,7 +2803,7 @@ func start_guide() -> bool:
 		show_toast("Free %d more %s on the board first." % [missing, "space" if missing == 1 else "spaces"])
 		return false
 	_select(-1)
-	_customers_scroll().scroll_horizontal = 0
+	_customers_scroll().scroll_horizontal = int(_orders_start())
 	_guide = GuideScript.new()
 	_guide.main = self
 	_guide.finished.connect(_on_guide_finished)
