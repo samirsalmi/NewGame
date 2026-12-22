@@ -154,8 +154,8 @@ func _ready() -> void:
 					for y in range(1, 5):
 						GS.farm_tiles[Vector2i(8, y)] = {"t": "path"}
 					GS.buy_farm_building("feed_mill", Vector2i(9, 3))
-					GS.buy_farm_building("coop", Vector2i(12, 2))
-					GS.buy_farm_building("orders", Vector2i(9, 1))
+					GS.buy_farm_building("coop", Vector2i(13, 2))
+					GS.buy_farm_building("orders", Vector2i(11, 0))
 					GS.buy_farm_building("cow_barn", Vector2i(12, 6))
 					GS.farm_barn = {"corn": 6, "egg": 3, "milk": 2, "chicken_feed": 2}
 					GS.start_farm_job("feed_mill", 0)
@@ -177,6 +177,9 @@ func _ready() -> void:
 								main._farm_map.view.pan = main._farm_map.view._centre("bld:feed_mill") - main._farm_map.view.size / 2.0
 								if arg.ends_with("farmgrid"):
 									main._farm_map.set_move_mode(true)
+									main._farm_map.view.zoom_by(1.4, main._farm_map.view.size / 2.0)
+									for id in GS.farm_item_ids():
+										print("RECT ", id, " ", GS.farm_item_rect(id))
 							"farmout":
 								main._farm_map.view.zoom_by(0.4, main._farm_map.view.size / 2.0)
 								main._farm_map.view.centre_on_farm()
