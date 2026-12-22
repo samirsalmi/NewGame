@@ -707,7 +707,7 @@
       "name": "Carrots",
       "stall": "vegetable_stall",
       "good": "carrot",
-      "grow_seconds": 600,
+      "grow_seconds": 1200,
       "seed_cash": 1,
       "yield": 2,
       "level": 1,
@@ -715,13 +715,14 @@
         "seeds": "farm/fields/seeds",
         "sprout": "farm/fields/carrot_sprout",
         "ripe": "farm/fields/carrot_ripe"
-      }
+      },
+      "harvest_cash": 4
     },
     "apple": {
       "name": "Apple trees",
       "stall": "fruit_stall",
       "good": "apple",
-      "grow_seconds": 1200,
+      "grow_seconds": 3600,
       "seed_cash": 2,
       "yield": 2,
       "level": 1,
@@ -729,13 +730,14 @@
         "seeds": "farm/fields/seeds",
         "sprout": "farm/fields/apple_young",
         "ripe": "farm/fields/apple_ripe"
-      }
+      },
+      "harvest_cash": 9
     },
     "corn": {
       "name": "Corn",
       "stall": "",
       "good": "corn",
-      "grow_seconds": 480,
+      "grow_seconds": 1800,
       "seed_cash": 1,
       "yield": 2,
       "level": 2,
@@ -743,13 +745,14 @@
         "seeds": "farm/fields/seeds",
         "sprout": "farm/fields/corn_sprout",
         "ripe": "farm/fields/corn_ripe"
-      }
+      },
+      "harvest_cash": 5
     },
     "wheat": {
       "name": "Wheat",
       "stall": "grocer",
       "good": "flour",
-      "grow_seconds": 2700,
+      "grow_seconds": 7200,
       "seed_cash": 3,
       "yield": 2,
       "level": 2,
@@ -757,13 +760,14 @@
         "seeds": "farm/fields/seeds",
         "sprout": "farm/fields/wheat_sprout",
         "ripe": "farm/fields/wheat_ripe"
-      }
+      },
+      "harvest_cash": 14
     },
     "tomato": {
       "name": "Tomatoes",
       "stall": "",
       "good": "tomato",
-      "grow_seconds": 900,
+      "grow_seconds": 5400,
       "seed_cash": 2,
       "yield": 2,
       "level": 3,
@@ -771,13 +775,14 @@
         "seeds": "farm/fields/seeds",
         "sprout": "farm/fields/tomato_sprout",
         "ripe": "farm/fields/tomato_ripe"
-      }
+      },
+      "harvest_cash": 12
     },
     "coffee": {
       "name": "Coffee",
       "stall": "cafe",
       "good": "coffee_beans",
-      "grow_seconds": 7200,
+      "grow_seconds": 28800,
       "seed_cash": 6,
       "yield": 2,
       "level": 4,
@@ -785,13 +790,14 @@
         "seeds": "farm/fields/seeds",
         "sprout": "farm/fields/coffee_sprout",
         "ripe": "farm/fields/coffee_ripe"
-      }
+      },
+      "harvest_cash": 40
     },
     "strawberry": {
       "name": "Strawberries",
       "stall": "",
       "good": "strawberry",
-      "grow_seconds": 1500,
+      "grow_seconds": 10800,
       "seed_cash": 2,
       "yield": 2,
       "level": 4,
@@ -799,13 +805,14 @@
         "seeds": "farm/fields/seeds",
         "sprout": "farm/fields/strawberry_sprout",
         "ripe": "farm/fields/strawberry_ripe"
-      }
+      },
+      "harvest_cash": 20
     },
     "orange": {
       "name": "Orange trees",
       "stall": "",
       "good": "orange",
-      "grow_seconds": 2400,
+      "grow_seconds": 21600,
       "seed_cash": 3,
       "yield": 2,
       "level": 5,
@@ -813,13 +820,14 @@
         "seeds": "farm/fields/seeds",
         "sprout": "farm/fields/orange_young",
         "ripe": "farm/fields/orange_ripe"
-      }
+      },
+      "harvest_cash": 32
     },
     "sunflower": {
       "name": "Sunflowers",
       "stall": "",
       "good": "sunflower",
-      "grow_seconds": 1800,
+      "grow_seconds": 14400,
       "seed_cash": 2,
       "yield": 2,
       "level": 6,
@@ -827,7 +835,8 @@
         "seeds": "farm/fields/seeds",
         "sprout": "farm/fields/sunflower_sprout",
         "ripe": "farm/fields/sunflower_ripe"
-      }
+      },
+      "harvest_cash": 24
     }
   },
   "farm_stall_cash": {
@@ -846,5 +855,7 @@
   "farm_free_soil": 8,
   "farm_path_cash": 1,
   "farm_path_max": 300,
-  "farm_path_speed": 0.85
+  "farm_path_speed": 0.85,
+  "farm_field_per_tile": 0.25,
+  "farm_order_pay": 2.5
 }

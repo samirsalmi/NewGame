@@ -1487,7 +1487,17 @@ func _test_farm_production() -> void:
 	GS.farm_tiles = kept_tiles
 	GS.farm_tiles[c0]["end"] = GS.now() - 1.0
 	var corn_before: int = GS.barn_count("corn")
+	var cash_before_harvest: int = GS.cash
 	check(GS.harvest_tile(c0) and GS.barn_count("corn") == corn_before + 2, "a corn tile puts 2 corn in the barn")
+	check(GS.cash == cash_before_harvest + GS.harvest_cash("corn") and GS.harvest_cash("corn") == 5, "and pays its cash on the spot")
+	var per_hour := func(crop: String) -> float: return GS.harvest_cash(crop) * 3600.0 / float(GS.crop_data(crop)["grow_seconds"])
+	var by_time: Array = GS.farm_crops().keys()
+	by_time.sort_custom(func(a, b): return int(GS.crop_data(a)["grow_seconds"]) < int(GS.crop_data(b)["grow_seconds"]))
+	var balanced := true
+	for i in range(1, by_time.size()):
+		if GS.harvest_cash(by_time[i]) <= GS.harvest_cash(by_time[i - 1]) or per_hour.call(by_time[i]) > per_hour.call(by_time[i - 1]):
+			balanced = false
+	check(balanced, "slower crops pay more a harvest but less an hour")
 	check(GS.buy_farm_building("feed_mill") and GS.farm_item_cell("bld:feed_mill") != null, "the feed mill is built and placed")
 	GS.farm_barn["corn"] = 2
 	check(GS.start_farm_job("feed_mill", 0) and GS.barn_count("corn") == 0 and GS.farm_job_state("feed_mill") == "working", "the mill takes 2 corn and starts")

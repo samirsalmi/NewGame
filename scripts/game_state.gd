@@ -19,6 +19,7 @@ signal sound(name: String)                      # a moment with its own sound ef
 signal stall_placed(uid: int)                    # a stall was set up on its spot in the market
 signal market_upgraded(kind: String)             # a market area got one more spot
 signal farm_harvested(cell: Vector2i, amount: int)   # a ripe soil tile was harvested
+signal farm_harvest_paid(cell: Vector2i, cash: int)   # and the cash it paid
 signal farm_planted(cell: Vector2i)
 signal farm_tile_changed(cell: Vector2i)              # a soil or path tile was dug, laid, planted or removed
 signal farm_removed(id: String)                       # a building was taken off the farm
@@ -1221,11 +1222,27 @@ func harvest_tile(cell: Vector2i) -> bool:
 		if barn_room() > 0:
 			add_to_barn({good: 1})
 	farm_tiles[cell]["end"] = 0.0
+	var paid := harvest_cash(crop)
+	cash += paid
 	sound.emit("collect")
 	farm_harvested.emit(cell, n)
+	farm_harvest_paid.emit(cell, paid)
 	farm_tile_changed.emit(cell)
 	add_farm_xp(n)
 	return true
+
+
+## The cash a ripe tile pays when it is harvested: the crop's own amount (slower crops
+## pay more a harvest, less an hour), else the price of one unit at its stall, or the
+## goods' value for a crop that goes to the barn.
+func harvest_cash(crop: String) -> int:
+	if crop_data(crop).has("harvest_cash"):
+		return int(crop_data(crop)["harvest_cash"])
+	var stall_kind := crop_stall(crop)
+	if stall_kind != "":
+		return unit_price(stall_kind)
+	var good := str(crop_data(crop).get("good", crop))
+	return maxi(1, int(farm_goods().get(good, {}).get("value", 1)))
 
 
 # --- Stall stock ---
@@ -1234,10 +1251,11 @@ func harvest_tile(cell: Vector2i) -> bool:
 ## its crops, and its animal houses (each counts as a field).
 func farm_fields_for(kind: String) -> float:
 	var n := 0.0
+	var per_tile := float(rule("farm_field_per_tile", 0.25))
 	for c in farm_tiles:
 		var t: Dictionary = farm_tiles[c]
 		if t["t"] == "soil" and crop_stall(str(t.get("crop", ""))) == kind:
-			n += 0.25
+			n += per_tile
 	for b in farm_buildings:
 		if str(farm_building_data(b).get("stall", "")) == kind:
 			n += 1.0
@@ -1851,7 +1869,7 @@ func _new_farm_order() -> Dictionary:
 		var n := 1 + randi() % (3 if int(farm_goods()[g]["value"]) < 10 else 2)
 		want[g] = n
 		value += n * int(farm_goods()[g]["value"])
-	return {"want": want, "cash": int(ceil(value * 1.6)), "xp": maxi(2, value / 2), "after": 0.0}
+	return {"want": want, "cash": int(ceil(value * float(rule("farm_order_pay", 2.5)))), "xp": maxi(2, value / 2), "after": 0.0}
 
 
 func _fill_orders() -> void:

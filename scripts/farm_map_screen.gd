@@ -541,6 +541,7 @@ func open_seeds(cell: Vector2i) -> void:
 		var name := str(c.get("name", crop))
 		var line := "%s, %d to %s" % [GameState.time_text(int(c.get("grow_seconds", 60))), int(c.get("yield", 2)),
 				"the barn" if GameState.crop_stall(crop) == "" else str(GameData.shops.get(GameState.crop_stall(crop), {}).get("name", "the barn")).to_lower()]
+		line += ", +%d cash" % GameState.harvest_cash(crop)
 		if GameState.crop_unlocked(crop) and not GameState.crop_reaches(cell, crop):
 			var home := str(GameState.farm_building_data(GameState.crop_home(crop)).get("name", ""))
 			_row(column, crop_texture(crop), name, line, _lock_note("Needs %s" % home.to_lower()))
@@ -1028,6 +1029,7 @@ class MapView extends Control:
 	func _signals() -> Array:
 		return [[GameState.farm_area_opened, _on_land_changed], [GameState.farm_cleared, _on_cleared],
 				[GameState.farm_harvested, _on_harvested], [GameState.farm_planted, _on_planted],
+				[GameState.farm_harvest_paid, _on_harvest_paid],
 				[GameState.farm_sold, _on_sold], [GameState.farm_tile_changed, _on_tile_changed],
 				[GameState.farm_moved, _on_item_changed], [GameState.farm_removed, _on_item_changed],
 				[GameState.built, _on_built]]
@@ -1516,6 +1518,10 @@ class MapView extends Control:
 			_flyers.append({"tex": tex, "from": at + Vector2(randf_range(-16, 16), randf_range(-12, 6)), "t": -k * 0.07})
 		Juice.sparkle_burst(self, at - pan, 4, 40.0, 26.0)
 
+	func _on_harvest_paid(c: Vector2i, paid: int) -> void:
+		if paid > 0 and is_visible_in_tree():
+			_floats.append({"text": "+%d" % paid, "t": 0.0, "at": iso(Vector2(c) + Vector2(0.5, 0.2))})
+
 	func _on_planted(c: Vector2i) -> void:
 		_pops[c] = 0.0
 
@@ -1607,7 +1613,7 @@ class MapView extends Control:
 			draw_texture_rect(f["tex"], Rect2(p - Vector2(side, side) / 2.0, Vector2(side, side)), false)
 		for f in _floats:
 			var t := float(f["t"]) / 1.4
-			var at := _barn_point() + Vector2(-20, -cell_h() * 1.6 - t * 80.0)
+			var at: Vector2 = (f["at"] if f.has("at") else _barn_point() + Vector2(-20, -cell_h() * 1.6)) + Vector2(0, -t * 80.0)
 			FarmLandScript.draw_cash(self, at + Vector2(-50, -32), 30.0, Color(1, 1, 1, 1.0 - t))
 			draw_string(_font, at, f["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 42, Color(0.12, 0.45, 0.18, 1.0 - t))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
