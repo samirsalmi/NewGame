@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/cow_barn_2.png-f2f217bfc46760b27cb306027c8f5d
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

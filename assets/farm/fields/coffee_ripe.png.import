@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/coffee_ripe.png-9bfab3e6f9e5c55a198a8530c5958
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/apple_ripe.png-5295b38a75506286e3c97a47fa7f86
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
