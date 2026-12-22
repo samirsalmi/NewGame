@@ -15,25 +15,23 @@ const TOP := 40.0           # the picture rises a little above the frame
 const RADIUS := 30.0
 const TAP_DISTANCE := 24.0
 
-## Each event's look: sky top and bottom, ground, ribbon, the big picture, the extras.
+## Each event's look: its ribbon colour and its scene picture (assets/events/,
+## made from the 3D-style pictures in assets/source_sheets/events/). The sky
+## and ground colours are only for a missing picture.
 const LOOKS := {
 	"farm": {"title": "Farm", "sky": ["7cc8f2", "d6f1ff"], "ground": ["7cc04a", "4f9a2c"],
-			"ribbon": "3f8f2a", "art": "res://assets/farm/buildings/red_barn.png",
-			"side": "res://assets/farm/scarecrow.png"},
+			"ribbon": "3f8f2a", "picture": "res://assets/events/farm.jpg"},
 	"market": {"title": "Market", "sky": ["ffb36b", "ffe2a8"], "ground": ["d9b27c", "b88954"],
-			"ribbon": "c8372d", "art": "res://assets/ui/juice/shop_stall.png",
-			"side": "res://assets/market/handcart.png"},
+			"ribbon": "c8372d", "picture": "res://assets/events/market.jpg"},
 	"renovation": {"title": "Renovation", "sky": ["5b4a9e", "f39a6b"], "ground": ["c9a27a", "9a7552"],
-			"ribbon": "2f6fb0", "art": "res://assets/world/outside_algiers_cafe.png",
-			"side": "res://assets/ui/renovate.png"},
+			"ribbon": "2f6fb0", "picture": "res://assets/events/renovation.jpg"},
 }
 
 var kind := "farm"
 var _locked := false
 var _line: Label
 var _ribbon_label: Label
-var _art: TextureRect
-var _side: TextureRect
+var _picture: Texture2D
 var _pill: PanelContainer
 var _badge: Control
 var _lock_row: HBoxContainer
@@ -52,10 +50,8 @@ func _init(event_kind := "farm") -> void:
 
 func _ready() -> void:
 	var look: Dictionary = LOOKS[kind]
-	_side = _texture_rect(str(look["side"]), Vector2(100, 100))
-	add_child(_side)
-	_art = _texture_rect(str(look["art"]), Vector2(196, 196))
-	add_child(_art)
+	if ResourceLoader.exists(str(look["picture"])):
+		_picture = load(str(look["picture"]))
 
 	_ribbon_label = UiKit.label(str(look["title"]), 40, UiKit.PLUM, true)
 	_ribbon_label.add_theme_color_override("font_outline_color", Color(str(look["ribbon"])).darkened(0.45))
@@ -104,8 +100,6 @@ func _texture_rect(path: String, side: Vector2) -> TextureRect:
 func _place() -> void:
 	var w := size.x
 	var h := size.y
-	_art.position = Vector2((w - _art.size.x) / 2.0 + 22, h - 58 - _art.size.y)
-	_side.position = Vector2(18, h - 62 - _side.size.y)
 	_ribbon_label.size = Vector2(w - 60, 52)
 	_ribbon_label.position = Vector2(30, TOP + 6)
 	_pill.reset_size()
@@ -183,9 +177,6 @@ func refresh() -> void:
 	_lock_row.visible = _locked
 	_lock_label.text = "Level %d" % lock_level
 	_badge.set_text("" if _locked else badge)
-	var tint := Color(0.62, 0.62, 0.66) if _locked else Color.WHITE
-	_art.modulate = tint
-	_side.modulate = tint
 	_place()
 	queue_redraw()
 
@@ -240,29 +231,10 @@ func _draw() -> void:
 	for p in shape:
 		shadow.append(p + Vector2(0, 7))
 	draw_colored_polygon(shadow, Color(0.18, 0.1, 0.05, 0.35))
-	# The sky
-	var sky_top := _grey(Color(str(look["sky"][0])))
-	var sky_bottom := _grey(Color(str(look["sky"][1])))
-	draw_polygon(shape, _shade(shape, sky_top, sky_bottom, r.position.y, r.end.y - 90))
-	_draw_sky_extras(r)
-	# The ground: a gentle hill along the bottom
-	var horizon := r.end.y - 112.0
-	var ground := PackedVector2Array()
-	var n := 24
-	for i in n + 1:
-		var x := r.position.x + r.size.x * float(i) / float(n)
-		ground.append(Vector2(x, horizon + sin(float(i) / float(n) * TAU * 1.0 + 0.6) * 10.0))
-	for p in shape:
-		if p.y > horizon + 12 and p.x > r.position.x + r.size.x / 2.0:
-			ground.append(p)
-	for p in shape:
-		if p.y > horizon + 12 and p.x <= r.position.x + r.size.x / 2.0:
-			ground.append(p)
-	var g_top := _grey(Color(str(look["ground"][0])))
-	var g_bottom := _grey(Color(str(look["ground"][1])))
-	if ground.size() > 3 and not Geometry2D.triangulate_polygon(ground).is_empty():
-		draw_polygon(ground, _shade(ground, g_top, g_bottom, horizon, r.end.y))
-	_draw_ground_extras(r, horizon)
+	if _picture:
+		_draw_picture(r, shape)
+	else:
+		_draw_plain_scene(r, shape, look)
 	# A shine that sweeps across every few seconds
 	var t := fmod(_time, 4.5) / 1.1
 	if t < 1.0 and not _locked:
@@ -287,6 +259,44 @@ func _draw() -> void:
 		fill.size.x = maxf(12.0, bar.size.x * _progress)
 		draw_style_box(UiKit.box(Color("ffd34d"), 6), fill)
 	_draw_twinkles(r)
+
+
+## The scene picture filling the rounded frame (cover fit, a little more of
+## the bottom kept), greyed for a locked event, with a soft darkening at the
+## bottom so the white line stands out.
+func _draw_picture(r: Rect2, shape: PackedVector2Array) -> void:
+	var tex := Vector2(_picture.get_size())
+	var scale_by := maxf(r.size.x / tex.x, r.size.y / tex.y)
+	var shown := r.size / scale_by                     # the part of the picture that fits
+	var from := Vector2((tex.x - shown.x) / 2.0, (tex.y - shown.y) * 0.6)
+	var uvs := PackedVector2Array()
+	var colours := PackedColorArray()
+	var tint := Color(0.5, 0.5, 0.56) if _locked else Color.WHITE
+	for p in shape:
+		uvs.append((from + (p - r.position) / scale_by) / tex)
+		colours.append(tint)
+	draw_polygon(shape, colours, uvs, _picture)
+	if _locked:
+		draw_colored_polygon(shape, Color(0.55, 0.57, 0.62, 0.45))
+	# darker at the very bottom, under the line
+	var low := PackedVector2Array()
+	for p in shape:
+		low.append(p)
+	var fade := r.end.y - 90.0
+	var c := PackedColorArray()
+	for p in low:
+		c.append(Color(0.1, 0.05, 0.02, clampf((p.y - fade) / 90.0, 0.0, 1.0) * 0.45))
+	draw_polygon(low, c)
+
+
+func _draw_plain_scene(r: Rect2, shape: PackedVector2Array, look: Dictionary) -> void:
+	var sky_top := _grey(Color(str(look["sky"][0])))
+	var sky_bottom := _grey(Color(str(look["sky"][1])))
+	draw_polygon(shape, _shade(shape, sky_top, sky_bottom, r.position.y, r.end.y - 90))
+	var g := PackedVector2Array()
+	for p in shape:
+		g.append(Vector2(p.x, maxf(p.y, r.end.y - 100.0)))
+	draw_polygon(g, _shade(g, _grey(Color(str(look["ground"][0]))), _grey(Color(str(look["ground"][1]))), r.end.y - 100.0, r.end.y))
 
 
 func _draw_ribbon(r: Rect2, look: Dictionary) -> void:
@@ -320,70 +330,13 @@ func _star(at: Vector2, radius: float, colour: Color) -> void:
 
 
 func _draw_twinkles(r: Rect2) -> void:
-	if _locked:
+	if _locked or _picture:   # the pictures carry their own sparkle
 		return
 	var spots := [Vector2(0.16, 0.34), Vector2(0.84, 0.3), Vector2(0.9, 0.62), Vector2(0.1, 0.6)]
 	for i in spots.size():
 		var a := 0.5 + 0.5 * sin(_time * 2.4 + i * 1.7)
 		var p: Vector2 = r.position + r.size * spots[i]
 		_star(p, 9.0 + 6.0 * a, Color(1, 0.97, 0.75, 0.35 + 0.6 * a))
-
-
-func _draw_sky_extras(r: Rect2) -> void:
-	match kind:
-		"farm":
-			var sun := r.position + Vector2(r.size.x - 70, 112)
-			for k in 3:
-				draw_circle(sun, 34.0 + k * 12.0, _grey(Color(1, 0.95, 0.5, 0.18)))
-			draw_circle(sun, 30.0, _grey(Color("ffe066")))
-			var drift := fmod(_time * 8.0, r.size.x + 120.0) - 60.0
-			for cloud in [Vector2(drift, 150), Vector2(fmod(drift + 220.0, r.size.x + 120.0) - 60.0, 118)]:
-				var c: Vector2 = r.position + cloud
-				if c.x > r.position.x + 20 and c.x < r.end.x - 20:
-					for dot in [Vector2(-22, 4), Vector2(0, -6), Vector2(22, 4)]:
-						draw_circle(c + dot, 18.0, Color(1, 1, 1, 0.85))
-		"market":
-			# Bunting across the top
-			var y := r.position.y + 96.0
-			var count := 9
-			var step := (r.size.x - 40) / count
-			var colours := [Color("e8483b"), Color("ffd166"), Color("3aa6dd"), Color("6cc24a")]
-			draw_line(Vector2(r.position.x + 20, y), Vector2(r.end.x - 20, y), _grey(Color("7a4a24")), 2.0, true)
-			for i in count:
-				var x := r.position.x + 20 + step * i
-				var sway := sin(_time * 2.0 + i) * 2.0
-				draw_colored_polygon(PackedVector2Array([Vector2(x + 3, y), Vector2(x + step - 3, y),
-						Vector2(x + step / 2.0 + sway, y + 26)]), _grey(colours[i % colours.size()]))
-		"renovation":
-			var glow := r.position + Vector2(r.size.x / 2.0, r.end.y - r.position.y - 100)
-			for k in 4:
-				draw_circle(glow, 60.0 + k * 26.0, _grey(Color(1, 0.8, 0.45, 0.12)))
-			for i in 7:
-				var p := r.position + Vector2(30 + (i * 53) % int(r.size.x - 60), 100 + (i * 37) % 70)
-				draw_circle(p, 2.5 + (i % 2), Color(1, 1, 0.9, 0.5 + 0.5 * sin(_time * 3.0 + i)))
-
-
-func _draw_ground_extras(r: Rect2, horizon: float) -> void:
-	match kind:
-		"farm":
-			# Rows of crops in the field
-			for row in 2:
-				var y := horizon + 34 + row * 28
-				for i in 9:
-					var x := r.position.x + 30 + i * (r.size.x - 60) / 8.0
-					draw_circle(Vector2(x, y), 7.0, _grey(Color("3d7f23")))
-					draw_circle(Vector2(x - 2, y - 3), 3.0, _grey(Color("9ad86a")))
-		"market":
-			# Cobblestones
-			for row in 3:
-				var y := horizon + 26 + row * 24
-				for i in 10:
-					var x := r.position.x + 18 + i * 38 + (row % 2) * 19
-					if x < r.end.x - 20:
-						draw_style_box(UiKit.box(_grey(Color(1, 1, 1, 0.16)), 8), Rect2(Vector2(x, y), Vector2(30, 16)))
-		"renovation":
-			var y := horizon + 40
-			draw_line(Vector2(r.position.x + 20, y), Vector2(r.end.x - 20, y), _grey(Color(1, 1, 1, 0.18)), 3.0, true)
 
 
 # --- Taps ------------------------------------------------------------------------
