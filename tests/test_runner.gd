@@ -691,11 +691,15 @@ func _test_workshop() -> void:
 	section("workshop and market")
 	fresh(1)
 	GS.coins = 10000
+	check(not GS.workshop_ready(), "a fresh game has nothing to do in the workshop")
 	GS.buy_plank()
+	check(not GS.workshop_ready(), "one plank isn't enough for the workshop's !")
 	GS.buy_plank()
 	check(GS.part_count("planks") == 2 and GS.coins == 10000 - 20 - 22, "planks cost 20, then 22")
+	check(GS.workshop_ready(), "two planks to merge put a ! on the workshop")
 	GS.merge_parts("planks")
 	check(GS.part_count("planks") == 0 and GS.part_count("stall_frame") == 1, "two planks make a stall frame")
+	check(not GS.workshop_ready(), "and the ! goes once nothing is left to merge")
 	GS.buy_frame()
 	check(GS.part_count("stall_frame") == 1, "a frame costs bolts, and there are none yet")
 	GS.bolts = 10
@@ -1378,6 +1382,13 @@ func _test_farm_map() -> void:
 	var soil_cell: Vector2i = GS.farm_tiles.keys()[0]
 	check(not GS.move_farm_item("bld:barn", soil_cell) and GS.farm_item_cell("bld:barn") == spot, "a building can't move onto soil")
 	check(not GS.move_farm_item("bld:barn", Vector2i(-1, 0)), "or off the map")
+	check(GS.farm_item_has_soil("bld:barn") and not GS.farm_item_movable("bld:barn") and not GS.move_farm_item("bld:barn", Vector2i(10, 6)),
+			"a building with soil touching it stays where it is")
+	for c in GS.farm_tiles.keys():   # clear the soil beside the barn, and it can move
+		var r: Rect2i = GS.farm_item_rect("bld:barn").grow(1)
+		if r.has_point(c):
+			GS.farm_tiles.erase(c)
+	check(GS.farm_item_movable("bld:barn"), "with no soil beside it, it can move again")
 	var free_cell := Vector2i(10, 6)
 	check(GS.farm_cell_free("bld:barn", free_cell) and GS.move_farm_item("bld:barn", free_cell) and GS.farm_item_cell("bld:barn") == free_cell,
 			"it moves to any free place, no lots or fixed paths")
@@ -2038,6 +2049,10 @@ func _test_screen() -> void:
 				await _mouse(pa + Vector2(-20.0 * k, 0))
 			await _mouse(pa + Vector2(-120.0, 0), false)
 			check(GS.farm_item_cell("bld:barn") == from, "a quick drag scrolls the map and doesn't move the barn")
+			for c in GS.farm_tiles.keys():   # no soil beside the barn, so it can be moved
+				if GS.farm_item_rect("bld:barn").grow(1).has_point(c):
+					GS.farm_tiles.erase(c)
+			view.invalidate_ground()
 			# find a free place, hold the barn to pick it up and drag it there
 			var target: Variant = null
 			for y in GS.farm_map_size().y - 1:
@@ -2057,6 +2072,24 @@ func _test_screen() -> void:
 					await _mouse(start.lerp(end, k / 8.0))
 				await _mouse(end, false)
 				check(GS.farm_item_cell("bld:barn") == target and not map.move_mode, "and it drops on a free place")
+				# the free Move button: lift the barn, then a tap sets it down there
+				var spot2: Variant = null
+				for y in GS.farm_map_size().y - 1:
+					for x in GS.farm_map_size().x - 1:
+						var c2 := Vector2i(x, y)
+						if spot2 == null and GS.farm_cell_free("bld:barn", c2) and c2 != target \
+								and view.to_view(Vector2(c2)).distance_to(view.to_view(Vector2(target))) < 400.0:
+							spot2 = c2
+				var cash_at_move: int = GS.cash
+				for c in GS.farm_tiles.keys():
+					if GS.farm_item_rect("bld:barn").grow(1).has_point(c):
+						GS.farm_tiles.erase(c)
+				check(map.start_move("barn") and map.move_mode and view.moving == "bld:barn", "the Move button lifts the building")
+				if spot2 != null:
+					await _tap_at(view, view.to_view(Vector2(spot2) + Vector2(1.0, 1.0)))
+					await get_tree().process_frame
+					check(GS.farm_item_cell("bld:barn") == spot2 and not map.move_mode and view.moving == "" and GS.cash == cash_at_move,
+							"a tap sets it down there, for free")
 			var opened := 0
 			for pair in [["BuildButton", "BuildWindow"], ["BarnButton", "BarnWindow"]]:
 				var b: Control = map.find_child(pair[0], true, false)

@@ -621,6 +621,7 @@ func _tool_button(id: String, t: String, price: int) -> Button:
 ## The barn: the farm's goods and how full it is, then every land's stall stock.
 func open_barn() -> void:
 	var column := _window("BarnWindow", "Barn")
+	_add_move_row.call_deferred(column, "barn")
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 16)
 	var bar := ProgressBar.new()
@@ -699,6 +700,7 @@ func open_orders() -> void:
 		return
 	GameState._fill_orders()
 	var column := _window("OrdersWindow", "Orders")
+	_add_move_row.call_deferred(column, "orders")
 	for i in GameState.farm_orders.size():
 		var order: Dictionary = GameState.farm_orders[i]
 		var card := PanelContainer.new()
@@ -891,7 +893,46 @@ func open_building(id: String) -> void:
 		if GameState.remove_farm_building(id):
 			_close_popup()
 			Juice.sparkle_burst(self, at, 14, 120.0, 46.0))
-	column.add_child(remove)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_theme_constant_override("separation", 16)
+	row.add_child(_move_button(id))
+	row.add_child(remove)
+	column.add_child(row)
+
+
+## The Move button at the foot of a window, once the window's rows are in.
+func _add_move_row(column: Control, id: String) -> void:
+	if not is_instance_valid(column) or column.is_queued_for_deletion():
+		return
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_child(_move_button(id))
+	column.add_child(row)
+
+
+## A free Move button for a building: it lifts the building, and the next tap on the map
+## (or a drag of the building) sets it down. A building with soil touching it stays put.
+func _move_button(id: String) -> Button:
+	var b := Button.new()
+	b.name = "MoveBuilding"
+	b.text = "Move"
+	UiKit.style_button(b, "blue", 28, 22)
+	b.custom_minimum_size = Vector2(0, 80)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_END
+	b.pressed.connect(func(): start_move(id))
+	return b
+
+
+## Lifts a building to move it, unless soil touches it.
+func start_move(id: String) -> bool:
+	if not GameState.farm_item_movable("bld:" + id):
+		return false
+	_close_popup()
+	view.moving = "bld:" + id
+	set_move_mode(true)
+	GameState.toast.emit("Tap where it should go, or drag it there.")
+	return true
 
 
 # --- The map -----------------------------------------------------------------------
@@ -919,6 +960,7 @@ class MapView extends Control:
 	var _drag_cell := Vector2.ZERO   # finger, in cells, while dragging an item
 	var _drag_grab := Vector2.ZERO   # finger offset from the item's corner, in cells
 	var _press_time := 0.0           # seconds the finger has been down
+	var moving := ""                 # a building lifted with the Move button, waiting for a tap
 	var _touches: Dictionary = {}    # finger index -> where it is, for pinching
 	var _pinch_gap := 0.0            # distance between two fingers when the pinch last moved
 	var _pinch_mid := Vector2.ZERO   # the point between them then
@@ -1395,6 +1437,14 @@ class MapView extends Control:
 			else:
 				if _dragging:
 					drop_item(_press_item, _drag_cell - _drag_grab)
+					moving = ""
+					screen.set_move_mode(false)
+				elif moving != "" and not _panning:
+					# the building lifted with Move goes down centred where the finger lifts
+					var r := GameState.farm_item_rect(moving)
+					var at := cell_at(event.position + pan) - Vector2(r.size) / 2.0
+					drop_item(moving, at)
+					moving = ""
 					screen.set_move_mode(false)
 				elif tool_on:
 					if not _painting:
@@ -1464,8 +1514,11 @@ class MapView extends Control:
 		_update_ground()
 		if _pressing and not _dragging and not _panning and not _painting and _press_item != "":
 			_press_time += delta
-			if _press_time >= HOLD_TIME:   # held still: pick it up
-				_start_drag(_press_at)
+			if _press_time >= HOLD_TIME:   # held still: pick it up, unless soil touches it
+				if GameState.farm_item_movable(_press_item):
+					_start_drag(_press_at)
+				else:
+					_press_item = ""
 		for a in _reveal.keys():
 			_reveal[a] += delta
 			if _reveal[a] > 1.2:

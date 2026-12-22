@@ -1224,8 +1224,35 @@ func farm_cell_free(id: String, cell: Vector2i) -> bool:
 	return true
 
 
+## True when soil lies on any square beside the building.
+func farm_item_has_soil(id: String) -> bool:
+	var r := farm_item_rect(id)
+	if r.size == Vector2i.ZERO:
+		return false
+	for y in range(r.position.y - 1, r.end.y + 1):
+		for x in range(r.position.x - 1, r.end.x + 1):
+			var c := Vector2i(x, y)
+			var side := (x >= r.position.x and x < r.end.x) != (y >= r.position.y and y < r.end.y)
+			if side and str(farm_tiles.get(c, {}).get("t", "")) == "soil":
+				return true
+	return false
+
+
+## Whether a building can be lifted: not while soil touches it (says so when not).
+func farm_item_movable(id: String) -> bool:
+	if farm_item_cell(id) == null:
+		return false
+	if farm_item_has_soil(id):
+		_refuse("Soil touches this building. Clear the soil next to it to move it.")
+		return false
+	return true
+
+
 func move_farm_item(id: String, cell: Vector2i) -> bool:
 	if farm_item_cell(id) == null or not farm_cell_free(id, cell):
+		return false
+	if farm_item_has_soil(id):
+		_refuse("Soil touches this building. Clear the soil next to it to move it.")
 		return false
 	farm_buildings[id.trim_prefix("bld:")]["cell"] = cell
 	farm_moved.emit(id)
@@ -2556,6 +2583,21 @@ func stall_pair(kind: String, stall_level: int) -> Array:
 	if same.size() < 2 or stall_level >= GameData.max_stall_level():
 		return []
 	return [int(same[0]["uid"]), int(same[1]["uid"])]
+
+
+## Whether the workshop has something to do: two of a part to merge, two frames to
+## build a stall from, or two stalls or idle stations of a kind and level to merge.
+func workshop_ready() -> bool:
+	for id in parts:
+		if part_count(id) >= 2:
+			return true
+	for s in stalls:
+		if not stall_pair(str(s["kind"]), int(s["level"])).is_empty():
+			return true
+	for m in machines:
+		if not machine_pair(str(m["kind"]), int(m["level"])).is_empty():
+			return true
+	return false
 
 
 ## Whether a machine can go into a merge: not working and not holding a

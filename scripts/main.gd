@@ -56,6 +56,7 @@ var _rewards_count: Label
 var _workshop_button: Control
 var _fun_button: Control
 var _fun_badge: Control
+var _workshop_badge: Control   # a ! on the workshop button when something can be merged or built
 var _info: Control
 var _selected := -1             # the board cell whose item is selected, or -1
 var _level_number: Label
@@ -697,6 +698,9 @@ func _build_side_buttons() -> Control:
 			func(_at: Vector2, data: Variant) -> void:
 				if GameState.store_machine(int(data["uid"])):
 					show_toast("Stored. Find it in the workshop's Inventory tab."))
+	_workshop_badge = Juice.Badge.new(48.0)
+	_workshop_button.add_child(_workshop_badge)
+	_workshop_button.resized.connect(func(): _workshop_badge.place(Vector2(_workshop_button.size.x - 40, -12)))
 	column.add_child(_workshop_button)
 	_fun_button = _square_button("fun/task_board", func(): _show_fun())
 	_fun_badge = Juice.Badge.new(48.0)
@@ -759,23 +763,10 @@ func _square_button(art: String, on_press: Callable) -> Button:
 	return button
 
 
-## The shop's square under the stations: a coin, energy and a bolt, the
-## things the shop sells, stacked like a little treasure pile.
+## The shop's square under the stations: the striped shop awning.
 func _shop_square() -> Button:
-	var button := _square_button("icon_coin", func(): _go(_show_shop))
+	var button := _square_button("button_market", func(): _go(_show_shop))
 	button.name = "ShopSquare"
-	var pic: TextureRect = button.get_child(0)
-	pic.visible = false
-	var pile := Control.new()
-	pile.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.add_child(pile)
-	var side := SQUARE_BUTTON - 24
-	var parts := [["icon_bolt", Vector2(0.62, 0.36), 0.5], ["icon_energy", Vector2(0.16, 0.3), 0.56], ["icon_coin", Vector2(0.24, 0.06), 0.78]]
-	for p in parts:
-		var icon := Juice.picture(p[0], Vector2(side, side) * float(p[2]))
-		icon.position = Vector2(side, side) * p[1]
-		pile.add_child(icon)
-	button.resized.connect(func(): pile.position = (button.size - Vector2(side, side)) / 2.0)
 	return button
 
 
@@ -2607,10 +2598,13 @@ func _fun_picture(name: String, side: float) -> TextureRect:
 	return pic
 
 
-## The fun button shows a "!" while a task or a spin is ready.
+## The fun button shows a "!" while a task or a spin is ready, and the workshop button
+## while something there can be merged or built.
 func _refresh_fun_button() -> void:
 	if _fun_badge:
 		_fun_badge.set_text("!" if GameState.fun_ready() or GameState.wheel_ready() else "")
+	if _workshop_badge:
+		_workshop_badge.set_text("!" if GameState.workshop_ready() else "")
 
 
 ## The fun panel: the wheel and the small task, each ready or with its wait.
