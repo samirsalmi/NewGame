@@ -17,7 +17,7 @@ const GuideScript := preload("res://scripts/guide.gd")
 const HintsScript := preload("res://scripts/hints.gd")
 const FarmLessonScript := preload("res://scripts/farm_lesson.gd")
 const Picto := preload("res://scripts/picto.gd")
-const MarketAreaScript := preload("res://scripts/market_area.gd")
+const MarketScreenScript := preload("res://scripts/market_screen.gd")
 const EventCardScript := preload("res://scripts/event_card.gd")
 const FarmLandScript := preload("res://scripts/farm_land.gd")
 const RenovationScreenScript := preload("res://scripts/renovation_screen.gd")
@@ -86,7 +86,7 @@ var _organize_glow: Control
 var _guide: Control             # the first-sale guide, while it runs
 var _hints: Control             # the "Your turn" card and idle hints for the first levels
 var _market_fresh: Array = []   # stalls placed since the market was last open: they drop in
-var _market_areas: Dictionary = {}   # stall kind -> its MarketArea while the market is open
+var _market_screen: Control   # the market square while it is open
 var _events: Array = []               # the farm, market and renovation cards left of the orders
 var _events_tab: Control              # the gold tab that brings the events into view
 # The orders row is two pages, the orders and the events. Each scrolls freely
@@ -1865,115 +1865,19 @@ func _workshop_inventory(body: VBoxContainer) -> void:
 ## spot wait in storage. Tap a stall to move it to storage.
 func _show_local_market(celebrate := "") -> void:
 	GameState.catch_up()
-	_remember(func(): _show_local_market())
-	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 18)
-	_market_areas = {}
-	for kind in GameData.shop_order:
-		if not GameState.market_area_open(kind):
-			body.add_child(_locked_area(kind))
-			break   # only the next area to open is shown
-		body.add_child(_market_area_card(kind))
-	_open_panel("Market", body)
-	if celebrate != "" and _market_areas.has(celebrate):
-		var area: Control = _market_areas[celebrate]
-		get_tree().process_frame.connect(func():
-			if is_instance_valid(area):
-				area.celebrate(), CONNECT_ONE_SHOT)
-
-
-func _market_area_card(kind: String) -> Control:
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 10)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 12)
-	var name := _title(str(GameData.shops[kind]["name"]), 36, BROWN, false)
-	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(name)
-	head.add_child(_title("%d/%d spots" % [GameState.placed_of(kind).size(), GameState.market_spots(kind)], 30, SOFT, false))
-	column.add_child(head)
-	var dropping: Array = _market_fresh.filter(func(uid): return GameState.stall(uid).get("kind", "") == kind)
-	for uid in dropping:
-		_market_fresh.erase(uid)
-	var area := MarketAreaScript.new()
-	area.name = "Area_" + kind
-	area.setup(kind, PANEL_WIDTH - 240.0, dropping)
-	area.stall_pressed.connect(_ask_store_stall)
-	_market_areas[kind] = area
-	column.add_child(area)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
-	var stored := GameState.stored_stalls(kind)
-	var note := _label("In storage: %d" % stored.size() if not stored.is_empty() else "", 30, SOFT)
-	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(note)
-	if not stored.is_empty() and GameState.free_spots(kind) > 0:
-		stored.sort_custom(func(a, b): return int(a["level"]) > int(b["level"]))
-		var uid := int(stored[0]["uid"])
-		row.add_child(_merge_button(func():
-			GameState.place_stall(uid)
-			_rebuild_market(), "Place"))
-	var price := GameState.market_upgrade_price(kind)
-	if price >= 0:
-		row.add_child(_title("+1 spot", 30, BROWN, false))
-		var up := _price_button(price, func():
-			if GameState.upgrade_market(kind):
-				_rebuild_market(kind))
-		up.name = "Upgrade_" + kind
-		row.add_child(up)
-	else:
-		row.add_child(_title("Top level", 30, GOLD, false))
-	column.add_child(row)
-	return _card(column, 20)
-
-
-## The next area to open: its stall as a shadow and the level it opens at.
-func _locked_area(kind: String) -> Control:
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 20)
-	row.add_child(Picto.row(["shadow:stall:" + kind], 110.0, BROWN))
-	var words := VBoxContainer.new()
-	words.alignment = BoxContainer.ALIGNMENT_CENTER
-	words.add_child(_title("New area", 34, SOFT, false))
-	words.add_child(Picto.row(["lock", "level:%d" % int(GameData.shops[kind]["unlock_level"])], 60.0, SOFT))
-	row.add_child(words)
-	return _card(row, 20)
-
-
-func _rebuild_market(celebrate := "") -> void:
-	var scroll := _panel_scroll()
-	var at := scroll.scroll_vertical if scroll else 0
-	_show_local_market(celebrate)
-	_restore_scroll(at)
-
-
-## Tap a stall in the market: move it to storage, after a check.
-func _ask_store_stall(uid: int) -> void:
-	var s := GameState.stall(uid)
-	if s.is_empty():
-		return
-	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 20)
-	# The stall goes to the workshop's inventory until it is placed again
-	body.add_child(_card(Picto.row(["stalllevel:%s:%d" % [s["kind"], int(s["level"])], ">", "workshop"], 150.0, BROWN)))
-	var buttons := HBoxContainer.new()
-	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	buttons.add_theme_constant_override("separation", 20)
-	var store := Button.new()
-	store.text = "Store it"
-	UiKit.style_button(store, "red", 32, 30)
-	store.pressed.connect(func():
-		GameState.store_stall(uid)
-		_show_local_market())
-	buttons.add_child(store)
-	var keep := Button.new()
-	keep.text = "Keep it"
-	UiKit.style_button(keep, "blue", 32, 30)
-	keep.pressed.connect(func(): _show_local_market())
-	buttons.add_child(keep)
-	body.add_child(buttons)
-	_open_panel("Move to storage?", body)
+	_nav_stack.clear()
+	_close_panel(false)
+	if is_instance_valid(_market_screen):
+		_market_screen.queue_free()
+	var screen := MarketScreenScript.new()
+	screen.name = "MarketSquare"
+	screen.fresh = _market_fresh.duplicate()
+	_market_fresh = []
+	add_child(screen)
+	_market_screen = screen
+	_hide_game_under(screen)
+	if celebrate != "":
+		screen.rebuild(celebrate)
 
 
 # --- The farm ------------------------------------------------------------------
@@ -2139,7 +2043,7 @@ func _hide_game_under(screen: Control) -> void:
 		for child in get_children():
 			if child == screen or child == _toast or not child is CanvasItem or not child.visible:
 				continue
-			if child == _farm_map or child == _renovation:
+			if child == _farm_map or child == _renovation or child == _market_screen:
 				continue
 			child.visible = false
 			_cover_hidden.append(child)
@@ -3007,7 +2911,7 @@ func start_guide() -> bool:
 ## Whether the kitchen screen shows with nothing full-screen on top (the farm
 ## map or a renovation), so the first levels' hints may point at it.
 func screen_free_for_hints() -> bool:
-	return not is_instance_valid(_farm_map) and not is_instance_valid(_renovation)
+	return not is_instance_valid(_farm_map) and not is_instance_valid(_renovation) and not is_instance_valid(_market_screen)
 
 
 func _customers_scroll() -> ScrollContainer:

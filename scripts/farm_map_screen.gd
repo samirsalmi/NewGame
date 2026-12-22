@@ -1873,29 +1873,47 @@ class MapView extends Control:
 		if animal == "" or not YARDS.has(animal):
 			return
 		var yard: Array = YARDS[animal]
-		var stand := FarmLandScript.art_texture("farm/animals/" + ("chicken" if animal == "chicken" else "cow_stand"))
-		var walk := FarmLandScript.art_texture("farm/animals/" + ("chicken_walk" if animal == "chicken" else "cow_walk"))
+		var kind := "hen" if animal == "chicken" else "cow"
 		var pic := width / ART_DIAMOND                       # the house picture's side
 		var corner := centre - Vector2(pic / 2.0, pic * ART_CENTRE)
 		var side: float = pic * float(yard[4])
 		var seed := float(absi(b.hash()) % 100)
 		var count: int = int(yard[5])
+		var lane := (float(yard[1]) - float(yard[0])) / count   # each animal keeps to its own part of the yard
 		for k in count:
-			var phase := _time * (0.25 + 0.07 * k) + seed * 1.7 + k * 2.3
-			var lane := (float(yard[1]) - float(yard[0])) / count   # each animal keeps to its own part of the yard
-			var u := float(yard[0]) + lane * (k + 0.5 + 0.32 * sin(phase))   # never at the edge of its part
+			var pose := _animal_pose(kind, seed + k * 37.0)
+			var u := float(yard[0]) + lane * (k + 0.5 + 0.32 * float(pose[1]))   # never at the edge of its part
 			var v := lerpf(float(yard[3]), float(yard[2]), float(k) / maxf(1.0, count - 1))   # the left one nearer the front
-			var facing := 1.0 if cos(phase) > 0.0 else -1.0
 			var foot := corner + Vector2(u, v) * pic
-			var tex := walk if int(_time * 4.0 + k) % 2 == 0 else stand
+			var tex := FarmLandScript.art_texture("farm/animals/" + str(pose[0]))
 			if tex == null:
 				continue
 			var lift := _feet_gap(tex) * side   # the picture's empty space under its feet
 			draw_set_transform(foot - pan, 0.0, Vector2(1.0, 0.35))   # one soft shadow right under its feet
-			draw_circle(Vector2(0, -side * 0.06), side * 0.3, Color(0.12, 0.08, 0.03, 0.22 * alpha))
-			draw_set_transform(foot - pan, 0.0, Vector2(-facing, 1.0))
+			draw_circle(Vector2(0, -side * 0.06), side * 0.32, Color(0.12, 0.08, 0.03, 0.22 * alpha))
+			draw_set_transform(foot - pan, 0.0, Vector2(float(pose[2]), 1.0))
 			draw_texture_rect(tex, Rect2(Vector2(-side / 2.0, -side + lift), Vector2(side, side)), false, Color(1, 1, 1, alpha))
 			draw_set_transform(-pan, 0.0, Vector2.ONE)
+
+	## What an animal is doing now: [picture, where it is along its part of the yard
+	## (-1 to 1), facing (1 right, -1 left)]. It walks across, stops to peck or graze,
+	## walks back, and now and then sits (hens) or lies down (cows) for a while.
+	func _animal_pose(kind: String, seed: float) -> Array:
+		const CYCLE := 14.0
+		var t := _time + seed * 3.1
+		var n := floori(t / CYCLE)
+		var s := fposmod(t, CYCLE)
+		var rests := (n * 7 + int(seed)) % 3 == 0          # every third round has a rest
+		var walk: String = ["%s_walk_1" % kind, "%s_walk_2" % kind, "%s_walk_3" % kind, "%s_walk_4" % kind][int(t * 5.0) % 4]
+		var nibble := ("%s_peck" % kind if kind == "hen" else "%s_eat" % kind)
+		var still := "%s_stand" % kind if int(t * (1.2 if kind == "hen" else 0.5)) % 2 == 0 else nibble
+		if s < 4.0:          # across to the right
+			return [walk, lerpf(-1.0, 1.0, smoothstep(0.0, 4.0, s)), 1.0]
+		if s < 7.0:          # stops for a bite
+			return [still, 1.0, 1.0]
+		if s < 11.0:         # back to the left
+			return [walk, lerpf(1.0, -1.0, smoothstep(7.0, 11.0, s)), -1.0]
+		return ["%s_%s" % [kind, "sit" if kind == "hen" else "lie"] if rests else still, -1.0, -1.0]
 
 	var _gaps: Dictionary = {}   # texture -> how much of it lies empty under the lowest pixels
 

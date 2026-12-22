@@ -1861,22 +1861,69 @@ func _test_screen() -> void:
 	await _show_events()
 	await _tap(_main._events[1])
 	await get_tree().process_frame
-	check(_panel_title() == "Market" and _main._market_areas.has("fruit_stall") and _main._market_areas.has("vegetable_stall"),
-			"the market event opens the local market, with the fruit and vegetable areas")
-	check(_main._overlay.find_child("FarmButton", true, false) == null and _main._overlay.find_child("WorldButton", true, false) == null,
-			"the market no longer has Farm and World buttons")
-	var stall_button: Button = _main._overlay.find_child("Stall%d" % _fruit_uid(), true, false)
-	check(stall_button != null, "the fruit stall stands on a spot in its market area")
-	check(_main._overlay.find_child("Upgrade_fruit_stall", true, false) != null, "each area has an upgrade button")
-	if stall_button:
-		await _tap(stall_button)
+	var square: Control = _main._market_screen
+	check(is_instance_valid(square) and square.areas.has("fruit_stall") and square.areas.has("vegetable_stall"),
+			"the market event opens the market square, with the fruit and vegetable quarters open")
+	if is_instance_valid(square):
+		check(not square.areas.has("dairy"), "the dairy quarter stays closed until its level")
+		check(square.find_child("FarmButton", true, false) == null and square.find_child("WorldButton", true, false) == null
+				and square.find_child("KitchenButton", true, false) != null, "the market square goes back to the kitchen, no Farm or World buttons")
+		var v = square.view
+		var fruit_uid := _fruit_uid()
+		check(int(v.stall_on("fruit_stall", 0).get("uid", -1)) == fruit_uid, "the fruit stall stands on the first spot of its quarter")
+		check(v.spot_at(v.spot_cell("fruit_stall", 0)) == ["fruit_stall", 0] and v.spot_at(v.block_origin(Vector2i(1, 1))).is_empty(),
+				"spots are found by cell, and the plaza has none")
+		# no two spots of the square share a cell, and none is on a street or the plaza
+		var spot_cells := {}
+		var clash := false
+		for kind in square.QUARTERS:
+			for i in v.total_spots():
+				for dx in 2:
+					for dy in 2:
+						var c: Vector2i = v.spot_cell(kind, i) + Vector2i(dx, dy)
+						if spot_cells.has(c) or not Rect2i(v.block_origin(square.QUARTERS[kind]), v.BLOCK).has_point(c):
+							clash = true
+						spot_cells[c] = true
+		check(not clash and v.total_spots() == 6, "six spots per quarter, each inside its own block")
+		v.press_stall(fruit_uid)
 		await get_tree().process_frame
-		check(_panel_title() == "Move to storage?", "tapping a stall in the market asks to move it to storage")
-		var keep := _find_button(_main._overlay, "Keep it")
+		check(square.find_child("StoreWindow", true, false) != null, "tapping a stall in the market asks to move it to storage")
+		var keep: Button = square.find_child("KeepIt", true, false)
 		if keep:
-			await _tap(keep)
+			keep.pressed.emit()
 			await get_tree().process_frame
-		check(_panel_title() == "Market", "Keep it goes back to the market")
+			await get_tree().process_frame
+		check(square.find_child("StoreWindow", true, false) == null and int(v.stall_on("fruit_stall", 0).get("uid", -1)) == fruit_uid,
+				"Keep it leaves the stall where it stands")
+		var spots_before: int = GS.market_spots("fruit_stall")
+		v.press_cell(v.spot_cell("fruit_stall", GS.placed_of("fruit_stall").size()))
+		await get_tree().process_frame
+		check(square.find_child("QuarterWindow", true, false) != null and square.find_child("Upgrade_fruit_stall", true, false) != null,
+				"an empty or closed spot opens its quarter, with the upgrade for one more spot")
+		var coins_kept: int = GS.coins
+		GS.coins = 100000
+		var up: Button = square.find_child("Upgrade_fruit_stall", true, false)
+		if up:
+			up.pressed.emit()
+			await get_tree().process_frame
+		check(GS.market_spots("fruit_stall") == spots_before + 1 and square.find_child("QuarterWindow", true, false) == null,
+				"the upgrade adds a spot and closes the window")
+		GS.market.erase("fruit_stall")
+		GS.coins = coins_kept
+		v.press_cell(v.spot_cell("dairy", 0))
+		await get_tree().process_frame
+		check(square.find_child("QuarterWindow", true, false) != null and square.find_child("Upgrade_dairy", true, false) == null,
+				"a closed quarter shows its lock and no upgrade")
+		square._close_popup()
+		var gap := Vector2i(v.block_origin(Vector2i(0, 0)).x + v.BLOCK.x, v.block_origin(Vector2i(0, 0)).y + 1)
+		v.press_cell(gap + Vector2i(1, 0))
+		await get_tree().process_frame
+		var opened: bool = square.find_child("QuarterWindow", true, false) != null or square.find_child("StoreWindow", true, false) != null
+		check(not opened or v.spot_at(gap + Vector2i(1, 0)).is_empty(), "a tap in the street middle opens nothing it shouldn't")
+		square._close_popup()
+		square.close()
+		await get_tree().process_frame
+		check(not is_instance_valid(_main._market_screen) or _main._market_screen.is_queued_for_deletion(), "Kitchen closes the market square")
 	var level_before: int = GS.level
 	GS.level = 1
 	_main._refresh()
@@ -2104,7 +2151,11 @@ func _test_screen() -> void:
 	GS.level = 1
 	_main._show_local_market()
 	await get_tree().process_frame
-	check(_main._overlay.find_child("ShopButton", true, false) == null, "the market stands on its own, with no Shop button")
+	check(is_instance_valid(_main._market_screen) and _main._market_screen.find_child("ShopButton", true, false) == null,
+			"the market stands on its own, with no Shop button")
+	if is_instance_valid(_main._market_screen):
+		_main._market_screen.close()
+		await get_tree().process_frame
 	_main._close_panel(false)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -2309,7 +2360,7 @@ func _test_pictures() -> void:
 	for open in [func(): _main._show_item("carrot"), func(): _main._show_item("carrot_and_apple_salad"),
 			func(): _main._show_item("carrot_and_apple_sticks"),
 			func(): _main._show_recipes("cutting_board"), func(): _main._show_machine(GS.machines[0]["uid"]),
-			func(): _main._show_shop_info(GS.stalls[0]["uid"]), func(): _main._show_shop(), func(): _main._show_local_market(), func(): _main._show_farm(), func(): _main._show_world(),
+			func(): _main._show_shop_info(GS.stalls[0]["uid"]), func(): _main._show_shop(), func(): _main._show_farm(), func(): _main._show_world(),
 			func(): _main._show_workshop("stalls"), func(): _main._show_workshop("machines")]:
 		open.call()
 		await get_tree().process_frame

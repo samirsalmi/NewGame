@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://boqgs2kmifnh6"
-path="res://.godot/imported/cow_walk.png-446da87281bf7208d8b2188cf5a7da83.ctex"
+uid="uid://db03ngdvigglq"
+path="res://.godot/imported/hen_walk_1.png-db8f604dcf881f8670219aa54bb29d61.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/farm/animals/cow_walk.png"
-dest_files=["res://.godot/imported/cow_walk.png-446da87281bf7208d8b2188cf5a7da83.ctex"]
+source_file="res://assets/farm/animals/hen_walk_1.png"
+dest_files=["res://.godot/imported/hen_walk_1.png-db8f604dcf881f8670219aa54bb29d61.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

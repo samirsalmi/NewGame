@@ -131,6 +131,7 @@ func _ready() -> void:
 					GS.market["dairy"] = 5
 					main._market_fresh = []
 					main._show_local_market()
+					main._toast.visible = false
 				"farm", "farmmap", "farmmove", "farmbuild", "farmbarn", "farmdig", "farmout", "farmmill", "farmgrid", "farmcoop":
 					GS.level = maxi(GS.level, 14)
 					GS.catch_up()
