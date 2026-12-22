@@ -851,6 +851,15 @@ func _test_workshop() -> void:
 
 # --- Customers -------------------------------------------------------------
 
+## A finger drag from `a` to `b` in a few steps.
+func _drag_row(a: Vector2, b: Vector2, steps := 10) -> void:
+	await _mouse(a, true)
+	for k in range(1, steps + 1):
+		await get_tree().create_timer(0.03).timeout   # a finger's pace, not a flick
+		await _mouse(a.lerp(b, float(k) / steps))
+	await _mouse(b, false)
+
+
 ## Scrolls the orders row to its start, where the events are.
 func _show_events() -> void:
 	_main.row_go("events")
@@ -1759,38 +1768,40 @@ func _test_screen() -> void:
 	await _tap(_main._events_tab)
 	await get_tree().create_timer(0.6).timeout
 	check(row_scroll.scroll_horizontal == 0 and not _main._events_tab.visible, "the events tab slides the events into view")
-	# The row's two stops hold until a firm pull
+	# The row is two pages: each stops hard at its edge, and only a firm swipe
+	# from resting at that edge moves to the other page
 	var row_start: float = _main._orders_start()
 	var events_end: float = _main._row_bounds().y
-	_main._row_press()
-	row_scroll.scroll_horizontal = int(events_end + 100)
-	check(row_scroll.scroll_horizontal < events_end + _main.ROW_PULL and row_scroll.scroll_horizontal > events_end,
-			"a short pull from the events toward the orders only gives a little")
-	_main._row_release()
+	var row_y: float = row_scroll.get_global_rect().get_center().y
+	if events_end > 50.0:   # on a wide test screen the events fit without scrolling
+		_main._set_row(0)
+		await _drag_row(Vector2(900, row_y), Vector2(300, row_y))
+		await get_tree().create_timer(0.5).timeout
+		check(absf(row_scroll.scroll_horizontal - events_end) <= 1.0 and _main._row_zone == "events",
+				"a long swipe through the events stops hard at their end, without moving on")
+	_main._set_row(events_end)
+	await _drag_row(Vector2(700, row_y), Vector2(620, row_y))
 	await get_tree().create_timer(0.4).timeout
-	check(row_scroll.scroll_horizontal <= int(events_end) + 1 and _main._row_zone == "events", "and lets go back to the events")
-	_main._row_press()
-	row_scroll.scroll_horizontal = int(events_end + 400)
-	_main._row_release()
+	check(absf(row_scroll.scroll_horizontal - events_end) <= 1.0 and _main._row_zone == "events", "a short pull from that edge springs back")
+	await _drag_row(Vector2(800, row_y), Vector2(500, row_y))
 	await get_tree().create_timer(0.6).timeout
-	check(absf(row_scroll.scroll_horizontal - row_start) <= 1.0 and _main._row_zone == "orders", "a firm pull moves on to the first order")
-	_main._row_press()
-	row_scroll.scroll_horizontal = int(row_start - 120)
-	check(row_scroll.scroll_horizontal > row_start - _main.ROW_PULL, "the orders hold at the first order while pulled a little")
-	_main._row_release()
-	await get_tree().create_timer(0.4).timeout
-	check(absf(row_scroll.scroll_horizontal - row_start) <= 1.0, "and spring back to it")
-	_main._row_press()
-	_main._row_pressed = false
-	row_scroll.scroll_horizontal = int(row_start - 300)
-	check(absf(row_scroll.scroll_horizontal - row_start) <= 1.0, "a glide or the wheel stops at the first order")
-	row_scroll.scroll_horizontal = int(row_start + 300)
-	check(absf(row_scroll.scroll_horizontal - (row_start + 300)) <= 1.0, "the orders still scroll freely to the right")
-	_main._row_press()
-	row_scroll.scroll_horizontal = int(row_start - 400)
-	_main._row_release()
+	check(absf(row_scroll.scroll_horizontal - row_start) <= 1.0 and _main._row_zone == "orders", "a firm swipe from the edge moves on to the first order")
+	await _drag_row(Vector2(300, row_y), Vector2(900, row_y))
 	await get_tree().create_timer(0.6).timeout
-	check(row_scroll.scroll_horizontal == 0 and _main._row_zone == "events", "a firm pull from the orders moves on to the events")
+	check(row_scroll.scroll_horizontal == 0 and _main._row_zone == "events", "a firm swipe from the first order moves on to the events")
+	_main.row_go("orders")
+	await get_tree().create_timer(0.5).timeout
+	await _drag_row(Vector2(900, row_y), Vector2(400, row_y))
+	await get_tree().create_timer(0.1).timeout
+	_main._row_stop()
+	check(row_scroll.scroll_horizontal > row_start + 300, "the orders scroll freely to the right")
+	await _drag_row(Vector2(200, row_y), Vector2(1000, row_y))
+	await get_tree().create_timer(0.5).timeout
+	check(absf(row_scroll.scroll_horizontal - row_start) <= 1.0 and _main._row_zone == "orders",
+			"swiping back through the orders stops hard at the first order, never halfway")
+	await _drag_row(Vector2(300, row_y), Vector2(900, row_y))
+	await get_tree().create_timer(0.6).timeout
+	check(row_scroll.scroll_horizontal == 0 and _main._row_zone == "events", "and the next firm swipe from there moves on to the events")
 	await _tap(_main._shop_button)
 	await get_tree().process_frame
 	check(_has_title("Shop"), "the square under the stations opens the shop")

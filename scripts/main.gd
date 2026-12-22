@@ -87,20 +87,26 @@ var _market_areas: Dictionary = {}   # stall kind -> its MarketArea while the ma
 var _farm_lands: Dictionary = {}     # stall kind -> its FarmLand while the farm is open
 var _events: Array = []               # the farm, market and renovation cards left of the orders
 var _events_tab: Control              # the gold tab that brings the events into view
-# The orders row has two stops, the orders and the events. Each holds the row
-# at its edge; only a firm pull past it (or a quick flick) moves to the other.
-const ROW_PULL := 150.0        # how far the row gives at its lock, at most
-const ROW_SWITCH := 200.0      # how far past the lock a drag must reach to change stop
-const ROW_FLICK := 1400.0      # or how fast a release must be going toward the other stop
+# The orders row is two pages, the orders and the events. Each scrolls freely
+# inside itself and stops hard at its edge (the first order, or the divider).
+# Only a swipe that starts while resting at that edge can pull past it, and a
+# firm one (or a quick flick) moves to the other page; anything less springs
+# back. The row never rests between the two. The row drags by our own code:
+# the ScrollContainer ignores the pointer, its holder takes the drags.
+const ROW_PULL := 150.0        # how far the row gives at its edge, at most
+const ROW_SWITCH := 130.0      # finger distance past the edge that changes page
+const ROW_FLICK := 900.0       # or a release this fast toward the other page
+const ROW_DRAG_START := 12.0   # finger movement before a press becomes a drag
 var _row_zone := "orders"
-var _row_pressed := false
-var _row_guard := false
-var _row_settling := false     # after a move: the row stays on its stop until the next touch
+var _row_down := false         # a finger or button is down on the row
+var _row_dragging := false
+var _row_press_x := 0.0
+var _row_press_value := 0.0
+var _row_at_edge := false      # the drag started resting at the edge toward the other page
+var _row_over := 0.0           # finger distance past the edge
+var _row_samples: Array = []   # [time, x] of the last moments of the drag
+var _row_fling := 0.0          # glide speed after a release, pixels a second
 var _row_tween: Tween
-var _row_target := 0.0
-var _row_slide_end := 0.0      # when the current slide reaches its stop
-var _row_over := 0.0           # how far the drag reaches past the lock
-var _row_samples: Array = []   # [time, value] of the last moments of the drag
 var _farm_cash_label: Label
 
 
@@ -177,6 +183,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _row_fling != 0.0:
+		_row_glide(delta)
 	if _organize_glow:
 		_organize_glow.queue_redraw()
 	_clock += delta
@@ -357,9 +365,9 @@ func _build_customers() -> Control:
 		_cards.append(card)
 	_events_tab = _make_events_tab(scroll)
 	holder.add_child(_events_tab)
-	scroll.get_h_scroll_bar().value_changed.connect(func(v: float):
-		_on_row_scrolled(v)
-		_refresh_events_tab())
+	scroll.get_h_scroll_bar().value_changed.connect(func(_v): _refresh_events_tab())
+	scroll.mouse_filter = Control.MOUSE_FILTER_IGNORE   # the holder drags the row
+	holder.gui_input.connect(_on_row_input)
 	# Once laid out, show the first order, with the events just off to the left.
 	var home := func(): _try_home_orders.call_deferred()
 	scroll.get_h_scroll_bar().changed.connect(home)
@@ -437,59 +445,96 @@ func _try_home_orders() -> void:
 	_refresh_events_tab()
 
 
-# --- The orders row's two stops ---------------------------------------------------
+# --- The orders row's two pages ---------------------------------------------------
 
-## The furthest the row can go at its current stop: the orders hold at the
-## first order (and scroll freely to the right); the events hold between the
-## first event and the divider.
+## The row's range on its current page: the orders from the first order to
+## the last; the events from the first event to the divider.
 func _row_bounds() -> Vector2:
+	var scroll := _customers_scroll()
 	var start := _orders_start()
 	if _row_zone == "orders":
-		return Vector2(start, INF)
-	return Vector2(0.0, maxf(0.0, start - _customers_scroll().size.x))
+		var bar := scroll.get_h_scroll_bar()
+		return Vector2(start, maxf(start, bar.max_value - scroll.size.x))
+	return Vector2(0.0, maxf(0.0, start - scroll.size.x))
 
 
 func _set_row(value: float) -> void:
-	_row_guard = true
 	_customers_scroll().scroll_horizontal = int(round(value))
-	_row_guard = false
 
 
-## How far the row shows a pull of `over` past its lock: less and less.
+## How far the row shows a pull of `over` past its edge: less and less.
 func _row_pull(over: float) -> float:
 	return ROW_PULL * (1.0 - exp(-over / (ROW_PULL * 1.4)))
 
 
-## Every change of the row's scroll passes here: while dragging, a pull past
-## the lock is shown with resistance; otherwise the row stays on its stop.
-func _on_row_scrolled(v: float) -> void:
-	if _row_guard or _cards.is_empty():
-		return
-	if _row_settling:
-		if not _row_pressed and Time.get_ticks_msec() / 1000.0 >= _row_slide_end:
-			_set_row(_row_target)   # a fling still gliding stops on the stop
-		return
+func _on_row_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		match event.button_index:
+			MOUSE_BUTTON_LEFT:
+				if event.pressed:
+					_row_press(event.position.x)
+				else:
+					_row_release()
+			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_LEFT:
+				if event.pressed:
+					_row_nudge(-140.0)
+			MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_RIGHT:
+				if event.pressed:
+					_row_nudge(140.0)
+	elif event is InputEventMouseMotion and _row_down:
+		_row_drag(event.position.x)
+
+
+## The mouse wheel scrolls inside the page and never changes page.
+func _row_nudge(by: float) -> void:
 	var b := _row_bounds()
-	if _row_pressed:
-		var over := 0.0
-		var shown := v
-		if v < b.x:
-			over = b.x - v
-			shown = b.x - _row_pull(over)
-		elif v > b.y:
-			over = v - b.y
-			shown = b.y + _row_pull(over)
-		_row_over = over
-		_row_samples.append([Time.get_ticks_msec() / 1000.0, v])
-		while _row_samples.size() > 6:
-			_row_samples.pop_front()
-		if over > 0.0:
-			_set_row(shown)
-	elif v < b.x or v > b.y:
-		_set_row(clampf(v, b.x, b.y))
+	_row_stop()
+	_set_row(clampf(_customers_scroll().scroll_horizontal + by, b.x, b.y))
 
 
-## How fast the drag was going at its end, in pixels a second (+ is right).
+func _row_stop() -> void:
+	_row_fling = 0.0
+	if _row_tween:
+		_row_tween.kill()
+
+
+func _row_press(x: float) -> void:
+	_row_stop()
+	_row_down = true
+	_row_dragging = false
+	_row_press_x = x
+	var b := _row_bounds()
+	_row_press_value = clampf(float(_customers_scroll().scroll_horizontal), b.x, b.y)
+	_row_at_edge = absf(_row_press_value - (b.x if _row_zone == "orders" else b.y)) <= 2.0
+	_row_over = 0.0
+	_row_samples = [[Time.get_ticks_msec() / 1000.0, x]]
+
+
+func _row_drag(x: float) -> void:
+	if not _row_dragging:
+		if absf(x - _row_press_x) < ROW_DRAG_START:
+			return
+		_row_dragging = true
+		_row_press_x = x   # no jump when the drag starts
+	_row_samples.append([Time.get_ticks_msec() / 1000.0, x])
+	while _row_samples.size() > 6:
+		_row_samples.pop_front()
+	var b := _row_bounds()
+	var want := _row_press_value - (x - _row_press_x)
+	_row_over = 0.0
+	if _row_zone == "orders" and want < b.x:
+		_row_over = b.x - want
+		_set_row(b.x - (_row_pull(_row_over) if _row_at_edge else 0.0))
+	elif _row_zone == "events" and want > b.y:
+		_row_over = want - b.y
+		_set_row(b.y + (_row_pull(_row_over) if _row_at_edge else 0.0))
+	else:
+		_set_row(clampf(want, b.x, b.y))
+	if not _row_at_edge:
+		_row_over = 0.0   # a swipe that only reached the edge stops there
+
+
+## How fast the finger was moving at the end, in pixels a second (+ is right).
 func _row_speed() -> float:
 	if _row_samples.size() < 2:
 		return 0.0
@@ -499,63 +544,53 @@ func _row_speed() -> float:
 	return 0.0 if dt <= 0.0 else (z[1] - a[1]) / dt
 
 
-func _row_press() -> void:
-	_row_pressed = true
-	_row_settling = false
-	_row_over = 0.0
-	_row_samples = []
-	if _row_tween:
-		_row_tween.kill()
-
-
 func _row_release() -> void:
-	if not _row_pressed:
+	if not _row_down:
 		return
-	_row_pressed = false
-	var speed := _row_speed()
-	var toward_other := speed < 0.0 if _row_zone == "orders" else speed > 0.0
-	if _row_over >= ROW_SWITCH or (_row_over > 30.0 and toward_other and absf(speed) >= ROW_FLICK):
+	_row_down = false
+	if not _row_dragging:
+		return
+	_row_dragging = false
+	var finger := _row_speed()
+	# the finger moves right to bring in the events on the left
+	var toward_other := finger > 0.0 if _row_zone == "orders" else finger < 0.0
+	if _row_over >= ROW_SWITCH or (_row_over > 20.0 and toward_other and absf(finger) >= ROW_FLICK):
 		row_go("events" if _row_zone == "orders" else "orders")
 	elif _row_over > 0.0:
 		var b := _row_bounds()
-		var current := float(_customers_scroll().scroll_horizontal)
-		_row_slide_to(clampf(current, b.x, b.y), 0.25)
+		_row_slide_to(b.x if _row_zone == "orders" else b.y, 0.22)
+	else:
+		_row_fling = -finger   # a glide inside the page
 	_row_over = 0.0
 
 
-## Slides the row to a stop: "orders" (the first order) or "events".
+## Slides the row to a page: "orders" (the first order) or "events".
 func row_go(zone: String) -> void:
 	_row_zone = zone
 	_row_slide_to(_orders_start() if zone == "orders" else 0.0, 0.4)
 
 
 func _row_slide_to(value: float, seconds: float) -> void:
-	if _row_tween:
-		_row_tween.kill()
-	_row_target = value
-	_row_slide_end = Time.get_ticks_msec() / 1000.0 + seconds
-	_row_settling = true
+	_row_stop()
 	var scroll := _customers_scroll()
 	_row_tween = scroll.create_tween()
 	_row_tween.tween_method(func(x: float): _set_row(x), float(scroll.scroll_horizontal), value, seconds) \
 			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_row_tween.tween_callback(func(): _refresh_events_tab())
-	# A fling's glide is over by then; after it the wheel and drags move freely again
-	_row_tween.tween_interval(1.2)
-	_row_tween.tween_callback(func(): _row_settling = false)
 
 
-func _input(event: InputEvent) -> void:
-	# Presses and releases on the orders row, to know when a drag ends
-	var touch: bool = event is InputEventScreenTouch
-	var click: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT
-	if not (touch or click) or _cards.is_empty():
+## The glide after a quick release, slowing down and stopping hard at the page's edges.
+func _row_glide(delta: float) -> void:
+	if absf(_row_fling) < 30.0 or _row_down:
+		_row_fling = 0.0
 		return
-	if event.pressed:
-		if _customers_scroll().get_global_rect().has_point(event.position):
-			_row_press()
-	else:
-		_row_release()
+	var b := _row_bounds()
+	var next := float(_customers_scroll().scroll_horizontal) + _row_fling * delta
+	if next <= b.x or next >= b.y:
+		next = clampf(next, b.x, b.y)
+		_row_fling = 0.0
+	_set_row(next)
+	_row_fling *= exp(-4.0 * delta)
 
 
 ## Where the first order starts in the row: the row's home position.
