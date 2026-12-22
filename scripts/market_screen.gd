@@ -77,7 +77,7 @@ func rebuild(celebrate := "") -> void:
 	for uid in fresh:
 		view.drop[uid] = 0.0
 	fresh = []
-	view.queue_redraw()
+	view.redraw()
 	if celebrate != "":
 		view.celebrate(celebrate)
 
@@ -329,6 +329,13 @@ class SquareView extends Control:
 	var _people: Array = []          # [shopper number, loop index, speed, phase]
 	var _loops: Array = []           # loops of street cells the shoppers walk round
 	var _noise := FastNoiseLite.new()
+	var ci: CanvasItem               # the layer being drawn
+	var off := Vector2.ZERO          # layers draw in map space; nothing to take off
+	var _coin_tex: Texture2D
+	var _settling := false           # a stall was dropping or glowing last frame: draw it once more at rest
+	var _layers: Dictionary = {}     # part -> its layer
+	var _window := Rect2()           # the map area the ground and things layers hold
+	var _window_cell := 0.0
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_STOP
@@ -345,8 +352,23 @@ class SquareView extends Control:
 		_loops.append([Vector2(1, c.y + 1), Vector2(m.x - 1, c.y + 1)])
 		for i in 9:
 			_people.append([1 + i % 8, i % _loops.size(), 0.45 + 0.12 * (i % 3), float(i) * 0.37])
+		for part in ["ground", "things", "live"]:
+			var layer := Layer.new()
+			layer.name = part.capitalize()
+			layer.view = self
+			layer.part = part
+			layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			add_child(layer)
+			_layers[part] = layer
 		resized.connect(_fit)
 		_fit.call_deferred()
+
+	## Draws again what changed: "ground" after a zoom, "things" when the market changes
+	## or a stall drops in; "live" every frame.
+	func redraw(parts := ["ground", "things", "live"]) -> void:
+		for part in parts:
+			if _layers.has(part):
+				_layers[part].queue_redraw()
 
 	func tex(name: String) -> Texture2D:
 		if not _tex.has(name):
@@ -374,6 +396,7 @@ class SquareView extends Control:
 			cell = maxf(min_cell(), floorf(size.x / 9.0))
 			centre_on(iso(Vector2(block_origin(Vector2i(1, 1))) + Vector2(BLOCK) / 2.0))
 		_clamp_pan()
+		redraw()
 
 	func cell_h() -> float:
 		return cell * ISO
@@ -407,7 +430,7 @@ class SquareView extends Control:
 		cell = clampf(cell * factor, min_cell(), size.x / 4.0)
 		pan = iso(before) - around
 		_clamp_pan()
-		queue_redraw()
+		redraw()
 
 	func centre_on(p: Vector2) -> void:
 		pan = p - size / 2.0
@@ -416,6 +439,24 @@ class SquareView extends Control:
 	func _clamp_pan() -> void:
 		var limit := (map_size() - size).max(Vector2.ZERO)
 		pan = pan.clamp(Vector2.ZERO, limit)
+		_place_layers()
+
+	## The ground and what stands on it are drawn for a window a little bigger than the
+	## screen, and slid with the map; only when the view leaves that window (or zooms) are
+	## they drawn again. The moving layer covers the screen.
+	func _place_layers() -> void:
+		if _layers.is_empty():
+			return
+		var view_rect := Rect2(pan, size)
+		if _window_cell != cell or not _window.encloses(view_rect):
+			_window = Rect2(pan - size * 0.3, size * 1.6)
+			_window_cell = cell
+			redraw(["ground", "things"])
+		for part in ["ground", "things"]:
+			_layers[part].position = _window.position - pan
+			_layers[part].size = _window.size   # a Control only draws inside its own box
+		_layers["live"].position = Vector2.ZERO
+		_layers["live"].size = size
 
 	func celebrate(kind: String) -> void:
 		_glow[kind] = 0.0
@@ -522,7 +563,6 @@ class SquareView extends Control:
 			if _panning:
 				pan = _pan_from - moved
 				_clamp_pan()
-				queue_redraw()
 			accept_event()
 
 	func _process(delta: float) -> void:
@@ -545,7 +585,8 @@ class SquareView extends Control:
 			if not spots.is_empty():
 				var c: Vector2i = spots[randi() % spots.size()]
 				_coins.append([iso(Vector2(c) + Vector2(1, 1)) - Vector2(0, cell_h() * 1.6), 0.0])
-		queue_redraw()
+		redraw(["live", "things"] if not drop.is_empty() or not _glow.is_empty() or _settling else ["live"])
+		_settling = not drop.is_empty() or not _glow.is_empty()
 
 	# --- drawing ---
 
@@ -574,9 +615,9 @@ class SquareView extends Control:
 		var pts := PackedVector2Array()
 		for u in uv:
 			pts.append(Vector2((u.x - 0.5) * side, (u.y - 1.0) * side))
-		draw_set_transform(foot - pan, 0.0, Vector2.ONE * scale_by)
-		draw_polygon(pts, PackedColorArray([tint]), uv, t)
-		draw_set_transform(-pan, 0.0, Vector2.ONE)
+		ci.draw_set_transform(foot - off, 0.0, Vector2.ONE * scale_by)
+		ci.draw_polygon(pts, PackedColorArray([tint]), uv, t)
+		ci.draw_set_transform(-off, 0.0, Vector2.ONE)
 
 	## A standing picture (lamp, bench, shopper) with its feet at cell point `at`, `tall` cells high.
 	func _stand(t: Texture2D, at: Vector2, tall: float, flip := false, tint := Color.WHITE) -> void:
@@ -584,23 +625,9 @@ class SquareView extends Control:
 			return
 		var side := tall * cell / 0.86
 		var foot := iso(at)
-		draw_set_transform(foot - pan, 0.0, Vector2(-1.0 if flip else 1.0, 1.0))
-		draw_texture_rect(t, Rect2(Vector2(-side / 2.0, -side * 0.96), Vector2(side, side)), false, tint)
-		draw_set_transform(-pan, 0.0, Vector2.ONE)
-
-	func _visible_cells() -> Rect2i:
-		var lo := Vector2(INF, INF)
-		var hi := Vector2(-INF, -INF)
-		for p in [Vector2(-cell, -cell), Vector2(size.x + cell, -cell), Vector2(-cell, size.y + cell * 2.0), size + Vector2(cell, cell * 2.0)]:
-			var c := cell_at(p + pan)
-			lo = lo.min(c)
-			hi = hi.max(c)
-		var m := map_size_cells()
-		var x0 := clampi(floori(lo.x), -RING - 14, m.x + RING + 14)
-		var y0 := clampi(floori(lo.y), -RING - 14, m.y + RING + 14)
-		var x1 := clampi(ceili(hi.x), -RING - 14, m.x + RING + 14)
-		var y1 := clampi(ceili(hi.y), -RING - 14, m.y + RING + 14)
-		return Rect2i(x0, y0, x1 - x0, y1 - y0)
+		ci.draw_set_transform(foot - off, 0.0, Vector2(-1.0 if flip else 1.0, 1.0))
+		ci.draw_texture_rect(t, Rect2(Vector2(-side / 2.0, -side * 0.96), Vector2(side, side)), false, tint)
+		ci.draw_set_transform(-off, 0.0, Vector2.ONE)
 
 	## The ground picture of a cell: the plaza's mosaic, a quarter's paving by its level,
 	## cobbled streets, and a sandy apron outside the square.
@@ -640,58 +667,88 @@ class SquareView extends Control:
 			return Color(minf(1.0, shade * 1.04), minf(1.0, shade * 1.03), minf(1.0, shade * 1.0))
 		return Color(shade, shade, shade)
 
-	func _draw() -> void:
-		draw_set_transform(-pan, 0.0, Vector2.ONE)
-		var seen := _visible_cells()
+	## The square is drawn in three layers that move with the view instead of being drawn
+	## again: the ground (drawn once per zoom), everything that stands (drawn again only
+	## when the market changes), and what moves (shoppers, the fountain's spray, coins),
+	## the only part drawn every frame. Like the farm, this keeps a phone smooth.
+	var paint_usec := 0   # time spent drawing, for the speed check
+
+	func paint(layer: CanvasItem, part: String) -> void:
+		var t0 := Time.get_ticks_usec()
+		_paint(layer, part)
+		paint_usec += Time.get_ticks_usec() - t0
+
+	func _paint(layer: CanvasItem, part: String) -> void:
+		ci = layer
+		off = pan if part == "live" else _window.position
+		ci.draw_set_transform(-off, 0.0, Vector2.ONE)
+		match part:
+			"ground":
+				_paint_ground()
+			"things":
+				_paint_things()
+			"live":
+				_paint_live()
+
+	func _paint_ground() -> void:
 		var src := Rect2(0, TILE_TOP, 256, TILE_FACE)
+		var area := _window.grow(cell)
+		var m := map_size_cells()
+		var reach := m.x + m.y
 		var groups := {}
-		for y in range(seen.position.y, seen.end.y):
-			for x in range(seen.position.x, seen.end.x):
+		for y in range(-reach, m.y + reach):
+			for x in range(-reach, m.x + reach):
+				var d := _tile_dest(x, y)
+				if not area.intersects(d):
+					continue
 				var c := Vector2i(x, y)
 				var name := _ground(c)
 				if not groups.has(name):
 					groups[name] = []
-				groups[name].append([_tile_dest(x, y), _ground_tint(c, name)])
+				groups[name].append([d, _ground_tint(c, name)])
 		for name in groups:
 			var t := tex(name)
 			if t == null:
 				continue
 			for d in groups[name]:
-				draw_texture_rect_region(t, d[0], src, d[1])
+				ci.draw_texture_rect_region(t, d[0], src, d[1])
 		_draw_kerbs()
-		# everything that stands, back to front
+
+	func _paint_things() -> void:
 		var things: Array = []   # [depth, kind of thing, data]
 		var m := map_size_cells()
 		for kind in QUARTERS:
 			_collect_quarter(kind, things)
 		_collect_plaza(things)
 		_collect_ring(things, m)
-		for p in _people:
-			var at := _person_at(p)
-			things.append([at[0].x + at[0].y, "person", [p, at]])
 		things.sort_custom(func(a, b): return a[0] < b[0])
 		for t in things:
 			_draw_thing(t)
 		for kind in QUARTERS:
 			_draw_sign(kind)
+
+	func _paint_live() -> void:
+		var o := block_origin(Vector2i(1, 1))
+		var mid := Vector2(o) + Vector2(BLOCK) / 2.0
+		for k in 6:   # spray glinting in the sun
+			var a := _time * 2.0 + k
+			ci.draw_circle(iso(mid) - Vector2(0, cell * (0.9 + 0.25 * sin(a * 1.7))) + Vector2(cos(a) * cell * 0.25, 0), cell * 0.03, Color(1, 1, 1, 0.6))
+		var people: Array = []
+		for p in _people:
+			var at := _person_at(p)
+			people.append([at[0].x + at[0].y, "person", [p, at]])
+		people.sort_custom(func(a, b): return a[0] < b[0])
+		for t in people:
+			_draw_thing(t)
+		if _coin_tex == null and ResourceLoader.exists("res://assets/ui/juice/coin.png"):
+			_coin_tex = Juice.texture("coin")
 		for c in _coins:
 			var t: float = c[1] / 1.2
 			var at: Vector2 = c[0] - Vector2(0, t * 70.0)
-			var coin := Juice.texture("coin") if ResourceLoader.exists("res://assets/ui/juice/coin.png") else null
-			if coin:
-				draw_texture_rect(coin, Rect2(at - Vector2(26, 26), Vector2(52, 52)), false, Color(1, 1, 1, 1.0 - t))
+			if _coin_tex:
+				ci.draw_texture_rect(_coin_tex, Rect2(at - Vector2(26, 26), Vector2(52, 52)), false, Color(1, 1, 1, 1.0 - t))
 			else:
-				draw_circle(at, 20, Color(1, 0.8, 0.2, 1.0 - t))
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-	## A coloured kerb round each open quarter, in its stall kind's colour.
-	func _draw_quarter_edges() -> void:
-		for kind in QUARTERS:
-			var r := Rect2i(block_origin(QUARTERS[kind]), BLOCK)
-			var shape := _diamond(Vector2(r.position), Vector2(r.size))
-			var colour: Color = COLOURS[kind] if GameState.market_area_open(kind) else Color(0.4, 0.35, 0.3)
-			colour.a = 0.85
-			draw_polyline(shape + PackedVector2Array([shape[0]]), colour, maxf(3.0, cell * 0.04))
+				ci.draw_circle(at, 20, Color(1, 0.8, 0.2, 1.0 - t))
 
 	## A stone kerb round every block and round the square, so streets and quarters read
 	## as built, not painted on.
@@ -706,8 +763,8 @@ class SquareView extends Control:
 		for r in rects:
 			var shape := _diamond(r.position, r.size)
 			var loop := shape + PackedVector2Array([shape[0]])
-			draw_polyline(loop, stone, w * 1.8)
-			draw_polyline(loop, light, w * 0.6)
+			ci.draw_polyline(loop, stone, w * 1.8)
+			ci.draw_polyline(loop, light, w * 0.6)
 
 	func _collect_quarter(kind: String, things: Array) -> void:
 		var o := block_origin(QUARTERS[kind])
@@ -757,7 +814,7 @@ class SquareView extends Control:
 		things.append([bench_at.x + bench_at.y, "prop", ["bench", bench_at, 0.8]])
 		var bench2 := Vector2(o) + Vector2(BLOCK.x - 1.2, BLOCK.y - 0.6)
 		things.append([bench2.x + bench2.y, "prop", ["bench", bench2, 0.8]])
-		var birds := mid + Vector2(1.6, 1.4) + Vector2(sin(_time * 0.7) * 0.15, 0)
+		var birds := mid + Vector2(1.6, 1.4)
 		things.append([birds.x + birds.y, "prop", ["pigeons", birds, 0.55]])
 		# the block in front of the plaza: a little garden of olive trees, flowers and benches
 		var g := Vector2(block_origin(Vector2i(2, 2)))
@@ -768,7 +825,7 @@ class SquareView extends Control:
 		for d in garden:
 			var at: Vector2 = g + d[1]
 			things.append([at.x + at.y, "prop", [d[0], at, d[2]]])
-		var birds2 := g + Vector2(3.1, 2.8) + Vector2(0, sin(_time * 0.5) * 0.1)
+		var birds2 := g + Vector2(3.1, 2.8)
 		things.append([birds2.x + birds2.y, "prop", ["pigeons", birds2, 0.55]])
 
 	## Houses along the back of the square (top and left), trees and lamps along the
@@ -870,8 +927,8 @@ class SquareView extends Control:
 			"empty_spot":
 				var c: Vector2i = t[2]
 				var shape := _diamond(Vector2(c) + Vector2(0.15, 0.15), Vector2(1.7, 1.7))
-				draw_colored_polygon(shape, Color(1, 0.97, 0.88, 0.14))
-				draw_polyline(shape + PackedVector2Array([shape[0]]), Color(1, 0.97, 0.88, 0.5), 2.5)
+				ci.draw_colored_polygon(shape, Color(1, 0.97, 0.88, 0.14))
+				ci.draw_polyline(shape + PackedVector2Array([shape[0]]), Color(1, 0.97, 0.88, 0.5), 2.5)
 			"stall":
 				var kind: String = t[2][0]
 				var s: Dictionary = t[2][1]
@@ -881,9 +938,9 @@ class SquareView extends Control:
 				var lift := 0.0 if drop_t >= 0.6 else (1.0 - drop_t / 0.6) * 220.0
 				var scale := 1.0 + (sin(_glow[kind] * 10.0) * 0.04 if _glow.has(kind) else 0.0)
 				if lift > 0.0:
-					draw_set_transform(-pan - Vector2(0, lift), 0.0, Vector2.ONE)
+					ci.draw_set_transform(-off - Vector2(0, lift), 0.0, Vector2.ONE)
 					_flush(tex("stall_%s_%d" % [kind, grade]), Vector2(c), 2.0, scale)
-					draw_set_transform(-pan, 0.0, Vector2.ONE)
+					ci.draw_set_transform(-off, 0.0, Vector2.ONE)
 				else:
 					_flush(tex("stall_%s_%d" % [kind, grade]), Vector2(c), 2.0, scale)
 			"prop":
@@ -895,10 +952,7 @@ class SquareView extends Control:
 				var foot := iso(mid) + Vector2(0, cell_h() * 1.15)
 				var f := tex("fountain")
 				if f:
-					draw_texture_rect(f, Rect2(foot - Vector2(side / 2.0, side * 0.96), Vector2(side, side)), false)
-				for k in 6:   # spray glinting in the sun
-					var a := _time * 2.0 + k
-					draw_circle(iso(mid) - Vector2(0, cell * (0.9 + 0.25 * sin(a * 1.7))) + Vector2(cos(a) * cell * 0.25, 0), cell * 0.03, Color(1, 1, 1, 0.6))
+					ci.draw_texture_rect(f, Rect2(foot - Vector2(side / 2.0, side * 0.96), Vector2(side, side)), false)
 			"house":
 				var d: Array = t[2]
 				_flush(tex("house_%d" % int(d[1])), d[0], 3.0)
@@ -907,9 +961,9 @@ class SquareView extends Control:
 				var at: Array = t[2][1]
 				var pose := 1 + int(_time * 3.0 + float(p[3]) * 5.0) % 2
 				var foot: Vector2 = at[0]
-				draw_set_transform(iso(foot) - pan, 0.0, Vector2(1.0, 0.35))
-				draw_circle(Vector2(0, -2), cell * 0.16, Color(0.1, 0.07, 0.03, 0.2))
-				draw_set_transform(-pan, 0.0, Vector2.ONE)
+				ci.draw_set_transform(iso(foot) - off, 0.0, Vector2(1.0, 0.35))
+				ci.draw_circle(Vector2(0, -2), cell * 0.16, Color(0.1, 0.07, 0.03, 0.2))
+				ci.draw_set_transform(-off, 0.0, Vector2.ONE)
 				_stand(tex("shopper_%d_%d" % [int(p[0]), pose]), foot, 0.95, at[1])
 
 	## Each quarter's wooden sign on a post at its front corner: its colour, its spots,
@@ -920,10 +974,10 @@ class SquareView extends Control:
 		var open := GameState.market_area_open(kind)
 		var w := cell * 1.25
 		var h := cell * 0.5
-		draw_rect(Rect2(at + Vector2(-4, -h * 0.9), Vector2(8, h * 0.9)), Color("6e4320"))
+		ci.draw_rect(Rect2(at + Vector2(-4, -h * 0.9), Vector2(8, h * 0.9)), Color("6e4320"))
 		var board := Rect2(at + Vector2(-w / 2.0, -h * 1.9), Vector2(w, h))
-		draw_style_box(UiKit.box(Color("c98a4b"), 14, 4, 4, Color("6e4320")), board)
-		draw_rect(Rect2(board.position + Vector2(6, 6), Vector2(14, board.size.y - 12)), COLOURS[kind])
+		ci.draw_style_box(UiKit.box(Color("c98a4b"), 14, 4, 4, Color("6e4320")), board)
+		ci.draw_rect(Rect2(board.position + Vector2(6, 6), Vector2(14, board.size.y - 12)), COLOURS[kind])
 		var font := UiKit.FONT_BOLD
 		var size_px := int(maxf(18.0, h * 0.42))
 		var text := ""
@@ -931,9 +985,19 @@ class SquareView extends Control:
 			text = "Lv %d" % int(GameData.shops[kind]["unlock_level"])
 			var lock_tex: Texture2D = load("res://assets/ui/icon_lock.png")
 			if lock_tex:
-				draw_texture_rect(lock_tex, Rect2(board.position + Vector2(24, 4), Vector2(h - 8, h - 8)), false)
+				ci.draw_texture_rect(lock_tex, Rect2(board.position + Vector2(24, 4), Vector2(h - 8, h - 8)), false)
 		else:
 			text = "%d/%d" % [GameState.placed_of(kind).size(), GameState.market_spots(kind)]
 		var pos := board.position + Vector2(h + 18 if not open else 30, h * 0.68)
-		draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, 5, Color("4a2c1a"))
-		draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, Color.WHITE)
+		ci.draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, 5, Color("4a2c1a"))
+		ci.draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, Color.WHITE)
+
+
+## One layer of the square: it asks the view to draw its part, in map space, and the
+## view moves it as the map pans.
+class Layer extends Control:
+	var view
+	var part := ""
+
+	func _draw() -> void:
+		view.paint(self, part)

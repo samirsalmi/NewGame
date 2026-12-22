@@ -1950,6 +1950,21 @@ func _test_screen() -> void:
 			view.invalidate_ground()
 			var px := func(c: Vector2i) -> Vector2: return view.to_view(Vector2(c) + Vector2(0.5, 0.5))
 			check(view.cell > 100.0 and Rect2(Vector2.ZERO, view.size).has_point(px.call(row[0])), "soil tiles are on screen and big enough to tap")
+			# a tap on bare grass with no tool picked builds nothing: only the shovel makes soil
+			var grass := Vector2i(-1, -1)
+			for gy in range(0, 12):
+				for gx in range(0, 12):
+					var g := Vector2i(gx, gy)
+					if grass.x < 0 and GS.tile_state(g) == "" and GS.farm_tile_buildable(g) and GS.farm_tile_connected(g) and GS.farm_obstacle(g) == "":
+						grass = g
+			if grass.x >= 0:
+				var soil_before: int = GS.soil_count()
+				map.set_tool("")
+				view.press_cell(grass)
+				await _tap_at(view, px.call(grass))
+				await get_tree().process_frame
+				check(GS.tile_state(grass) == "" and GS.soil_count() == soil_before, "tapping grass with no tool picked makes no soil")
+				map._close_popup()
 			await _tap_at(view, px.call(row[0]))
 			await get_tree().process_frame
 			check(map.find_child("SeedsWindow", true, false) != null, "tapping empty soil offers seeds")
