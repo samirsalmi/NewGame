@@ -23,6 +23,7 @@ var _press_at := Vector2.ZERO
 var _pressing := false
 var _swiped := false
 var _edge_wait := 0.0
+var _time := 0.0
 
 
 func _init() -> void:
@@ -110,7 +111,10 @@ func refresh() -> void:
 
 
 func _process(delta: float) -> void:
-	if GameState.pages > 1 and Engine.get_process_frames() % 30 == 0:
+	_time += delta
+	# A dish waiting in a station on another row makes the rail pulse, so it
+	# redraws every frame then.
+	if GameState.pages > 1 and (_done_elsewhere() or Engine.get_process_frames() % 30 == 0):
 		_rail.queue_redraw()
 	# A carried station resting on an edge turns the rows after a moment.
 	var dir := _edge_dir() if GameState.pages > 1 and get_viewport().gui_is_dragging() else 0
@@ -139,14 +143,50 @@ func _draw_rail() -> void:
 	var up := top - 32.0
 	var down := top + gap * (count - 1) + 32.0
 	var chevron := Color(1, 1, 1, 0.9)
-	_rail.draw_polyline(PackedVector2Array([Vector2(x - 7, up + 4), Vector2(x, up - 3), Vector2(x + 7, up + 4)]), chevron, 4.0, true)
-	_rail.draw_polyline(PackedVector2Array([Vector2(x - 7, down - 4), Vector2(x, down + 3), Vector2(x + 7, down - 4)]), chevron, 4.0, true)
+	# A finished dish on another row: the arrow pointing to it blinks gold and
+	# grows, and that row's dot pulses with a glow.
+	var pulse := 0.5 + 0.5 * sin(_time * 6.0)
+	var toward := _done_direction()
+	var gold := Color("ffcf3a")
+	for d in [-1, 1]:
+		var y: float = up if d < 0 else down
+		var lit: bool = toward == d
+		var w := 7.0 + (3.0 * pulse if lit else 0.0)
+		if lit:
+			_rail.draw_circle(Vector2(x, y), 14.0 + 3.0 * pulse, Color(gold, 0.35 + 0.35 * pulse))
+		var tip := -3.0 - (2.0 * pulse if lit else 0.0)
+		var pts := PackedVector2Array([Vector2(x - w, y - d * 4.0), Vector2(x, y - d * tip), Vector2(x + w, y - d * 4.0)]) if d > 0 \
+				else PackedVector2Array([Vector2(x - w, y + 4.0), Vector2(x, y + tip), Vector2(x + w, y + 4.0)])
+		_rail.draw_polyline(pts, gold.lerp(Color.WHITE, 1.0 - pulse) if lit else chevron, 4.0 if not lit else 5.0, true)
 	for k in count:
 		var at := Vector2(x, top + gap * k)
 		var colour := Color.WHITE if k == page else Color(1, 1, 1, 0.5)
+		var radius := 8.0 if k == page else 6.0
 		if k != page and _page_done(k):
-			colour = Color("ffcf3a")
-		_rail.draw_circle(at, 8.0 if k == page else 6.0, colour)
+			colour = gold
+			radius = 7.0 + 3.0 * pulse
+			_rail.draw_circle(at, radius + 5.0, Color(gold, 0.3 * pulse))
+		_rail.draw_circle(at, radius, colour)
+
+
+## Whether a station on a row not showing holds a finished dish.
+func _done_elsewhere() -> bool:
+	for k in GameState.pages:
+		if k != page and _page_done(k):
+			return true
+	return false
+
+
+## Which way (-1 up, 1 down, 0 none) the nearest row with a finished dish lies;
+## the rows wrap round, so the shorter way.
+func _done_direction() -> int:
+	var count := GameState.pages
+	for step in range(1, count):
+		if _page_done(posmod(page + step, count)):
+			return 1
+		if _page_done(posmod(page - step, count)):
+			return -1
+	return 0
 
 
 func _page_done(index: int) -> bool:

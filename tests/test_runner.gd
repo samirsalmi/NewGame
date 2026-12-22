@@ -982,6 +982,16 @@ func _test_helper_focus() -> void:
 	GS.claim_all_rewards()
 	var first: String = GD.machine_part(kind, 1)
 	check(GS.part_count(first) == int(GS.rule("station_pieces", 4)), "a reload doesn't double the station pieces waiting to be claimed (%d)" % GS.part_count(first))
+	# A dish finished in a station doesn't make its order ready until it is
+	# taken out onto the board.
+	fresh(1)
+	GS.seats[0] = {"order": "carrot_and_apple_salad", "look": 0}
+	var bowl: Dictionary = GS.machines_of("salad_bowl")[0]
+	bowl["recipe"] = "carrot_and_apple_salad"
+	bowl["end"] = GS.now() - 1.0
+	check(not GS.seat_ready(0), "a dish still in its station doesn't light the order's bell")
+	GS.machine_collect(int(bowl["uid"]))
+	check(GS.seat_ready(0), "once taken out onto the board, the order is ready")
 	# One level 2 and two level 1 stations make exactly one level 3.
 	fresh(1)
 	GS.machines.clear()

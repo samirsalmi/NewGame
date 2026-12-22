@@ -177,6 +177,7 @@ func _process(delta: float) -> void:
 		_play.scale = Vector2.ONE * (1.0 + 0.08 * sin(_time * 6.0))
 	if _result.visible:
 		_result.position.y = 2.0 - 6.0 * absf(sin(_time * 3.0))
+		queue_redraw()   # the gold blink
 	# Lifts a little once held long enough to pick up
 	var lift := 1.08 if uid >= 0 and held_to_pick() and not get_viewport().gui_is_dragging() else 1.0
 	if absf(_picture.scale.x - lift) > 0.001:
@@ -215,7 +216,12 @@ func _draw() -> void:
 		draw_arc(c, radius, -PI / 2.0, -PI / 2.0 + TAU * done, 48, GREEN, 9.0, true)
 		draw_style_box(UiKit.box(Color(0.1, 0.2, 0.3, 0.7), 12), Rect2(6, size.y - 32, size.x - 12, 28))
 	elif _state == "done":
-		draw_circle(_result.position + _result.size / 2.0, _result.size.x * 0.55, Color(1, 0.9, 0.4, 0.35 + 0.15 * sin(_time * 4.0)))
+		# Finished: the whole tile blinks with a gold edge until the dish is
+		# taken out to the board (the order card waits until then).
+		var pulse := 0.5 + 0.5 * sin(_time * 5.0)
+		draw_style_box(UiKit.box(Color(1, 0.85, 0.25, 0.18 + 0.22 * pulse), 18, 0, 6,
+				Color(1, 0.78, 0.1, 0.55 + 0.45 * pulse)), r)
+		draw_circle(_result.position + _result.size / 2.0, _result.size.x * 0.55, Color(1, 0.9, 0.4, 0.35 + 0.3 * pulse))
 
 
 func _gui_input(event: InputEvent) -> void:

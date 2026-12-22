@@ -695,6 +695,15 @@ func buy_cell() -> void:
 
 
 ## Counts every item, prep item and dish the player has on the board or in machines.
+## What is on the open board cells, id -> count.
+func board_counts() -> Dictionary:
+	var counts := {}
+	for i in open_cells:
+		if board[i] != "":
+			counts[board[i]] = counts.get(board[i], 0) + 1
+	return counts
+
+
 func holdings() -> Dictionary:
 	var counts := {}
 	for i in open_cells:
@@ -2404,7 +2413,9 @@ func seat_ready(seat: int) -> bool:
 	var wants := seat_wants(seat)
 	if wants.is_empty():
 		return false
-	var counts := holdings()
+	# Only what is on the board counts: a dish still in its station has to be
+	# taken out first (the station blinks to say it's done).
+	var counts := board_counts()
 	for id in wants:
 		if int(counts.get(id, 0)) <= 0:
 			return false
