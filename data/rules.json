@@ -294,10 +294,10 @@
       "name": "Orchard",
       "crop": "apple",
       "ground": "grass",
-      "grow_seconds": 120,
+      "grow_seconds": 1200,
       "seed_cash": 1,
-      "unit_cash": 1,
-      "sell_seconds": 20,
+      "unit_cash": 6,
+      "sell_seconds": 2880,
       "land_cash": 0,
       "art": {
         "empty": "farm/fields/empty",
@@ -316,17 +316,18 @@
           "farm/crops/orchard/sapling"
         ],
         "ripe": "farm/crops/orchard/tree_ripe"
-      }
+      },
+      "yield": 6
     },
     {
       "kind": "vegetable_stall",
       "name": "Vegetable field",
       "crop": "carrot",
       "ground": "soil",
-      "grow_seconds": 90,
+      "grow_seconds": 600,
       "seed_cash": 1,
-      "unit_cash": 1,
-      "sell_seconds": 20,
+      "unit_cash": 5,
+      "sell_seconds": 2880,
       "land_cash": 0,
       "art": {
         "empty": "farm/fields/empty",
@@ -346,6 +347,30 @@
         ],
         "ripe": "farm/crops/carrot/4_ripe",
         "decor": "farm/scarecrow"
+      },
+      "yield": 5
+    },
+    {
+      "kind": "corn_field",
+      "name": "Corn field",
+      "crop": "corn",
+      "ground": "soil",
+      "barn_only": true,
+      "farm_level": 2,
+      "grow_seconds": 480,
+      "seed_cash": 1,
+      "unit_cash": 0,
+      "sell_seconds": 60,
+      "land_cash": 40,
+      "barn_yield": 3,
+      "art": {
+        "empty": "farm/fields/empty",
+        "grow": [
+          "farm/fields/seeds",
+          "farm/fields/corn_sprout"
+        ],
+        "ripe": "farm/fields/corn_ripe",
+        "home": "farm/build/barn"
       }
     },
     {
@@ -353,10 +378,10 @@
       "name": "Hen house",
       "crop": "egg",
       "ground": "grass",
-      "grow_seconds": 240,
+      "grow_seconds": 1800,
       "seed_cash": 3,
-      "unit_cash": 2,
-      "sell_seconds": 30,
+      "unit_cash": 10,
+      "sell_seconds": 2880,
       "land_cash": 150,
       "art": {
         "empty": "farm/build/coop",
@@ -376,17 +401,19 @@
         "ripe": "farm/animals/hen_nest",
         "ripe_item": true,
         "decor": "farm/buildings/hen_house"
-      }
+      },
+      "feed": "chicken_feed",
+      "yield": 5
     },
     {
       "kind": "dairy",
       "name": "Cow pasture",
       "crop": "milk",
       "ground": "grass",
-      "grow_seconds": 360,
+      "grow_seconds": 3600,
       "seed_cash": 4,
-      "unit_cash": 3,
-      "sell_seconds": 30,
+      "unit_cash": 16,
+      "sell_seconds": 2880,
       "land_cash": 400,
       "art": {
         "empty": "farm/build/cow_barn",
@@ -395,7 +422,7 @@
         ],
         "ripe": "farm/build/cow_barn",
         "ripe_item": true,
-        "home": "farm/build/dairy",
+        "home": "farm/build/cow_barn_2",
         "animal": "cow"
       },
       "art_old": {
@@ -406,17 +433,19 @@
         "ripe": "farm/animals/cow",
         "ripe_item": true,
         "decor": "farm/buildings/red_barn"
-      }
+      },
+      "feed": "cow_feed",
+      "yield": 5
     },
     {
       "kind": "grocer",
       "name": "Wheat field",
       "crop": "flour",
       "ground": "soil",
-      "grow_seconds": 480,
+      "grow_seconds": 2700,
       "seed_cash": 6,
-      "unit_cash": 4,
-      "sell_seconds": 40,
+      "unit_cash": 20,
+      "sell_seconds": 2880,
       "land_cash": 900,
       "art": {
         "empty": "farm/fields/empty",
@@ -435,17 +464,18 @@
           "farm/crops/wheat_field/sprouts"
         ],
         "ripe": "farm/crops/wheat_field/ripe"
-      }
+      },
+      "yield": 5
     },
     {
       "kind": "fishmonger",
       "name": "Fish pond",
       "crop": "sardine",
       "ground": "water",
-      "grow_seconds": 900,
+      "grow_seconds": 5400,
       "seed_cash": 10,
-      "unit_cash": 6,
-      "sell_seconds": 45,
+      "unit_cash": 30,
+      "sell_seconds": 2880,
       "land_cash": 2000,
       "art": {
         "empty": "farm/build/fish_pond",
@@ -454,7 +484,7 @@
         ],
         "ripe": "farm/build/fish_pond",
         "ripe_item": true,
-        "home": "farm/build/order_board"
+        "home": "farm/build/well"
       },
       "art_old": {
         "empty": "farm/buildings/fish_pond",
@@ -463,17 +493,18 @@
         ],
         "ripe": "farm/buildings/fish_pond",
         "ripe_item": true
-      }
+      },
+      "yield": 5
     },
     {
       "kind": "cafe",
       "name": "Coffee garden",
       "crop": "coffee_beans",
       "ground": "grass",
-      "grow_seconds": 1200,
+      "grow_seconds": 7200,
       "seed_cash": 12,
-      "unit_cash": 8,
-      "sell_seconds": 60,
+      "unit_cash": 40,
+      "sell_seconds": 2880,
       "land_cash": 3500,
       "art": {
         "empty": "farm/fields/empty",
@@ -492,7 +523,8 @@
           "farm/crops/orchard/sapling"
         ],
         "ripe": "farm/crops/coffee/bush_ripe"
-      }
+      },
+      "yield": 5
     }
   ],
   "restaurants": [
@@ -589,5 +621,189 @@
       },
       "steps": []
     }
-  ]
+  ],
+  "farm_goods": {
+    "corn": {
+      "name": "Corn",
+      "icon": "farm/goods/corn",
+      "value": 2
+    },
+    "chicken_feed": {
+      "name": "Chicken feed",
+      "icon": "farm/goods/chicken_feed",
+      "value": 3
+    },
+    "cow_feed": {
+      "name": "Cow feed",
+      "icon": "farm/goods/cow_feed",
+      "value": 4
+    },
+    "apple": {
+      "name": "Apple",
+      "item": "apple",
+      "value": 2
+    },
+    "carrot": {
+      "name": "Carrot",
+      "item": "carrot",
+      "value": 2
+    },
+    "egg": {
+      "name": "Egg",
+      "item": "egg",
+      "value": 4
+    },
+    "milk": {
+      "name": "Milk",
+      "item": "milk",
+      "value": 6
+    },
+    "flour": {
+      "name": "Flour",
+      "item": "flour",
+      "value": 6
+    },
+    "sardine": {
+      "name": "Sardine",
+      "item": "sardine",
+      "value": 8
+    },
+    "coffee_beans": {
+      "name": "Coffee",
+      "item": "coffee_beans",
+      "value": 9
+    },
+    "butter": {
+      "name": "Butter",
+      "icon": "farm/goods/butter",
+      "value": 16
+    },
+    "cheese": {
+      "name": "Cheese",
+      "icon": "farm/goods/cheese",
+      "value": 24
+    },
+    "bread": {
+      "name": "Bread",
+      "icon": "farm/goods/bread",
+      "value": 22
+    },
+    "apple_juice": {
+      "name": "Apple juice",
+      "icon": "farm/goods/apple_juice",
+      "value": 14
+    }
+  },
+  "farm_buildings": [
+    {
+      "id": "barn",
+      "name": "Barn",
+      "art": "farm/build/barn_2",
+      "level": 1,
+      "cash": 0
+    },
+    {
+      "id": "orders",
+      "name": "Truck orders",
+      "art": "farm/build/order_board",
+      "level": 2,
+      "cash": 60
+    },
+    {
+      "id": "feed_mill",
+      "name": "Feed mill",
+      "art": "farm/build/feed_mill",
+      "level": 2,
+      "cash": 120,
+      "recipes": [
+        {
+          "out": "chicken_feed",
+          "n": 2,
+          "in": {
+            "corn": 2
+          },
+          "seconds": 300
+        },
+        {
+          "out": "cow_feed",
+          "n": 2,
+          "in": {
+            "corn": 3
+          },
+          "seconds": 480
+        }
+      ]
+    },
+    {
+      "id": "juice_maker",
+      "name": "Juice press",
+      "art": "farm/build/sugar_mill",
+      "level": 3,
+      "cash": 250,
+      "recipes": [
+        {
+          "out": "apple_juice",
+          "n": 1,
+          "in": {
+            "apple": 3
+          },
+          "seconds": 900
+        }
+      ]
+    },
+    {
+      "id": "dairy_house",
+      "name": "Dairy",
+      "art": "farm/build/dairy",
+      "level": 4,
+      "cash": 400,
+      "recipes": [
+        {
+          "out": "butter",
+          "n": 1,
+          "in": {
+            "milk": 2
+          },
+          "seconds": 1200
+        },
+        {
+          "out": "cheese",
+          "n": 1,
+          "in": {
+            "milk": 3
+          },
+          "seconds": 2400
+        }
+      ]
+    },
+    {
+      "id": "bakery",
+      "name": "Bakery",
+      "art": "farm/build/bakery",
+      "level": 5,
+      "cash": 600,
+      "recipes": [
+        {
+          "out": "bread",
+          "n": 1,
+          "in": {
+            "flour": 2,
+            "egg": 1
+          },
+          "seconds": 1800
+        }
+      ]
+    }
+  ],
+  "farm_barn_capacity": 50,
+  "farm_barn_step": 25,
+  "farm_barn_upgrade_cash": [
+    200,
+    500,
+    1200,
+    3000,
+    6000
+  ],
+  "farm_order_count": 3,
+  "farm_order_wait": 300
 }

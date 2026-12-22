@@ -189,6 +189,18 @@ func _ready() -> void:
 			for k in 30:
 				await get_tree().process_frame
 	await RenderingServer.frame_post_draw
+	if "--perf" in OS.get_cmdline_user_args():
+		# frame time while the farm map scrolls: the average of 180 frames, vsync off
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		var map: Control = main._farm_map if is_instance_valid(main._farm_map) else null
+		var start := Time.get_ticks_usec()
+		for k in 180:
+			if map:
+				map.view.pan += Vector2(6, 3) * (1.0 if (k / 60) % 2 == 0 else -1.0)
+			await get_tree().process_frame
+		print("PERF frame_ms=%.2f process_ms=%.2f draw_calls=%d objects=%d" % [(Time.get_ticks_usec() - start) / 180000.0,
+				Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+				Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)])
 	get_viewport().get_texture().get_image().save_png(out)
 	print("saved ", out)
 	get_tree().quit()

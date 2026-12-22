@@ -1817,6 +1817,8 @@ func _show_farm() -> void:
 		body.add_child(_card(row, 24))
 	else:
 		for kind in GameState.land_kinds():
+			if GameState.land_data(kind).get("barn_only", false):
+				continue   # fields that fill the barn live on the farm map only
 			if not GameState.land_open(kind):
 				body.add_child(_locked_land(kind))
 				break   # only the next land to open is shown
@@ -1990,6 +1992,36 @@ func _open_farm_map() -> void:
 	screen.name = "FarmMap"
 	add_child(screen)
 	_farm_map = screen
+	_hide_game_under(screen)
+
+
+## Hides the kitchen under a screen that covers it, so the phone doesn't draw both;
+## the toast stays, raised over the screen. Everything comes back when the last
+## covering screen closes.
+var _covers := 0
+var _cover_hidden: Array = []
+
+
+func _hide_game_under(screen: Control) -> void:
+	if _covers == 0:
+		_cover_hidden = []
+		for child in get_children():
+			if child == screen or child == _toast or not child is CanvasItem or not child.visible:
+				continue
+			if child == _farm_map or child == _renovation:
+				continue
+			child.visible = false
+			_cover_hidden.append(child)
+		_toast.z_index = 70
+	_covers += 1
+	screen.tree_exiting.connect(func():
+		_covers -= 1
+		if _covers == 0:
+			for child in _cover_hidden:
+				if is_instance_valid(child):
+					child.visible = true
+			_cover_hidden = []
+			_toast.z_index = 60)
 
 
 ## A restaurant's renovation on its own screen, over the whole game. Back
@@ -2005,6 +2037,7 @@ func _open_renovation(id: String) -> void:
 	screen.closed.connect(func(): _show_world())
 	add_child(screen)
 	_renovation = screen
+	_hide_game_under(screen)
 
 
 # --- The shop ------------------------------------------------------------------

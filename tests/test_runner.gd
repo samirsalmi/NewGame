@@ -1181,24 +1181,28 @@ func _test_farm() -> void:
 	GS.farm["fruit_stall"]["fields"][0] = GS.now() - 1.0
 	check(GS.field_state("fruit_stall", 0) == "ripe" and GS.ripe_count() == 1, "it ripens after its time")
 	var yield_n: int = GS.harvest_yield("fruit_stall")
-	check(yield_n == 7, "an orchard plot gives 7")
-	check(GS.harvest("fruit_stall", 0) and GS.land_stock("fruit_stall") == 7 and GS.field_state("fruit_stall", 0) == "empty",
+	check(yield_n == 6, "an orchard plot gives 6")
+	check(GS.harvest("fruit_stall", 0) and GS.land_stock("fruit_stall") == 6 and GS.field_state("fruit_stall", 0) == "empty",
 			"harvesting fills the stock and empties the plot")
 	check(GS.stock_cap("fruit_stall") == 20, "2 plots hold 20 in stock")
 	var boost: float = GS.farm_boost("fruit_stall")
-	check(absf(boost - 0.07 * 2 * 7.0 / 20.0) < 0.001, "the boost follows how full the stock is")
+	check(absf(boost - 0.07 * 2 * 6.0 / 20.0) < 0.001, "the boost follows how full the stock is")
 	var s: Dictionary = GS.placed_of("fruit_stall")[0]
 	check(GS.stall_refill_seconds(s) < GD.stall_refill_seconds(1), "the fruit stall refills faster")
 	var veg: Dictionary = GS.placed_of("vegetable_stall")[0]
 	check(GS.stall_refill_seconds(veg) == GD.stall_refill_seconds(1), "other stalls don't")
-	# Selling over time, also while away
-	GS.farm["fruit_stall"]["clock"] = GS.now() - 45.0
+	check(GS.land_data("fruit_stall")["grow_seconds"] >= 600, "crops take a while to grow: plant, go merge, come back")
+	# Selling over time, also while away: slowly, so a full stock lasts the night
+	var every: float = float(GS.land_data("fruit_stall")["sell_seconds"])
+	check(every * GS.stock_cap("fruit_stall") / GS.plot_count("fruit_stall") >= 8 * 3600, "a full stock lasts 8 hours")
+	GS.farm["fruit_stall"]["clock"] = GS.now() - every * 1.5
 	var before: int = GS.cash
+	var unit: int = GS.unit_price("fruit_stall")
 	GS.catch_up()
-	check(GS.land_stock("fruit_stall") == 3 and GS.cash == before + 4, "every 20 s each plot sells one unit for 1 cash")
-	GS.farm["fruit_stall"]["clock"] = GS.now() - 3600.0
+	check(GS.land_stock("fruit_stall") == 4 and GS.cash == before + 2 * unit, "each plot sells one unit every %d minutes" % int(every / 60))
+	GS.farm["fruit_stall"]["clock"] = GS.now() - every * 100.0
 	GS.catch_up()
-	check(GS.land_stock("fruit_stall") == 0 and GS.cash == before + 7, "selling stops when the stock runs out")
+	check(GS.land_stock("fruit_stall") == 0 and GS.cash == before + 6 * unit, "selling stops when the stock runs out")
 	check(GS.farm_boost("fruit_stall") == 0.0, "and the boost is gone")
 	# Full stock
 	GS.farm["fruit_stall"]["stock"] = 20
@@ -1243,7 +1247,8 @@ func _test_farm_map() -> void:
 	var expected := 0
 	for kind in GS.farm:
 		expected += 1 + GS.plot_count(kind)
-	check(ids.size() == expected and expected == 13, "every land has its stand and fields on the map")
+	expected += GS.farm_buildings.size()
+	check(ids.size() == expected and GS.farm_buildings.has("barn"), "every land has its stand and fields on the map, and the barn stands")
 	var all_placed := true
 	var no_overlap := true
 	for a in ids:
@@ -1308,6 +1313,7 @@ func _test_farm_map() -> void:
 		GS.save_game()
 		GS.farm_cleared_cells = {}
 		check(GS.load_game() and GS.farm_obstacle(rock) == "", "cleared cells stay clear after loading")
+	_test_farm_production()
 	# Farm XP and levels
 	GS.farm_level = 1
 	GS.farm_xp = 0
@@ -1324,6 +1330,59 @@ func _test_farm_map() -> void:
 	GS.farm_areas = [0]
 	GS.farm_level = 1
 	check(GS.load_game() and GS.farm_area_open(1) and GS.farm_level == 2, "open areas and the farm level come back after loading")
+
+
+func _test_farm_production() -> void:
+	section("farm buildings")
+	GS.farm_level = 1
+	GS.cash = 5000
+	check(not GS.land_open("corn_field") and not GS.buy_farm_building("feed_mill"), "the corn field and feed mill wait for farm level 2")
+	GS.farm_level = 5
+	check(GS.buy_land("corn_field") and GS.stock_cap("corn_field") == 0, "the corn field fills the barn, not a stall stock")
+	check(GS.plant("corn_field", 0), "corn is planted")
+	GS.farm["corn_field"]["fields"][0] = GS.now() - 1.0
+	var corn_before: int = GS.barn_count("corn")
+	check(GS.harvest("corn_field", 0) and GS.barn_count("corn") == corn_before + 3, "a corn harvest puts 3 corn in the barn")
+	check(GS.land_feed("butcher") == "", "before the feed mill, hens are planted with cash")
+	check(GS.buy_farm_building("feed_mill") and GS.farm_item_cell("bld:feed_mill") != null, "the feed mill is built and placed")
+	check(GS.land_feed("butcher") == "chicken_feed" and GS.land_feed("dairy") == "cow_feed", "then hens and cows eat feed")
+	GS.farm_barn["corn"] = 2
+	check(GS.start_farm_job("feed_mill", 0) and GS.barn_count("corn") == 0 and GS.farm_job_state("feed_mill") == "working", "the mill takes 2 corn and starts")
+	check(not GS.start_farm_job("feed_mill", 0), "one job at a time")
+	GS.farm_buildings["feed_mill"]["job"]["end"] = GS.now() - 1.0
+	check(GS.farm_job_state("feed_mill") == "ready" and GS.collect_farm_job("feed_mill") and GS.barn_count("chicken_feed") == 2, "collecting puts 2 chicken feed in the barn")
+	GS.farm["butcher"]["fields"][0] = 0.0
+	check(GS.plant("butcher", 0) and GS.barn_count("chicken_feed") == 1, "feeding the hens takes one feed")
+	GS.farm["butcher"]["fields"][0] = GS.now() - 1.0
+	GS.farm["butcher"]["stock"] = 0
+	var eggs: int = GS.barn_count("egg")
+	check(GS.harvest("butcher", 0) and GS.barn_count("egg") == eggs + 1 and GS.land_stock("butcher") > 0, "eggs fill the stall stock and one goes to the barn")
+	check(GS.buy_farm_building("dairy_house") and GS.buy_farm_building("bakery"), "the dairy and bakery are built at farm level 5")
+	GS.farm_barn["flour"] = 2
+	GS.farm_barn["egg"] = 1
+	check(GS.start_farm_job("bakery", 0), "the bakery bakes bread from flour and an egg")
+	# The barn fills up and grows
+	var cap: int = GS.barn_capacity()
+	GS.farm_barn["corn"] = cap
+	check(GS.barn_room() == 0, "the barn can fill up")
+	GS.farm["corn_field"]["fields"][0] = GS.now() - 1.0
+	check(not GS.harvest("corn_field", 0), "a full barn takes no more corn")
+	check(GS.upgrade_barn() and GS.barn_capacity() > cap, "an upgrade gives it more room")
+	GS.farm_barn = {}
+	# Orders
+	check(GS.buy_farm_building("orders") and GS.farm_orders.size() == 3, "the order board brings 3 orders")
+	var order: Dictionary = GS.farm_orders[0]
+	check(not GS.deliver_farm_order(0), "an order waits until the barn has its goods")
+	GS.add_to_barn(order["want"])
+	var cash_then: int = GS.cash
+	check(GS.deliver_farm_order(0) and GS.cash == cash_then + int(order["cash"]) and GS.farm_orders.size() == 3, "sending it pays cash and a new order comes")
+	check(GS.skip_farm_order(1) and not GS.farm_order_ready(1), "a skipped order is replaced after a wait")
+	GS.save_game()
+	GS.farm_buildings = {}
+	GS.farm_orders = []
+	GS.farm_barn = {}
+	check(GS.load_game() and GS.farm_building_built("bakery") and GS.farm_job_state("bakery") == "working" and GS.farm_orders.size() == 3,
+			"buildings, their jobs and the orders come back after loading")
 
 
 func _test_renovations() -> void:

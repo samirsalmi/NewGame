@@ -26,6 +26,8 @@ signal farm_moved(id: String)                                  # a field or a la
 signal farm_area_opened(area: int)
 signal farm_level_up(level: int, energy: int, bolts: int)
 signal farm_cleared(cell: Vector2i, kind: String)
+signal farm_made(building: String, good: String, amount: int)   # a farm building's goods went into the barn
+signal farm_order_done(index: int, cash: int, xp: int)
 signal renovated(restaurant: String, step: int)               # a renovation step was paid for
 signal restaurant_done(restaurant: String, bolts: int, energy: int)
 
@@ -58,6 +60,10 @@ var farm_areas: Array = [0]        # areas of the farm map that are open (see ru
 var farm_xp := 0                   # farm experience: harvests bring it, farm levels need it
 var farm_level := 1
 var farm_cleared_cells: Dictionary = {}   # Vector2i -> true: trees and rocks already cleared
+var farm_barn: Dictionary = {}           # farm good -> how many the barn holds
+var farm_barn_level := 1
+var farm_buildings: Dictionary = {}      # building id -> {"cell": Vector2i, "job": {"recipe": i, "end": t} or {}}
+var farm_orders: Array = []              # [{"want": {good: n}, "cash": n, "xp": n, "after": t}]
 # Every machine: {"uid", "kind", "level", "slot" (page * 10 + place, or -1 when
 # spare in the workshop), "contents": [ids], "recipe": "" or what it cooks,
 # "end": unix time the job is done}. A machine with a recipe whose end has
@@ -151,6 +157,10 @@ func new_game() -> void:
 	farm_xp = 0
 	farm_level = 1
 	farm_cleared_cells = {}
+	farm_barn = {}
+	farm_barn_level = 1
+	farm_buildings = {}
+	farm_orders = []
 	machines = []
 	parts = {}
 	pages = 1
@@ -194,7 +204,8 @@ func save_game() -> void:
 		"coins": coins, "energy": energy, "energy_clock": energy_clock, "bolts": bolts,
 		"xp": xp, "level": level,
 		"board": board, "open_cells": open_cells,
-		"stalls": stalls, "market": market, "cash": cash, "farm": _farm_for_save(), "renovations": renovations, "farm_areas": farm_areas, "farm_xp": farm_xp, "farm_level": farm_level, "farm_cleared": farm_cleared_cells.keys().map(func(c): return [c.x, c.y]), "machines": machines, "parts": parts, "pages": pages,
+		"stalls": stalls, "market": market, "cash": cash, "farm": _farm_for_save(), "renovations": renovations, "farm_areas": farm_areas, "farm_xp": farm_xp, "farm_level": farm_level, "farm_cleared": farm_cleared_cells.keys().map(func(c): return [c.x, c.y]),
+		"farm_barn": farm_barn, "farm_barn_level": farm_barn_level, "farm_buildings": _buildings_for_save(), "farm_orders": farm_orders, "machines": machines, "parts": parts, "pages": pages,
 		"planks_bought": planks_bought, "parts_bought": parts_bought, "next_uid": next_uid,
 		"seats": seats, "free_tap_at": free_tap_at,
 		"packs_bought": packs_bought, "packs_day": packs_day,
@@ -261,6 +272,30 @@ func load_game() -> bool:
 		if int(a) > 0 and int(a) < farm_area_count() and not farm_areas.has(int(a)):
 			farm_areas.append(int(a))
 	farm_xp = maxi(0, int(data.get("farm_xp", 0)))
+	farm_barn = {}
+	var saved_barn: Variant = data.get("farm_barn", {})
+	if saved_barn is Dictionary:
+		for g in saved_barn:
+			if farm_goods().has(str(g)) and int(saved_barn[g]) > 0:
+				farm_barn[str(g)] = int(saved_barn[g])
+	farm_barn_level = maxi(1, int(data.get("farm_barn_level", 1)))
+	farm_buildings = {}
+	var saved_buildings: Variant = data.get("farm_buildings", {})
+	if saved_buildings is Dictionary:
+		for id in saved_buildings:
+			var b: Variant = saved_buildings[id]
+			if b is Dictionary and not farm_building_data(str(id)).is_empty():
+				var job: Variant = b.get("job", {})
+				farm_buildings[str(id)] = {"cell": _cell_from(b.get("cell", null)),
+						"job": {"recipe": int(job.get("recipe", 0)), "end": float(job.get("end", 0.0))} if job is Dictionary and job.has("recipe") else {}}
+	farm_orders = []
+	for o in data.get("farm_orders", []):
+		if o is Dictionary and o.get("want", {}) is Dictionary:
+			var want := {}
+			for g in o["want"]:
+				if farm_goods().has(str(g)):
+					want[str(g)] = int(o["want"][g])
+			farm_orders.append({"want": want, "cash": int(o.get("cash", 0)), "xp": int(o.get("xp", 0)), "after": float(o.get("after", 0.0))})
 	farm_cleared_cells = {}
 	for c in data.get("farm_cleared", []):
 		var cell: Variant = _cell_from(c)
@@ -802,7 +837,10 @@ func land_kinds() -> Array:
 
 ## A land can be bought once the farm is open and its stall kind is unlocked.
 func land_open(kind: String) -> bool:
-	return farm_open() and GameData.shops.has(kind) and stall_kind_unlocked(kind) and not land_data(kind).is_empty()
+	var data := land_data(kind)
+	if data.get("barn_only", false):
+		return farm_open() and farm_level >= int(data.get("farm_level", 1))
+	return farm_open() and GameData.shops.has(kind) and stall_kind_unlocked(kind) and not data.is_empty()
 
 
 func land_owned(kind: String) -> bool:
@@ -849,6 +887,7 @@ func _open_farm() -> bool:
 		if land_open(kind) and not land_owned(kind) and land_price(kind) == 0:
 			if farm.is_empty():
 				cash += int(rule("farm_start_cash", 30))
+				_add_building("barn")
 				toast.emit("The farm is open! Scroll the orders left to find it.")
 			_add_land(kind)
 			opened = true
@@ -921,13 +960,26 @@ func seed_price(kind: String) -> int:
 	return int(land_data(kind).get("seed_cash", 1))
 
 
+## The feed an animal land eats once the feed mill stands, or "".
+func land_feed(kind: String) -> String:
+	var feed := str(land_data(kind).get("feed", ""))
+	return feed if feed != "" and farm_building_built("feed_mill") else ""
+
+
 func plant(kind: String, plot: int) -> bool:
 	if field_state(kind, plot) != "empty":
 		return false
-	if cash < seed_price(kind):
-		_refuse("Planting costs %d cash. Your stock sells for cash over time." % seed_price(kind))
-		return false
-	cash -= seed_price(kind)
+	var feed := land_feed(kind)
+	if feed != "":
+		if barn_count(feed) < 1:
+			_refuse("Make %s at the feed mill." % farm_good_name(feed).to_lower())
+			return false
+		take_from_barn({feed: 1})
+	else:
+		if cash < seed_price(kind):
+			_refuse("Planting costs %d cash. Your stock sells for cash over time." % seed_price(kind))
+			return false
+		cash -= seed_price(kind)
 	farm[kind]["fields"][plot] = now() + float(land_data(kind)["grow_seconds"])
 	sound.emit("place")
 	farm_planted.emit(kind, plot)
@@ -938,10 +990,14 @@ func plant(kind: String, plot: int) -> bool:
 ## Units one ripe plot gives: enough that a land kept planted keeps its stock up.
 func harvest_yield(kind: String) -> int:
 	var land := land_data(kind)
+	if land.has("yield"):
+		return int(land["yield"])
 	return int(ceil(float(land["grow_seconds"]) / float(land["sell_seconds"]))) + 1
 
 
 func stock_cap(kind: String) -> int:
+	if land_data(kind).get("barn_only", false):
+		return 0
 	return plot_count(kind) * int(rule("farm_stock_per_plot", 10))
 
 
@@ -952,6 +1008,20 @@ func land_stock(kind: String) -> int:
 func harvest(kind: String, plot: int) -> bool:
 	if field_state(kind, plot) != "ripe":
 		return false
+	var good := str(land_data(kind).get("crop", ""))
+	if land_data(kind).get("barn_only", false):
+		var n := int(land_data(kind).get("barn_yield", 3))
+		if barn_room() < n:
+			_refuse("The barn is full.")
+			return false
+		farm[kind]["fields"][plot] = 0.0
+		add_to_barn({good: n})
+		sound.emit("collect")
+		farm_harvested.emit(kind, plot, n)
+		add_farm_xp(n)
+		return true
+	if farm_goods().has(good) and barn_room() > 0:
+		add_to_barn({good: 1})   # one goes to the barn for the farm's own buildings
 	var land: Dictionary = farm[kind]
 	var room := stock_cap(kind) - int(land["stock"])
 	if room <= 0:
@@ -1046,6 +1116,8 @@ func _cells_from(list: Variant, count: int) -> Array:
 ## Ids look like "fruit_stall:home" for a stand and "fruit_stall:2" for its third field.
 func farm_item_ids() -> Array:
 	var ids: Array = []
+	for b in farm_buildings:
+		ids.append("bld:" + str(b))
 	for kind in land_kinds():
 		if farm.has(kind):
 			ids.append(kind + ":home")
@@ -1060,6 +1132,8 @@ func farm_item_kind(id: String) -> String:
 
 ## The plot number of a field, or -1 for a stand.
 func farm_item_plot(id: String) -> int:
+	if id.begins_with("bld:"):
+		return -2
 	var tail := id.get_slice(":", 1)
 	return int(tail) if tail.is_valid_int() else -1
 
@@ -1070,6 +1144,8 @@ func farm_item_size(id: String) -> Vector2i:
 
 ## Top-left cell of the item, or null when it has none yet.
 func farm_item_cell(id: String) -> Variant:
+	if id.begins_with("bld:"):
+		return farm_buildings.get(id.trim_prefix("bld:"), {}).get("cell", null)
 	var kind := farm_item_kind(id)
 	if not farm.has(kind):
 		return null
@@ -1105,6 +1181,9 @@ func farm_cell_free(id: String, cell: Vector2i) -> bool:
 
 
 func _set_farm_cell(id: String, cell: Vector2i) -> void:
+	if id.begins_with("bld:"):
+		farm_buildings[id.trim_prefix("bld:")]["cell"] = cell
+		return
 	var land: Dictionary = farm[farm_item_kind(id)]
 	var plot := farm_item_plot(id)
 	if plot < 0:
@@ -1188,6 +1267,16 @@ func _farm_for_save() -> Dictionary:
 func _layout_farm() -> void:
 	for kind in land_kinds():
 		_layout_land(kind)
+	if farm_open() and not farm.is_empty() and not farm_buildings.has("barn"):
+		_add_building("barn")
+	for b in farm_buildings:
+		var id := "bld:" + str(b)
+		var cell: Variant = farm_item_cell(id)
+		if cell == null or not farm_cell_free(id, cell):
+			farm_buildings[b]["cell"] = null
+			var at: Variant = _free_cell_near(id, Vector2i(7, 4))
+			if at != null:
+				farm_buildings[b]["cell"] = at
 
 # --- Trees and rocks to clear --------------------------------------------------------
 # Every area but the first grows a few trees, bushes, rocks and stumps, always in the
@@ -1227,6 +1316,279 @@ func clear_farm_obstacle(cell: Vector2i) -> bool:
 	farm_cleared.emit(cell, kind)
 	add_farm_xp(3)
 	return true
+
+
+# --- The barn, farm buildings and truck orders -----------------------------------------
+
+func farm_goods() -> Dictionary:
+	return rule("farm_goods", {})
+
+
+func farm_good_name(good: String) -> String:
+	return str(farm_goods().get(good, {}).get("name", good.capitalize()))
+
+
+## The picture of a farm good: its own farm art, or the kitchen item's picture.
+func farm_good_texture(good: String) -> Texture2D:
+	var data: Dictionary = farm_goods().get(good, {})
+	if data.has("icon"):
+		var path := "res://assets/%s.png" % str(data["icon"])
+		if ResourceLoader.exists(path):
+			return load(path)
+	if data.has("item"):
+		return GameData.texture(str(data["item"]))
+	return GameData.texture(good)
+
+
+func barn_capacity() -> int:
+	return int(rule("farm_barn_capacity", 50)) + (farm_barn_level - 1) * int(rule("farm_barn_step", 25))
+
+
+func barn_used() -> int:
+	var n := 0
+	for g in farm_barn:
+		n += int(farm_barn[g])
+	return n
+
+
+func barn_room() -> int:
+	return maxi(0, barn_capacity() - barn_used())
+
+
+func barn_count(good: String) -> int:
+	return int(farm_barn.get(good, 0))
+
+
+func add_to_barn(goods: Dictionary) -> void:
+	for g in goods:
+		farm_barn[g] = barn_count(g) + int(goods[g])
+	_changed()
+
+
+func barn_has(goods: Dictionary) -> bool:
+	for g in goods:
+		if barn_count(g) < int(goods[g]):
+			return false
+	return true
+
+
+func take_from_barn(goods: Dictionary) -> bool:
+	if not barn_has(goods):
+		return false
+	for g in goods:
+		farm_barn[g] = barn_count(g) - int(goods[g])
+		if farm_barn[g] <= 0:
+			farm_barn.erase(g)
+	_changed()
+	return true
+
+
+## Cash for the next barn upgrade, or -1 at the top.
+func barn_upgrade_price() -> int:
+	var prices: Array = rule("farm_barn_upgrade_cash", [])
+	return int(prices[farm_barn_level - 1]) if farm_barn_level - 1 < prices.size() else -1
+
+
+func upgrade_barn() -> bool:
+	var price := barn_upgrade_price()
+	if price < 0:
+		return false
+	if cash < price:
+		_refuse("You need %d cash to grow the barn." % price)
+		return false
+	cash -= price
+	farm_barn_level += 1
+	sound.emit("spend")
+	_changed()
+	return true
+
+
+func farm_building_data(id: String) -> Dictionary:
+	for b in rule("farm_buildings", []):
+		if str(b.get("id", "")) == id:
+			return b
+	return {}
+
+
+func farm_building_ids() -> Array:
+	return rule("farm_buildings", []).map(func(b): return str(b["id"]))
+
+
+func farm_building_built(id: String) -> bool:
+	return farm_buildings.has(id)
+
+
+func _add_building(id: String) -> void:
+	farm_buildings[id] = {"cell": null, "job": {}}
+	var at: Variant = _free_cell_near("bld:" + id, Vector2i(7, 4))
+	if at != null:
+		farm_buildings[id]["cell"] = at
+
+
+func buy_farm_building(id: String) -> bool:
+	var data := farm_building_data(id)
+	if data.is_empty() or farm_building_built(id) or not farm_open():
+		return false
+	if farm_level < int(data.get("level", 1)):
+		_refuse("Reach farm level %d for the %s." % [int(data.get("level", 1)), str(data["name"]).to_lower()])
+		return false
+	var price := int(data.get("cash", 0))
+	if cash < price:
+		_refuse("You need %d cash for the %s." % [price, str(data["name"]).to_lower()])
+		return false
+	if farm_free_spots() < 1:
+		_refuse("No room left. Open more land first.")
+		return false
+	cash -= price
+	_add_building(id)
+	if id == "orders":
+		_fill_orders()
+	sound.emit("spend")
+	built.emit("farm_building")
+	_changed()
+	return true
+
+
+func farm_recipes(id: String) -> Array:
+	return farm_building_data(id).get("recipes", [])
+
+
+## "idle", "working" or "ready".
+func farm_job_state(id: String) -> String:
+	var job: Dictionary = farm_buildings.get(id, {}).get("job", {})
+	if job.is_empty():
+		return "idle"
+	return "ready" if now() >= float(job["end"]) else "working"
+
+
+func farm_job_recipe(id: String) -> Dictionary:
+	var job: Dictionary = farm_buildings.get(id, {}).get("job", {})
+	var recipes := farm_recipes(id)
+	if job.is_empty() or int(job["recipe"]) >= recipes.size():
+		return {}
+	return recipes[int(job["recipe"])]
+
+
+func farm_job_progress(id: String) -> float:
+	var job: Dictionary = farm_buildings.get(id, {}).get("job", {})
+	var r := farm_job_recipe(id)
+	if r.is_empty():
+		return 0.0
+	return clampf(1.0 - (float(job["end"]) - now()) / float(r["seconds"]), 0.0, 1.0)
+
+
+func farm_job_left(id: String) -> int:
+	var job: Dictionary = farm_buildings.get(id, {}).get("job", {})
+	return 0 if job.is_empty() else maxi(0, int(ceil(float(job["end"]) - now())))
+
+
+## Starts recipe `index` in the building, taking its goods from the barn.
+func start_farm_job(id: String, index: int) -> bool:
+	var recipes := farm_recipes(id)
+	if not farm_building_built(id) or index < 0 or index >= recipes.size() or farm_job_state(id) != "idle":
+		return false
+	var r: Dictionary = recipes[index]
+	if not take_from_barn(r["in"]):
+		_refuse("Not enough in the barn.")
+		return false
+	farm_buildings[id]["job"] = {"recipe": index, "end": now() + float(r["seconds"])}
+	sound.emit("place")
+	_changed()
+	return true
+
+
+## Puts a finished building's goods in the barn.
+func collect_farm_job(id: String) -> bool:
+	if farm_job_state(id) != "ready":
+		return false
+	var r := farm_job_recipe(id)
+	var n := int(r.get("n", 1))
+	if barn_room() < n:
+		_refuse("The barn is full.")
+		return false
+	farm_buildings[id]["job"] = {}
+	add_to_barn({str(r["out"]): n})
+	sound.emit("collect")
+	farm_made.emit(id, str(r["out"]), n)
+	add_farm_xp(2 * n * maxi(1, int(r.get("seconds", 30)) / 30))
+	return true
+
+
+## Goods the player can make right now: crops of lands they own, and what their buildings make.
+func _farm_goods_in_reach() -> Array:
+	var out: Array = []
+	for kind in farm:
+		var crop := str(land_data(kind).get("crop", ""))
+		if farm_goods().has(crop) and not out.has(crop):
+			out.append(crop)
+	for id in farm_buildings:
+		for r in farm_recipes(id):
+			if not out.has(str(r["out"])):
+				out.append(str(r["out"]))
+	return out
+
+
+func _new_farm_order() -> Dictionary:
+	var reach := _farm_goods_in_reach()
+	reach.erase("chicken_feed")
+	reach.erase("cow_feed")
+	if reach.is_empty():
+		reach = ["corn"]
+	var want := {}
+	var kinds := mini(reach.size(), 1 + randi() % 2)
+	reach.shuffle()
+	var value := 0
+	for k in kinds:
+		var g: String = reach[k]
+		var n := 1 + randi() % (3 if int(farm_goods()[g]["value"]) < 10 else 2)
+		want[g] = n
+		value += n * int(farm_goods()[g]["value"])
+	return {"want": want, "cash": int(ceil(value * 1.6)), "xp": maxi(2, value / 2), "after": 0.0}
+
+
+func _fill_orders() -> void:
+	while farm_orders.size() < int(rule("farm_order_count", 3)):
+		farm_orders.append(_new_farm_order())
+
+
+## An order that waits (after being thrown away) shows again after its time.
+func farm_order_ready(i: int) -> bool:
+	return i < farm_orders.size() and now() >= float(farm_orders[i].get("after", 0.0))
+
+
+func deliver_farm_order(i: int) -> bool:
+	if not farm_building_built("orders") or not farm_order_ready(i):
+		return false
+	var order: Dictionary = farm_orders[i]
+	if not take_from_barn(order["want"]):
+		_refuse("Not enough in the barn yet.")
+		return false
+	cash += int(order["cash"])
+	farm_orders[i] = _new_farm_order()
+	sound.emit("coins")
+	farm_order_done.emit(i, int(order["cash"]), int(order["xp"]))
+	add_farm_xp(int(order["xp"]))
+	return true
+
+
+## Throws an order away; a new one comes after a short wait.
+func skip_farm_order(i: int) -> bool:
+	if not farm_order_ready(i):
+		return false
+	var fresh := _new_farm_order()
+	fresh["after"] = now() + float(rule("farm_order_wait", 60))
+	farm_orders[i] = fresh
+	_changed()
+	return true
+
+
+func _buildings_for_save() -> Dictionary:
+	var out := {}
+	for id in farm_buildings:
+		var b: Dictionary = farm_buildings[id]
+		var cell: Variant = b.get("cell", null)
+		out[id] = {"cell": [cell.x, cell.y] if cell is Vector2i else null, "job": b.get("job", {})}
+	return out
 
 
 # --- Farm areas and farm levels ---------------------------------------------------
