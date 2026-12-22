@@ -1157,12 +1157,11 @@ func _test_renovations() -> void:
 	GS.level = 3
 	check(GS.restaurant_open("algiers_cafe") and not GS.restaurant_open("paris_bistro"), "at level 3 the café opens, not the bistro")
 	var steps: Array = GS.restaurant_steps("algiers_cafe")
-	check(steps.size() == 12, "the café has 12 steps")
-	var art_ok := true
-	for st in steps:
-		for p in st.get("pieces", []):
-			art_ok = art_ok and str(p.get("art", "")).begins_with("world/algiers_cafe/")
-	check(art_ok, "every piece names its picture")
+	check(steps.size() == 14, "the café has 14 steps")
+	var layout: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/renovation_algiers_cafe.json"))
+	check(layout is Dictionary and layout["steps"].size() == 14, "every café step has the spot it changes")
+	for k in 15:
+		check(ResourceLoader.exists("res://assets/world/algiers_cafe/state_%02d.jpg" % k), "café picture %d is there" % k)
 	GS.coins = 50
 	check(not GS.renovate("algiers_cafe") and GS.steps_done("algiers_cafe") == 0, "a step costs coins")
 	GS.coins = 100
@@ -1172,22 +1171,14 @@ func _test_renovations() -> void:
 	var energy_before: int = GS.energy
 	for i in 20:
 		GS.renovate("algiers_cafe")
-	check(GS.restaurant_finished("algiers_cafe") and GS.steps_done("algiers_cafe") == 12, "all 12 steps can be done")
+	check(GS.restaurant_finished("algiers_cafe") and GS.steps_done("algiers_cafe") == 14, "all 14 steps can be done")
 	check(GS.bolts == bolts_before + 15 and GS.energy == energy_before + 100, "finishing gives 15 bolts and 100 energy")
 	check(GS.next_renovation("algiers_cafe").is_empty() and not GS.renovate("algiers_cafe"), "nothing left to do")
-	GS.level = 14
-	check(not GS.restaurant_open("paris_bistro"), "the bistro is closed at level 14")
-	GS.level = 15
-	check(GS.restaurant_open("paris_bistro") and GS.restaurant_steps("paris_bistro").size() == 15, "at level 15, with the café done, the bistro opens with 15 steps")
-	GS.level = 40
-	check(not GS.restaurant_open("rome_trattoria"), "the trattoria waits for the bistro, its pictures and steps")
-	for r in ["algiers_cafe", "paris_bistro"]:
-		for st in GS.restaurant_steps(r):
-			for p in st.get("pieces", []):
-				check(ResourceLoader.exists("res://assets/%s.png" % p["art"]), "%s has its picture" % p["art"])
+	GS.level = 20
+	check(not GS.restaurant_open("paris_bistro"), "the bistro waits for its pictures and steps")
 	GS.save_game()
 	GS.renovations = {}
-	check(GS.load_game() and GS.steps_done("algiers_cafe") == 12, "renovations come back after loading")
+	check(GS.load_game() and GS.steps_done("algiers_cafe") == 14, "renovations come back after loading")
 
 
 func _test_save_load() -> void:
@@ -1485,8 +1476,29 @@ func _test_screen() -> void:
 		if open_cafe:
 			await _tap(open_cafe)
 			await get_tree().process_frame
-			check(_has_title("Algiers café") and _main._overlay.find_child("Renovate", true, false) != null,
-					"the café shows its room and the next step")
+			var screen: Control = _main._renovation
+			check(screen != null and _main._overlay == null and screen.state_count() == 15,
+					"the café opens on its own screen with its 15 pictures")
+			if screen:
+				var task: Control = screen.find_child("Task0", true, false)
+				check(task != null and screen.find_child("Task1", true, false) != null, "the next task waits on the room, the one after it dim")
+				GS.coins = 1000
+				if task:
+					await _tap(task)
+					await get_tree().process_frame
+				var buy: Button = screen.find_child("BuyButton", true, false)
+				check(buy != null and buy.text == "100", "tapping the task offers it for 100 coins")
+				if buy:
+					await _tap(buy)
+					await get_tree().process_frame
+				check(GS.steps_done("algiers_cafe") == 1 and GS.coins == 900 and screen.find_child("Task1", true, false) != null,
+						"buying it does the step and the next task comes up")
+				var back: Button = screen.find_child("BackButton", true, false)
+				if back:
+					await _tap(back)
+					await get_tree().process_frame
+					await get_tree().process_frame
+				check(not is_instance_valid(screen) and _has_title("World"), "the back button returns to the world list")
 	GS.renovations = {}
 	GS.catch_up()
 	_main._show_farm()
@@ -1705,7 +1717,7 @@ func _test_pictures() -> void:
 	for open in [func(): _main._show_item("carrot"), func(): _main._show_item("carrot_and_apple_salad"),
 			func(): _main._show_item("carrot_and_apple_sticks"),
 			func(): _main._show_recipes("cutting_board"), func(): _main._show_machine(GS.machines[0]["uid"]),
-			func(): _main._show_shop_info(GS.stalls[0]["uid"]), func(): _main._show_shop(), func(): _main._show_local_market(), func(): _main._show_farm(), func(): _main._show_world(), func(): _main._show_restaurant("algiers_cafe"),
+			func(): _main._show_shop_info(GS.stalls[0]["uid"]), func(): _main._show_shop(), func(): _main._show_local_market(), func(): _main._show_farm(), func(): _main._show_world(),
 			func(): _main._show_workshop("stalls"), func(): _main._show_workshop("machines")]:
 		open.call()
 		await get_tree().process_frame

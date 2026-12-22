@@ -107,16 +107,16 @@ func _ready() -> void:
 					GS.farm["butcher"]["fields"] = [t + 200, 0.0]
 					GS.farm["butcher"]["stock"] = 0
 					main._show_farm()
-				"cafe", "cafe_half":
+				"cafe", "cafe_half", "cafe_start", "cafe_task":
 					GS.level = maxi(GS.level, 3)
 					var name := arg.trim_prefix("--panel=")
-					GS.renovations["algiers_cafe"] = 12 if name == "cafe" else 5
-					main._show_restaurant("algiers_cafe")
-				"paris", "paris_half":
-					GS.level = maxi(GS.level, 15)
-					GS.renovations["algiers_cafe"] = 12
-					GS.renovations["paris_bistro"] = 15 if arg.trim_prefix("--panel=") == "paris" else 6
-					main._show_restaurant("paris_bistro")
+					GS.coins = 5000
+					GS.renovations["algiers_cafe"] = {"cafe": 14, "cafe_half": 6, "cafe_start": 0, "cafe_task": 3}[name]
+					main._open_renovation("algiers_cafe")
+					if name == "cafe_task":
+						for k in 3:
+							await get_tree().process_frame
+						main._renovation.open_task()
 				"world":
 					GS.level = maxi(GS.level, 3)
 					GS.renovations["algiers_cafe"] = 5
