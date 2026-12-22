@@ -1300,8 +1300,11 @@ class MapView extends Control:
 	func item_at(view_point: Vector2) -> String:
 		var ids := _draw_order()
 		ids.reverse()
-		# the ground under the finger first, then a little lower (a tall picture's foot)
-		for lift in [0.0, cell_h() * 0.7]:
+		# the ground under the finger first, then a little lower (a tall picture's foot),
+		# unless the finger is on soil: a crop behind a building is tapped, not the building
+		var under := cell_at(view_point + pan)
+		var on_soil := str(GameState.farm_tiles.get(Vector2i(floori(under.x), floori(under.y)), {}).get("t", "")) == "soil"
+		for lift in ([0.0] if on_soil else [0.0, cell_h() * 0.7]):
 			var c := cell_at(view_point + pan + Vector2(0, lift))
 			for id in ids:
 				var r := GameState.farm_item_rect(id)
@@ -1863,7 +1866,32 @@ class MapView extends Control:
 		if _bounce.has(id):
 			centre.x += sin(float(_bounce[id]) * 40.0) * 10.0 * (1.0 - float(_bounce[id]) * 2.0)
 		var width := (span.x + span.y) / 2.0 * cell   # the diamond's width on screen
+		# a building turns see-through over the soil behind it while a tool is in hand, and
+		# over a ripe crop at any time, so hidden crops can be seen and tapped
+		if alpha >= 1.0 and _hides_soil(id, centre, width, screen == null or screen.tool == ""):
+			alpha = SEE_THROUGH
 		_draw_building(id.trim_prefix("bld:"), centre, width, alpha, scale)
+
+	const SEE_THROUGH := 0.55
+
+	## True when the building's picture stands over soil behind it (higher on the screen);
+	## with `ripe_only`, over a ripe crop.
+	func _hides_soil(id: String, centre: Vector2, width: float, ripe_only := false) -> bool:
+		var r := GameState.farm_item_rect(id)
+		var side := width / ART_DIAMOND
+		var picture := Rect2(centre.x - side * 0.42, centre.y - side * ART_CENTRE, side * 0.84, side * ART_CENTRE - cell_h() * 0.3)
+		for y in range(r.position.y - 4, r.end.y):
+			for x in range(r.position.x - 4, r.end.x):
+				var c := Vector2i(x, y)
+				if r.has_point(c) or x + y >= r.position.x + r.position.y + 1:
+					continue
+				if str(GameState.farm_tiles.get(c, {}).get("t", "")) != "soil":
+					continue
+				if ripe_only and GameState.tile_state(c) != "ripe":
+					continue
+				if picture.has_point(iso(Vector2(c) + Vector2(0.5, 0.5))):
+					return true
+		return false
 
 	## Draws a 256 px farm picture with its ground diamond on `centre`, the diamond
 	## `width` wide, swaying by `angle` and scaled by `scale_by` from its foot.

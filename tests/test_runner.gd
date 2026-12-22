@@ -2119,6 +2119,12 @@ func _test_screen() -> void:
 					await get_tree().process_frame
 					check(GS.farm_item_cell("bld:barn") == spot2 and not map.move_mode and view.moving == "" and GS.cash == cash_at_move,
 							"a tap sets it down there, for free")
+					# soil right behind a building: a tap there reaches the soil, not the building
+					var behind: Vector2i = GS.farm_item_rect("bld:barn").position - Vector2i(0, 1)
+					if GS.farm_tile_kind(behind) == "" and GS.farm_obstacle(behind) == "":
+						GS.farm_tiles[behind] = {"t": "soil", "crop": "", "end": 0.0}
+						check(view.item_at(view.to_view(Vector2(behind) + Vector2(0.5, 0.5))) == "", "a tap on soil behind a building reaches the soil")
+						GS.farm_tiles.erase(behind)
 			var opened := 0
 			for pair in [["BuildButton", "BuildWindow"], ["BarnButton", "BarnWindow"]]:
 				var b: Control = map.find_child(pair[0], true, false)
