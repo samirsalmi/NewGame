@@ -1865,7 +1865,7 @@ class MapView extends Control:
 	## Where animals stroll inside their house's fenced yard, as parts of the picture:
 	## [left, right, back, front] of where their feet may go, and their size. They stay
 	## behind the front fence, so none stands outside it.
-	const YARDS := {"chicken": [0.60, 0.71, 0.60, 0.635, 0.075], "cow": [0.63, 0.72, 0.60, 0.64, 0.14]}
+	const YARDS := {"chicken": [0.64, 0.72, 0.565, 0.575, 0.075, 1], "cow": [0.60, 0.66, 0.615, 0.625, 0.14, 1]}
 
 	## Chickens or cows strolling inside their coop's or barn's yard.
 	func _draw_animals(b: String, centre: Vector2, width: float, alpha: float) -> void:
@@ -1879,7 +1879,7 @@ class MapView extends Control:
 		var corner := centre - Vector2(pic / 2.0, pic * ART_CENTRE)
 		var side: float = pic * float(yard[4])
 		var seed := float(absi(b.hash()) % 100)
-		var count := 2
+		var count: int = int(yard[5])   # the picture already shows a couple; one more walks about
 		for k in count:
 			var phase := _time * (0.25 + 0.07 * k) + seed * 1.7 + k * 2.3
 			var lane := (float(yard[1]) - float(yard[0])) / count   # each animal keeps to its own part of the yard
@@ -1890,8 +1890,9 @@ class MapView extends Control:
 			var tex := walk if int(_time * 4.0 + k) % 2 == 0 else stand
 			if tex == null:
 				continue
+			draw_set_transform(foot - pan, 0.0, Vector2(1.0, 0.35))   # one soft shadow right under its feet
+			draw_circle(Vector2(0, -side * 0.06), side * 0.3, Color(0.12, 0.08, 0.03, 0.22 * alpha))
 			draw_set_transform(foot - pan, 0.0, Vector2(-facing, 1.0))
-			draw_circle(Vector2(0, -1), side * 0.22, Color(0, 0, 0, 0.15 * alpha))
 			draw_texture_rect(tex, Rect2(Vector2(-side / 2.0, -side * 0.96), Vector2(side, side)), false, Color(1, 1, 1, alpha))
 			draw_set_transform(-pan, 0.0, Vector2.ONE)
 
