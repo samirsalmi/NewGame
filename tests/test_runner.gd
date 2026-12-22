@@ -1323,6 +1323,17 @@ func _test_farm_map() -> void:
 			if a != b and GS.farm_item_cell(b) != null and ra.intersects(GS.farm_item_rect(b)):
 				no_overlap = false
 	check(all_placed, "all of them sit inside the map")
+	var on_lots := true
+	for a in ids:
+		if GS.farm_item_cell(a) != null and not GS.farm_is_lot(GS.farm_item_cell(a)):
+			on_lots = false
+	check(on_lots, "every field and building stands on a lot of the grid, never on a path")
+	check(not GS.farm_cell_free("fruit_stall:0", Vector2i(7, 3)) and not GS.farm_cell_free("fruit_stall:0", Vector2i(2, 5)), "paths stay free")
+	var snapped: Vector2i = GS.farm_nearest_lot(Vector2(6.8, 4.6))
+	check(GS.farm_is_lot(snapped) and Vector2(snapped).distance_to(Vector2(6.8, 4.6)) < 2.5, "a drop snaps to the nearest lot")
+	GS.farm_buildings["barn"]["cell"] = Vector2i(6, 4)   # an older save: the barn on the crossroad
+	GS._layout_farm()
+	check(GS.farm_is_lot(GS.farm_item_cell("bld:barn")), "a barn left on a path moves to a lot")
 	check(no_overlap, "and none stands on another")
 	check(GS.farm_item_size("fruit_stall:home") == Vector2i(2, 2) and GS.farm_item_size("fruit_stall:0") == Vector2i(2, 2), "stands and fields take 2 x 2 cells")
 	var spot: Vector2i = GS.farm_item_cell("fruit_stall:0")
@@ -1350,6 +1361,12 @@ func _test_farm_map() -> void:
 	# Areas: only the first is open; the next opens with cash at its farm level
 	check(GS.farm_area_open(0) and not GS.farm_area_open(1) and GS.farm_area_reachable(1), "the farm starts with one open area")
 	var outside: Vector2i = GS.farm_area_rect(1).position
+	for y in range(GS.farm_area_rect(1).position.y, GS.farm_area_rect(1).end.y):
+		for x in range(GS.farm_area_rect(1).position.x, GS.farm_area_rect(1).end.x):
+			var c := Vector2i(x, y)
+			if not GS.farm_is_lot(outside) and GS.farm_is_lot(c) and GS.farm_obstacle(c) == "" and GS.farm_obstacle(c + Vector2i(1, 0)) == "" \
+					and GS.farm_obstacle(c + Vector2i(0, 1)) == "" and GS.farm_obstacle(c + Vector2i(1, 1)) == "":
+				outside = c
 	check(not GS.farm_cell_free("fruit_stall:0", outside), "nothing goes on a locked area")
 	GS.farm_level = 1
 	GS.cash = 5000
@@ -1880,6 +1897,35 @@ func _test_screen() -> void:
 			check(map.find_child("AreaWindow", true, false) != null, "tapping a locked area shows what it takes to open it")
 			map._close_popup()
 			await get_tree().process_frame
+			GS.toast.emit("Ready in 5m.")
+			await get_tree().create_timer(0.3).timeout
+			var tween_before: Tween = _main._toast_tween
+			GS.toast.emit("Ready in 5m.")
+			check(_main._toast_tween == tween_before, "the same message again doesn't restart the ribbon")
+			await _tap(_main._toast)
+			await get_tree().create_timer(0.3).timeout
+			check(_main._toast.modulate.a < 0.05 and _main._toast.mouse_filter == Control.MOUSE_FILTER_IGNORE, "a tap on the ribbon closes it")
+			# two fingers: the map zooms and follows their middle at once
+			var cell_before: float = view.cell
+			var pan_start: Vector2 = view.pan
+			for pair in [[0, Vector2(400, 1000)], [1, Vector2(700, 1000)]]:
+				var t := InputEventScreenTouch.new()
+				t.index = pair[0]
+				t.position = pair[1]
+				t.pressed = true
+				view._gui_input(t)
+			for k in range(1, 6):
+				for pair in [[0, Vector2(400 - 20 * k, 1000 + 30 * k)], [1, Vector2(700 + 20 * k, 1000 + 30 * k)]]:
+					var d := InputEventScreenDrag.new()
+					d.index = pair[0]
+					d.position = pair[1]
+					view._gui_input(d)
+			for i in 2:
+				var up := InputEventScreenTouch.new()
+				up.index = i
+				up.pressed = false
+				view._gui_input(up)
+			check(view.cell > cell_before and view.pan != pan_start, "a pinch zooms in and moves the map with the fingers")
 			var kitchen: Control = map.find_child("KitchenButton", true, false)
 			if kitchen:
 				await _tap(kitchen)

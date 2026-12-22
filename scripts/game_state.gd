@@ -1174,7 +1174,39 @@ func farm_item_rect(id: String) -> Rect2i:
 
 
 ## True when the item could stand at `cell`: inside the map and on no other item.
+## The farm is laid out in lots of 2 x 2 cells between the paths: in every block of
+## 15 x 5 cells, a path runs along the top row and down column 7, and the lots start
+## at columns 1, 3, 5, 8, 10, 12 on rows 1 and 3. Every field and building stands on
+## a lot, so nothing ever sits on a path or half across two lots.
+const FARM_LOT_COLUMNS := [1, 3, 5, 8, 10, 12]
+const FARM_LOT_ROWS := [1, 3]
+
+
+func farm_is_lot(cell: Vector2i) -> bool:
+	return cell.x >= 0 and cell.y >= 0 and FARM_LOT_COLUMNS.has(cell.x % 15) and FARM_LOT_ROWS.has(cell.y % 5)
+
+
+## The lot nearest to a point given in cells (fractions allowed).
+func farm_nearest_lot(at: Vector2) -> Vector2i:
+	var best := Vector2i.ZERO
+	var best_d := INF
+	var bx := floori(at.x / 15.0)
+	var by := floori(at.y / 5.0)
+	for oy in range(-1, 2):
+		for ox in range(-1, 2):
+			for col in FARM_LOT_COLUMNS:
+				for row in FARM_LOT_ROWS:
+					var c := Vector2i((bx + ox) * 15 + col, (by + oy) * 5 + row)
+					var d := Vector2(c).distance_squared_to(at)
+					if d < best_d:
+						best_d = d
+						best = c
+	return best
+
+
 func farm_cell_free(id: String, cell: Vector2i) -> bool:
+	if not farm_is_lot(cell):
+		return false
 	var r := Rect2i(cell, farm_item_size(id))
 	if r.position.x < 0 or r.position.y < 0 or r.end.x > farm_map_size().x or r.end.y > farm_map_size().y:
 		return false
@@ -1690,8 +1722,10 @@ func farm_free_spots() -> int:
 			for x in range(ar.position.x, ar.end.x):
 				if farm_obstacle(Vector2i(x, y)) != "":
 					taken[Vector2i(x, y)] = true
-		for y in range(ar.position.y, ar.end.y - 1, 2):
-			for x in range(ar.position.x, ar.end.x - 1, 2):
+		for y in range(ar.position.y, ar.end.y - 1):
+			for x in range(ar.position.x, ar.end.x - 1):
+				if not farm_is_lot(Vector2i(x, y)):
+					continue
 				var free := true
 				for c in [Vector2i(x, y), Vector2i(x + 1, y), Vector2i(x, y + 1), Vector2i(x + 1, y + 1)]:
 					if taken.has(c):

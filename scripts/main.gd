@@ -800,6 +800,9 @@ func _build_toast() -> void:
 	_toast.add_child(_toast_label)
 	_toast.modulate.a = 0.0
 	_toast.z_index = 60
+	_toast.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.pressed:
+			hide_toast())
 	add_child(_toast)
 
 
@@ -906,6 +909,10 @@ func _refresh_level_badge() -> void:
 
 
 func show_toast(text: String) -> void:
+	if _toast.modulate.a > 0.05 and _toast_label.text == text:
+		return   # the same message is already up: tapping again doesn't restart it
+	_toast.mouse_filter = Control.MOUSE_FILTER_STOP   # a tap on it closes it
+	move_child(_toast, get_child_count() - 1)          # over any screen opened since, also for taps
 	_toast_label.text = text
 	_toast.reset_size()
 	_toast.position.x = (size.x - _toast.size.x) / 2.0
@@ -918,6 +925,16 @@ func show_toast(text: String) -> void:
 	_toast_tween.tween_property(_toast, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_toast_tween.tween_interval(2.0)
 	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.4)
+	_toast_tween.tween_callback(func(): _toast.mouse_filter = Control.MOUSE_FILTER_IGNORE)
+
+
+## Closes the message ribbon at once (a tap on it does this).
+func hide_toast() -> void:
+	if _toast_tween:
+		_toast_tween.kill()
+	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_tween = create_tween()
+	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.12)
 
 
 func _on_served(seat: int, coins: int, _xp: int) -> void:

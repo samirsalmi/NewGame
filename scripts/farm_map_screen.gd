@@ -735,6 +735,7 @@ class MapView extends Control:
 	var _press_time := 0.0           # seconds the finger has been down
 	var _touches: Dictionary = {}    # finger index -> where it is, for pinching
 	var _pinch_gap := 0.0            # distance between two fingers when the pinch last moved
+	var _pinch_mid := Vector2.ZERO   # the point between them then
 	var _pinching := false
 	var _reveal: Dictionary = {}     # area -> seconds since it opened (the fog lifts)
 	var _time := 0.0
@@ -942,7 +943,7 @@ class MapView extends Control:
 	## Drops a dragged item with its corner at `corner` (in cells): moves it to that
 	## cell, or bounces it back.
 	func drop_item(id: String, corner: Vector2) -> bool:
-		var c := Vector2i(roundi(corner.x), roundi(corner.y))
+		var c := GameState.farm_nearest_lot(corner)   # things only stand on lots, never on paths
 		if GameState.move_farm_item(id, c):
 			_pops[id] = 0.0
 			Juice.sparkle_burst(self, _centre(id) - pan, 6, 50.0, 30.0)
@@ -1014,6 +1015,7 @@ class MapView extends Control:
 				_panning = false
 				var pts := _touches.values()
 				_pinch_gap = (pts[0] as Vector2).distance_to(pts[1])
+				_pinch_mid = ((pts[0] as Vector2) + (pts[1] as Vector2)) / 2.0
 			elif _touches.is_empty():
 				_pinching = false
 			accept_event()
@@ -1023,9 +1025,15 @@ class MapView extends Control:
 			if _touches.size() >= 2:
 				var pts := _touches.values()
 				var gap := (pts[0] as Vector2).distance_to(pts[1])
+				var mid := ((pts[0] as Vector2) + (pts[1] as Vector2)) / 2.0
+				# the map follows the fingers: it moves with their middle while it zooms around it
+				pan -= mid - _pinch_mid
 				if _pinch_gap > 10.0 and gap > 10.0:
-					zoom_by(gap / _pinch_gap, ((pts[0] as Vector2) + (pts[1] as Vector2)) / 2.0)
+					zoom_by(gap / _pinch_gap, mid)
+				else:
+					_clamp_pan()
 				_pinch_gap = gap
+				_pinch_mid = mid
 			accept_event()
 			return
 		if _pinching:
@@ -1146,7 +1154,7 @@ class MapView extends Control:
 					_draw_area_sign(a)
 		if _dragging:
 			var corner := _drag_cell - _drag_grab
-			var c := Vector2i(roundi(corner.x), roundi(corner.y))
+			var c := GameState.farm_nearest_lot(corner)
 			var span := Vector2(GameState.farm_item_size(_press_item))
 			var ok := GameState.farm_cell_free(_press_item, c)
 			var shape := _diamond(Vector2(c), span)
