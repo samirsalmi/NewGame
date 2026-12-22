@@ -1212,6 +1212,23 @@ func _test_farm_map() -> void:
 	GS.farm_level = GS.farm_area_level(1)
 	check(GS.open_farm_area(1) and GS.farm_area_open(1) and GS.cash == 5000 - GS.farm_area_price(1), "then it opens for its cash")
 	check(GS.farm_cell_free("fruit_stall:0", outside) or GS.farm_item_cell("fruit_stall:0") == outside, "and things can go there")
+	# Trees and rocks grow on the areas past the first, always in the same cells
+	var rock: Variant = null
+	var ar: Rect2i = GS.farm_area_rect(1)
+	for y in range(ar.position.y, ar.end.y):
+		for x in range(ar.position.x, ar.end.x):
+			if rock == null and GS.farm_obstacle(Vector2i(x, y)) != "":
+				rock = Vector2i(x, y)
+	check(rock != null and GS.farm_obstacle(GS.farm_area_rect(0).position + Vector2i(2, 2)) == "", "the second area has trees and rocks, the first none")
+	if rock != null:
+		check(not GS.farm_cell_free("fruit_stall:0", rock), "nothing goes where a tree or rock stands")
+		var kind: String = GS.farm_obstacle(rock)
+		var cash_then: int = GS.cash
+		check(GS.clear_farm_obstacle(rock) and GS.farm_obstacle(rock) == "" and GS.cash == cash_then - GS.farm_clear_price(kind),
+				"clearing it costs a little cash and frees the cell")
+		GS.save_game()
+		GS.farm_cleared_cells = {}
+		check(GS.load_game() and GS.farm_obstacle(rock) == "", "cleared cells stay clear after loading")
 	# Farm XP and levels
 	GS.farm_level = 1
 	GS.farm_xp = 0

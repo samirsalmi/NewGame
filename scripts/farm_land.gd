@@ -38,7 +38,7 @@ func setup(land_kind: String, width: float) -> void:
 	custom_minimum_size = Vector2(width, HEIGHT)
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	_crop = GameData.texture(str(_data.get("crop", "")))
-	var art: Dictionary = _data.get("art", {})
+	var art: Dictionary = _data.get("art_old", _data.get("art", {}))   # this panel keeps the side-view farm pictures
 	_empty = art_texture(str(art.get("empty", "")))
 	for path in art.get("grow", []):
 		var tex := art_texture(str(path))

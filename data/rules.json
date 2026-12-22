@@ -196,14 +196,84 @@
   "farm_map_cols": 30,
   "farm_map_rows": 30,
   "farm_areas": [
-    {"rect": [0, 0, 15, 10], "cash": 0, "level": 1},
-    {"rect": [0, 10, 15, 10], "cash": 300, "level": 3},
-    {"rect": [15, 0, 15, 10], "cash": 800, "level": 5},
-    {"rect": [15, 10, 15, 10], "cash": 2000, "level": 7},
-    {"rect": [0, 20, 15, 10], "cash": 4000, "level": 9},
-    {"rect": [15, 20, 15, 10], "cash": 8000, "level": 11}
+    {
+      "rect": [
+        0,
+        0,
+        15,
+        10
+      ],
+      "cash": 0,
+      "level": 1
+    },
+    {
+      "rect": [
+        0,
+        10,
+        15,
+        10
+      ],
+      "cash": 300,
+      "level": 3
+    },
+    {
+      "rect": [
+        15,
+        0,
+        15,
+        10
+      ],
+      "cash": 800,
+      "level": 5
+    },
+    {
+      "rect": [
+        15,
+        10,
+        15,
+        10
+      ],
+      "cash": 2000,
+      "level": 7
+    },
+    {
+      "rect": [
+        0,
+        20,
+        15,
+        10
+      ],
+      "cash": 4000,
+      "level": 9
+    },
+    {
+      "rect": [
+        15,
+        20,
+        15,
+        10
+      ],
+      "cash": 8000,
+      "level": 11
+    }
   ],
-  "farm_level_xp": [0, 20, 60, 130, 240, 400, 620, 900, 1250, 1700, 2250, 2900, 3700, 4600, 5600],
+  "farm_level_xp": [
+    0,
+    20,
+    60,
+    130,
+    240,
+    400,
+    620,
+    900,
+    1250,
+    1700,
+    2250,
+    2900,
+    3700,
+    4600,
+    5600
+  ],
   "farm_level_energy": 20,
   "farm_level_bolts": 2,
   "farm_start_cash": 30,
@@ -230,6 +300,15 @@
       "sell_seconds": 20,
       "land_cash": 0,
       "art": {
+        "empty": "farm/fields/empty",
+        "grow": [
+          "farm/fields/seeds",
+          "farm/fields/apple_young"
+        ],
+        "ripe": "farm/fields/apple_ripe",
+        "home": "farm/build/juice_press"
+      },
+      "art_old": {
         "empty": "farm/plots/soil_empty",
         "grow": [
           "farm/plots/soil_seeds",
@@ -250,6 +329,15 @@
       "sell_seconds": 20,
       "land_cash": 0,
       "art": {
+        "empty": "farm/fields/empty",
+        "grow": [
+          "farm/fields/seeds",
+          "farm/fields/carrot_sprout"
+        ],
+        "ripe": "farm/fields/carrot_ripe",
+        "home": "farm/build/market_stall"
+      },
+      "art_old": {
         "empty": "farm/plots/soil_empty",
         "grow": [
           "farm/plots/soil_seeds",
@@ -271,6 +359,16 @@
       "sell_seconds": 30,
       "land_cash": 150,
       "art": {
+        "empty": "farm/build/coop",
+        "grow": [
+          "farm/build/coop"
+        ],
+        "ripe": "farm/build/coop",
+        "ripe_item": true,
+        "home": "farm/build/coop_2",
+        "animal": "chicken"
+      },
+      "art_old": {
         "empty": "farm/plots/soil_empty",
         "grow": [
           "farm/animals/hen_nest"
@@ -291,6 +389,16 @@
       "sell_seconds": 30,
       "land_cash": 400,
       "art": {
+        "empty": "farm/build/cow_barn",
+        "grow": [
+          "farm/build/cow_barn"
+        ],
+        "ripe": "farm/build/cow_barn",
+        "ripe_item": true,
+        "home": "farm/build/dairy",
+        "animal": "cow"
+      },
+      "art_old": {
         "empty": "farm/plots/soil_empty",
         "grow": [
           "farm/animals/cow"
@@ -311,6 +419,15 @@
       "sell_seconds": 40,
       "land_cash": 900,
       "art": {
+        "empty": "farm/fields/empty",
+        "grow": [
+          "farm/fields/seeds",
+          "farm/fields/wheat_sprout"
+        ],
+        "ripe": "farm/fields/wheat_ripe",
+        "home": "farm/build/windmill"
+      },
+      "art_old": {
         "empty": "farm/plots/soil_empty",
         "grow": [
           "farm/plots/soil_seeds",
@@ -331,6 +448,15 @@
       "sell_seconds": 45,
       "land_cash": 2000,
       "art": {
+        "empty": "farm/build/fish_pond",
+        "grow": [
+          "farm/build/fish_pond"
+        ],
+        "ripe": "farm/build/fish_pond",
+        "ripe_item": true,
+        "home": "farm/build/order_board"
+      },
+      "art_old": {
         "empty": "farm/buildings/fish_pond",
         "grow": [
           "farm/buildings/fish_pond"
@@ -350,6 +476,15 @@
       "sell_seconds": 60,
       "land_cash": 3500,
       "art": {
+        "empty": "farm/fields/empty",
+        "grow": [
+          "farm/fields/seeds",
+          "farm/fields/coffee_sprout"
+        ],
+        "ripe": "farm/fields/coffee_ripe",
+        "home": "farm/build/bakery"
+      },
+      "art_old": {
         "empty": "farm/plots/soil_empty",
         "grow": [
           "farm/plots/soil_seeds",
@@ -363,7 +498,7 @@
   "restaurants": [
     {
       "id": "algiers_cafe",
-      "name": "Algiers café",
+      "name": "Algiers caf\u00e9",
       "unlock_level": 3,
       "outside": "world/outside_algiers_cafe",
       "scene": "world/algiers_cafe",

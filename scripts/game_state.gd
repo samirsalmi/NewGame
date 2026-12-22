@@ -25,6 +25,7 @@ signal farm_sold(kind: String, units: int, earned: int)       # stock sold for c
 signal farm_moved(id: String)                                  # a field or a land's stand moved on the farm map
 signal farm_area_opened(area: int)
 signal farm_level_up(level: int, energy: int, bolts: int)
+signal farm_cleared(cell: Vector2i, kind: String)
 signal renovated(restaurant: String, step: int)               # a renovation step was paid for
 signal restaurant_done(restaurant: String, bolts: int, energy: int)
 
@@ -56,6 +57,7 @@ var renovations: Dictionary = {}   # restaurant id -> renovation steps done
 var farm_areas: Array = [0]        # areas of the farm map that are open (see rules farm_areas)
 var farm_xp := 0                   # farm experience: harvests bring it, farm levels need it
 var farm_level := 1
+var farm_cleared_cells: Dictionary = {}   # Vector2i -> true: trees and rocks already cleared
 # Every machine: {"uid", "kind", "level", "slot" (page * 10 + place, or -1 when
 # spare in the workshop), "contents": [ids], "recipe": "" or what it cooks,
 # "end": unix time the job is done}. A machine with a recipe whose end has
@@ -147,6 +149,7 @@ func new_game() -> void:
 	farm_areas = [0]
 	farm_xp = 0
 	farm_level = 1
+	farm_cleared_cells = {}
 	machines = []
 	parts = {}
 	pages = 1
@@ -190,7 +193,7 @@ func save_game() -> void:
 		"coins": coins, "energy": energy, "energy_clock": energy_clock, "bolts": bolts,
 		"xp": xp, "level": level,
 		"board": board, "open_cells": open_cells,
-		"stalls": stalls, "market": market, "cash": cash, "farm": _farm_for_save(), "renovations": renovations, "farm_areas": farm_areas, "farm_xp": farm_xp, "farm_level": farm_level, "machines": machines, "parts": parts, "pages": pages,
+		"stalls": stalls, "market": market, "cash": cash, "farm": _farm_for_save(), "renovations": renovations, "farm_areas": farm_areas, "farm_xp": farm_xp, "farm_level": farm_level, "farm_cleared": farm_cleared_cells.keys().map(func(c): return [c.x, c.y]), "machines": machines, "parts": parts, "pages": pages,
 		"planks_bought": planks_bought, "parts_bought": parts_bought, "next_uid": next_uid,
 		"seats": seats, "free_tap_at": free_tap_at,
 		"packs_bought": packs_bought, "packs_day": packs_day,
@@ -257,6 +260,11 @@ func load_game() -> bool:
 		if int(a) > 0 and int(a) < farm_area_count() and not farm_areas.has(int(a)):
 			farm_areas.append(int(a))
 	farm_xp = maxi(0, int(data.get("farm_xp", 0)))
+	farm_cleared_cells = {}
+	for c in data.get("farm_cleared", []):
+		var cell: Variant = _cell_from(c)
+		if cell != null:
+			farm_cleared_cells[cell] = true
 	farm_level = clampi(int(data.get("farm_level", 1)), 1, farm_max_level())
 	farm = {}
 	var saved_farm: Variant = data.get("farm", {})
@@ -1069,6 +1077,10 @@ func farm_cell_free(id: String, cell: Vector2i) -> bool:
 		return false
 	if not farm_rect_open(r):
 		return false
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			if farm_obstacle(Vector2i(x, y)) != "":
+				return false
 	for other in farm_item_ids():
 		if other != id and farm_item_cell(other) != null and farm_item_rect(other).intersects(r):
 			return false
@@ -1160,6 +1172,46 @@ func _layout_farm() -> void:
 	for kind in land_kinds():
 		_layout_land(kind)
 
+# --- Trees and rocks to clear --------------------------------------------------------
+# Every area but the first grows a few trees, bushes, rocks and stumps, always in the
+# same cells. They block building until cleared for a little cash.
+
+const FARM_OBSTACLES := ["tree_big", "tree_small", "bush", "rock_big", "rock_small", "stump"]
+
+
+## What stands in the cell ("tree_big" ...), or "" for nothing.
+func farm_obstacle(cell: Vector2i) -> String:
+	var area := farm_area_at(cell)
+	if area <= 0 or farm_cleared_cells.has(cell):
+		return ""
+	if cell.x % 15 == 7 or cell.y % 5 == 0:   # paths stay clear
+		return ""
+	var h := absi((cell.x * 73856093) ^ (cell.y * 19349663) ^ (area * 83492791)) % 1000
+	if h >= 70:
+		return ""
+	return FARM_OBSTACLES[h % FARM_OBSTACLES.size()]
+
+
+func farm_clear_price(kind: String) -> int:
+	return {"tree_big": 25, "tree_small": 12, "bush": 6, "rock_big": 30, "rock_small": 10, "stump": 8}.get(kind, 10)
+
+
+func clear_farm_obstacle(cell: Vector2i) -> bool:
+	var kind := farm_obstacle(cell)
+	if kind == "" or not farm_area_open(farm_area_at(cell)):
+		return false
+	var price := farm_clear_price(kind)
+	if cash < price:
+		_refuse("Clearing this costs %d cash." % price)
+		return false
+	cash -= price
+	farm_cleared_cells[cell] = true
+	sound.emit("collect")
+	farm_cleared.emit(cell, kind)
+	add_farm_xp(3)
+	return true
+
+
 # --- Farm areas and farm levels ---------------------------------------------------
 
 func farm_area_count() -> int:
@@ -1245,6 +1297,10 @@ func farm_free_spots() -> int:
 	var n := 0
 	for a in farm_areas:
 		var ar := farm_area_rect(a)
+		for y in range(ar.position.y, ar.end.y):
+			for x in range(ar.position.x, ar.end.x):
+				if farm_obstacle(Vector2i(x, y)) != "":
+					taken[Vector2i(x, y)] = true
 		for y in range(ar.position.y, ar.end.y - 1, 2):
 			for x in range(ar.position.x, ar.end.x - 1, 2):
 				var free := true

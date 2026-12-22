@@ -17,7 +17,7 @@ const FarmLandScript := preload("res://scripts/farm_land.gd")
 
 const TOP := 180.0        # the farm's top bar: level, cash, coins
 const CELLS_ACROSS := 6.5 # how many cell widths fit across the screen
-const ISO := 0.58         # a cell's diamond is this much as tall as it is wide, like the farm art
+const ISO := 0.56         # a cell's diamond is this much as tall as it is wide, like the farm art
 const ART_DIAMOND := 220.0 / 256.0   # in the 256 px farm pictures, the ground diamond is this wide
 const ART_CENTRE := 174.0 / 256.0    # and its middle is this far down the picture
 const DRAG_START := 18.0  # a finger must move this far before a press becomes a drag
@@ -447,14 +447,31 @@ func open_area(i: int) -> void:
 	var column := _window("AreaWindow", "New land", 760.0)
 	var line := "Farm level %d" % GameState.farm_area_level(i)
 	if GameState.farm_level < GameState.farm_area_level(i):
-		_row(column, FarmLandScript.art_texture("farm/tiles/grass"), "Open land", "", _lock_note(line))
+		_row(column, FarmLandScript.art_texture("farm/ground/sign_lock"), "Open land", "", _lock_note(line))
 	elif not GameState.farm_area_reachable(i):
-		_row(column, FarmLandScript.art_texture("farm/tiles/grass"), "Open land", "", _lock_note("Open nearer land"))
+		_row(column, FarmLandScript.art_texture("farm/ground/sign_lock"), "Open land", "", _lock_note("Open nearer land"))
 	else:
-		_row(column, FarmLandScript.art_texture("farm/tiles/grass"), "Open land", line, _cash_button("OpenArea", GameState.farm_area_price(i), func():
+		_row(column, FarmLandScript.art_texture("farm/ground/sign_lock"), "Open land", line, _cash_button("OpenArea", GameState.farm_area_price(i), func():
 			if GameState.open_farm_area(i):
 				_close_popup()
 				view.reveal_area(i)))
+
+
+## A tree, bush, rock or stump: clear it for a little cash and some farm XP.
+func open_clear(cell: Vector2i) -> void:
+	var kind := GameState.farm_obstacle(cell)
+	if kind == "":
+		return
+	if not GameState.farm_area_open(GameState.farm_area_at(cell)):
+		open_area(GameState.farm_area_at(cell))
+		return
+	var names := {"tree_big": "Big tree", "tree_small": "Small tree", "bush": "Bush", "rock_big": "Big rock", "rock_small": "Small rock", "stump": "Stump"}
+	var column := _window("ClearWindow", "Clear", 760.0)
+	_row(column, FarmLandScript.art_texture("farm/clear/" + kind), str(names.get(kind, kind)), "Makes room",
+			_cash_button("ClearButton", GameState.farm_clear_price(kind), func():
+				if GameState.clear_farm_obstacle(cell):
+					_close_popup()
+					Juice.sparkle_burst(self, view.to_view(Vector2(cell) + Vector2(0.5, 0.5)), 14, 120.0, 46.0)))
 
 
 func _on_level_up(level: int, energy: int, bolts: int) -> void:
@@ -703,6 +720,11 @@ class MapView extends Control:
 						press_item(_press_item)
 					elif locked_area_at(event.position) >= 0:
 						screen.open_area(locked_area_at(event.position))
+					else:
+						var c := cell_at(event.position + pan + Vector2(0, cell_h() * 0.3))
+						var cell := Vector2i(floori(c.x), floori(c.y))
+						if GameState.farm_obstacle(cell) != "":
+							screen.open_clear(cell)
 				_pressing = false
 				_dragging = false
 				_panning = false
@@ -774,10 +796,24 @@ class MapView extends Control:
 			_font = get_theme_default_font()
 		draw_set_transform(-pan, 0.0, Vector2.ONE)
 		_draw_ground()
+		# fields, stands, trees and rocks from the back to the front
+		var things: Array = []
 		for id in _draw_order():
-			if _dragging and id == _press_item:
-				continue
-			_draw_item(id, _centre(id), 1.0)
+			if not (_dragging and id == _press_item):
+				things.append([_depth(id), id])
+		var seen := _visible_cells()
+		for y in range(seen.position.y, seen.end.y):
+			for x in range(seen.position.x, seen.end.x):
+				var kind := GameState.farm_obstacle(Vector2i(x, y))
+				if kind != "":
+					things.append([x + y + 1.0, Vector2i(x, y)])
+		things.sort_custom(func(a, b): return a[0] < b[0])
+		for t in things:
+			if t[1] is String:
+				_draw_item(t[1], _centre(t[1]), 1.0)
+			else:
+				_draw_obstacle(t[1])
+		_draw_fog()
 		if _dragging:
 			var corner := _drag_cell - _drag_grab
 			var c := Vector2i(roundi(corner.x), roundi(corner.y))
@@ -825,56 +861,46 @@ class MapView extends Control:
 		return Rect2i(x0, y0, x1 - x0, y1 - y0)
 
 	func _ground_tile(x: int, y: int) -> Texture2D:
-		# the painted ground tiles from the ground sheet, when they are in
-		var variant := FarmLandScript.art_texture("farm/ground/grass_%d" % (1 + (x * 7 + y * 13) % 4))
-		return variant if variant else _grass
+		var h := absi((x * 92837111) ^ (y * 689287499)) % 24
+		var name := "grass_flowers" if h == 0 else ("grass_clover" if h == 1 else "grass_%d" % (1 + h % 4))
+		var tex := FarmLandScript.art_texture("farm/ground/" + name)
+		return tex if tex else _grass
+
+	## Draws a ground tile picture with its diamond on cell (x, y).
+	func _tile(tex: Texture2D, x: int, y: int, tint := Color.WHITE) -> void:
+		var side := cell / ART_DIAMOND * 1.03   # a little overlap hides the seams
+		var centre := iso(Vector2(x + 0.5, y + 0.5))
+		draw_texture_rect(tex, Rect2(centre - Vector2(side / 2.0, side * ART_CENTRE), Vector2(side, side)), false, tint)
 
 	func _draw_ground() -> void:
-		var m := GameState.farm_map_size()
 		var seen := _visible_cells()
-		var side := cell / ART_DIAMOND
 		var path_tex := FarmLandScript.art_texture("farm/ground/path")
+		var pebbles := FarmLandScript.art_texture("farm/ground/path_pebbles")
+		var dark := FarmLandScript.art_texture("farm/ground/grass_dark")
 		# tiles from the back to the front, so each covers the sides of the one behind
 		for d in range(seen.position.x + seen.position.y, seen.end.x + seen.end.y - 1):
 			for x in range(maxi(seen.position.x, d - seen.end.y + 1), mini(seen.end.x, d - seen.position.y + 1)):
 				var y := d - x
 				var area := GameState.farm_area_at(Vector2i(x, y))
 				var open := GameState.farm_area_open(area)
-				var centre := iso(Vector2(x + 0.5, y + 0.5))
-				var tint := Color(1, 1, 1) if (x + y) % 2 == 0 else Color(0.96, 0.99, 0.94)
-				if not open:
-					tint = Color(0.6, 0.68, 0.55)
-				elif _reveal.has(area):
+				var tex: Texture2D
+				var tint := Color.WHITE
+				if open and _is_path(x, y) and path_tex:
+					tex = pebbles if (pebbles and (x * 7 + y * 3) % 5 == 0) else path_tex
+				elif not open and dark:
+					tex = dark
+				else:
+					tex = _ground_tile(x, y)
+					if not open:
+						tint = Color(0.6, 0.68, 0.55)
+				if _reveal.has(area) and dark:
 					var t: float = _reveal[area] / 1.2
-					tint = Color(0.6, 0.68, 0.55).lerp(tint, t)
-				var tex := path_tex if (open and _is_path(x, y) and path_tex) else _ground_tile(x, y)
-				if tex:
-					var s2 := side * 1.04   # a little overlap hides the seams
-					draw_texture_rect(tex, Rect2(centre - Vector2(s2 / 2.0, s2 * 120.0 / 256.0), Vector2(s2, s2)), false, tint)
+					_tile(_ground_tile(x, y), x, y)
+					_tile(dark, x, y, Color(1, 1, 1, 1.0 - t))
+				elif tex:
+					_tile(tex, x, y, tint)
 				else:
 					draw_colored_polygon(_diamond(Vector2(x, y), Vector2.ONE), Color("8fc95c") * tint)
-				if open and _is_path(x, y) and path_tex == null:
-					draw_colored_polygon(_diamond(Vector2(x - 0.02, y - 0.02), Vector2(1.04, 1.04)), Color("d9b783"))
-					for k in 3:   # a few pebbles
-						var p := iso(Vector2(x + 0.25 + 0.25 * k, y + fmod(0.3 + k * 0.37, 1.0)))
-						draw_circle(p, 4.0, Color(0.7, 0.55, 0.36, 0.7))
-		# fog over locked areas, a fence around the open land, and a sign in each locked area
-		for a in GameState.farm_area_count():
-			var r := GameState.farm_area_rect(a)
-			if not Rect2i(seen.position - Vector2i.ONE, seen.size + Vector2i(2, 2)).intersects(r):
-				continue
-			if GameState.farm_area_open(a) and not _reveal.has(a):
-				continue
-			var fade: float = 1.0 - (float(_reveal[a]) / 1.2 if _reveal.has(a) else 0.0)
-			for k in 6:   # a few soft drifting clouds
-				var fx := float(r.position.x) + 2.0 + fmod(k * 4.3 + a * 1.3, float(r.size.x) - 4.0)
-				var fy := float(r.position.y) + 2.0 + fmod(k * 2.9 + a * 2.1, float(r.size.y) - 4.0)
-				var p := iso(Vector2(fx, fy))
-				var drift := sin(_time * 0.3 + k) * 16.0
-				for puff in [[Vector2(0, 0), 0.75], [Vector2(0.55, 0.12), 0.55], [Vector2(-0.5, 0.15), 0.5]]:
-					draw_circle(p + Vector2(drift, 0) + puff[0] * cell, cell * float(puff[1]), Color(1, 1, 1, 0.07 * fade))
-			if not GameState.farm_area_open(a):
-				_draw_area_sign(a)
 		_draw_fence()
 		if screen and screen.move_mode:
 			for cx in range(seen.position.x, seen.end.x + 1):
@@ -882,32 +908,68 @@ class MapView extends Control:
 			for cy in range(seen.position.y, seen.end.y + 1):
 				draw_line(iso(Vector2(seen.position.x, cy)), iso(Vector2(seen.end.x, cy)), Color(1, 1, 1, 0.45), 3.0)
 
-	## A wooden fence along the edges between open land and the rest.
+	## Soft drifting clouds over locked areas, and each one's sign.
+	func _draw_fog() -> void:
+		var seen := _visible_cells()
+		var fog := FarmLandScript.art_texture("farm/ground/fog")
+		for a in GameState.farm_area_count():
+			var r := GameState.farm_area_rect(a)
+			if not Rect2i(seen.position - Vector2i.ONE, seen.size + Vector2i(2, 2)).intersects(r):
+				continue
+			if GameState.farm_area_open(a) and not _reveal.has(a):
+				continue
+			var fade: float = 1.0 - (float(_reveal[a]) / 1.2 if _reveal.has(a) else 0.0)
+			for k in 7:
+				var fx := float(r.position.x) + 2.0 + fmod(k * 4.3 + a * 1.3, float(r.size.x) - 4.0)
+				var fy := float(r.position.y) + 2.0 + fmod(k * 2.9 + a * 2.1, float(r.size.y) - 4.0)
+				var p := iso(Vector2(fx, fy)) + Vector2(sin(_time * 0.3 + k) * 18.0, 0)
+				if fog:
+					var side := cell * 3.2
+					draw_texture_rect(fog, Rect2(p - Vector2(side / 2.0, side * 0.6), Vector2(side, side)), false, Color(1, 1, 1, 0.55 * fade))
+				else:
+					draw_circle(p, cell * 0.8, Color(1, 1, 1, 0.1 * fade))
+			if not GameState.farm_area_open(a):
+				_draw_area_sign(a)
+
+	## Fence pieces along the edges between open land and the rest.
 	func _draw_fence() -> void:
 		var m := GameState.farm_map_size()
-		var rail := Color("8a5f37")
-		var post := Color("c0915d")
+		var along_x := FarmLandScript.art_texture("farm/ground/fence_dr")
+		var along_y := FarmLandScript.art_texture("farm/ground/fence_dl")
 		for a in GameState.farm_areas:
 			var r := GameState.farm_area_rect(a)
-			var edges := []
-			# top-left edge (y = r.y) and top-right edge (x = r.x): the back of the area
+			var runs := []   # [start cell point, step, count, picture]
 			if r.position.y == 0 or not GameState.farm_area_open(GameState.farm_area_at(Vector2i(r.position.x, r.position.y - 1))):
-				edges.append([Vector2(r.position.x, r.position.y), Vector2(r.end.x, r.position.y)])
+				runs.append([Vector2(r.position.x, r.position.y), Vector2(1, 0), r.size.x, along_x])
 			if r.position.x == 0 or not GameState.farm_area_open(GameState.farm_area_at(Vector2i(r.position.x - 1, r.position.y))):
-				edges.append([Vector2(r.position.x, r.position.y), Vector2(r.position.x, r.end.y)])
+				runs.append([Vector2(r.position.x, r.position.y), Vector2(0, 1), r.size.y, along_y])
 			if r.end.y >= m.y or not GameState.farm_area_open(GameState.farm_area_at(Vector2i(r.position.x, r.end.y))):
-				edges.append([Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.end.y)])
+				runs.append([Vector2(r.position.x, r.end.y), Vector2(1, 0), r.size.x, along_x])
 			if r.end.x >= m.x or not GameState.farm_area_open(GameState.farm_area_at(Vector2i(r.end.x, r.position.y))):
-				edges.append([Vector2(r.end.x, r.position.y), Vector2(r.end.x, r.end.y)])
-			for e in edges:
-				var a2: Vector2 = iso(e[0]) - Vector2(0, 26)
-				var b2: Vector2 = iso(e[1]) - Vector2(0, 26)
-				draw_line(a2, b2, rail, 6.0)
-				draw_line(a2 + Vector2(0, 16), b2 + Vector2(0, 16), rail, 6.0)
-				var steps := int(a2.distance_to(b2) / (cell * 0.4))
-				for k in steps + 1:
-					var p := a2.lerp(b2, float(k) / maxf(1.0, steps))
-					draw_rect(Rect2(p - Vector2(5, 14), Vector2(10, 44)), post)
+				runs.append([Vector2(r.end.x, r.position.y), Vector2(0, 1), r.size.y, along_y])
+			for run in runs:
+				for k in int(run[2]):
+					var mid := iso(run[0] + run[1] * (k + 0.5))
+					var tex: Texture2D = run[3]
+					if tex:
+						var side := cell * 0.82
+						draw_texture_rect(tex, Rect2(mid - Vector2(side / 2.0, side * 0.86), Vector2(side, side)), false)
+					else:
+						draw_line(iso(run[0] + run[1] * k) - Vector2(0, 20), iso(run[0] + run[1] * (k + 1)) - Vector2(0, 20), Color("8a5f37"), 6.0)
+
+	## A tree, bush, rock or stump standing in its cell.
+	func _draw_obstacle(c: Vector2i) -> void:
+		var kind := GameState.farm_obstacle(c)
+		var tex := FarmLandScript.art_texture("farm/clear/" + kind)
+		if tex == null:
+			return
+		var big := kind in ["tree_big", "rock_big"]
+		var side := cell * (1.45 if kind == "tree_big" else (1.1 if big or kind == "tree_small" else 0.8))
+		var foot := iso(Vector2(c.x + 0.5, c.y + 0.5)) + Vector2(0, cell_h() * 0.32)
+		var sway := sin(_time * 1.3 + c.x * 0.7 + c.y) * 0.02 if kind.begins_with("tree") else 0.0
+		draw_set_transform(foot - pan, sway, Vector2.ONE)
+		draw_texture_rect(tex, Rect2(Vector2(-side / 2.0, -side * 0.96), Vector2(side, side)), false)
+		draw_set_transform(-pan, 0.0, Vector2.ONE)
 
 	func _draw_area_sign(a: int) -> void:
 		var r := GameState.farm_area_rect(a)
@@ -962,79 +1024,101 @@ class MapView extends Control:
 		var art: Dictionary = data.get("art", {})
 		var state := GameState.field_state(kind, plot)
 		var white := Color(1, 1, 1, alpha)
-		var empty := _art(kind, "empty")
 		var grow: Array = art.get("grow", [])
-		var same := grow.size() > 0 and str(grow[0]) == str(art.get("empty", ""))   # a pond is its own picture
-		if empty and (state == "empty" or not same):
-			_sprite(empty, centre, width, 0.0, 1.0, white)
-		elif empty == null:
-			draw_colored_polygon(PackedVector2Array([centre + Vector2(0, -width * ISO / 2.0), centre + Vector2(width / 2.0, 0),
-					centre + Vector2(0, width * ISO / 2.0), centre + Vector2(-width / 2.0, 0)]), Color(0.42, 0.27, 0.16, alpha))
+		var building := str(art.get("empty", "")).contains("/build/")   # coops, cow barns and ponds
+		var crop := GameData.texture(str(data.get("crop", "")))
 		match state:
 			"empty":
+				var tex := _art(kind, "empty")
+				if tex:
+					_sprite(tex, centre, width, 0.0, 1.0, Color(0.85, 0.85, 0.85, alpha) if building else white)
 				# a plus and the seed price: tap to plant
-				var c := centre + Vector2(0, -6)
-				draw_circle(c, cell * 0.22, Color(1, 1, 1, 0.65 * alpha))
-				draw_line(c + Vector2(-cell * 0.12, 0), c + Vector2(cell * 0.12, 0), Color("4a2c1a"), 7.0)
-				draw_line(c + Vector2(0, -cell * 0.12), c + Vector2(0, cell * 0.12), Color("4a2c1a"), 7.0)
-				FarmLandScript.draw_cash(self, c + Vector2(-46, cell * 0.24), 24.0, white)
-				draw_string(_font, c + Vector2(-6, cell * 0.24 + 22), str(GameState.seed_price(kind)), HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Color(0.29, 0.17, 0.1, alpha))
+				var c := centre + Vector2(0, -width * 0.12)
+				draw_circle(c, cell * 0.24, Color(1, 1, 1, 0.8 * alpha))
+				draw_arc(c, cell * 0.24, 0, TAU, 24, Color(0.42, 0.68, 0.26, alpha), 5.0)
+				draw_line(c + Vector2(-cell * 0.12, 0), c + Vector2(cell * 0.12, 0), Color(0.3, 0.5, 0.18, alpha), 8.0)
+				draw_line(c + Vector2(0, -cell * 0.12), c + Vector2(0, cell * 0.12), Color(0.3, 0.5, 0.18, alpha), 8.0)
+				var price := Rect2(c + Vector2(-cell * 0.3, cell * 0.3), Vector2(cell * 0.6, 40))
+				draw_style_box(UiKit.box(Color(0.18, 0.11, 0.05, 0.7 * alpha), 18), price)
+				FarmLandScript.draw_cash(self, price.position + Vector2(8, 8), 22.0, white)
+				draw_string(UiKit.FONT_BOLD, price.position + Vector2(48, 31), str(GameState.seed_price(kind)), HORIZONTAL_ALIGNMENT_LEFT, -1, 28, white)
 			"growing":
 				var p := GameState.field_progress(kind, plot)
 				var tex: Texture2D = null
 				if not grow.is_empty():
 					tex = FarmLandScript.art_texture(str(grow[mini(grow.size() - 1, int(p * grow.size()))]))
 				if tex:
-					var sway := 0.0 if same else sin(_time * 2.2 + plot) * 0.035
-					_sprite(tex, centre, width * (1.0 if same else 0.9 + 0.1 * p), sway, scale, white)
-				var bar := Rect2(centre + Vector2(-width * 0.28, width * ISO * 0.32), Vector2(width * 0.56, 12))
-				draw_rect(bar.grow(2), Color(0.2, 0.12, 0.06, 0.6 * alpha))
-				draw_rect(Rect2(bar.position, Vector2(bar.size.x * p, bar.size.y)), Color(0.95, 0.76, 0.23, alpha))
+					_sprite(tex, centre, width, 0.0 if building else sin(_time * 2.2 + plot) * 0.02, scale, white)
+				_draw_animals(kind, plot, centre, width, alpha)
+				var bar := Rect2(centre + Vector2(-width * 0.26, width * ISO * 0.3), Vector2(width * 0.52, 16))
+				draw_style_box(UiKit.box(Color(0.18, 0.11, 0.05, 0.75 * alpha), 8), bar.grow(3))
+				draw_style_box(UiKit.box(Color(0.98, 0.78, 0.25, alpha), 6), Rect2(bar.position, Vector2(maxf(12.0, bar.size.x * p), bar.size.y)))
 			"ripe":
-				draw_circle(centre, width * 0.3, Color(1.0, 0.92, 0.5, (0.22 + 0.12 * sin(_time * 3.0)) * alpha))
 				var tex := _art(kind, "ripe")
-				var crop := GameData.texture(str(data.get("crop", "")))
 				if tex == null:
 					tex = crop
 				if tex:
-					_sprite(tex, centre, width, sin(_time * 3.0 + plot) * 0.03, 1.0, white)
-				if crop:   # the crop bobs over it: ready to collect
+					_sprite(tex, centre, width, 0.0 if building else sin(_time * 3.0 + plot) * 0.02, 1.0, white)
+				_draw_animals(kind, plot, centre, width, alpha)
+				if crop:   # the crop bobs over it in a bubble: ready to collect
 					var bob := sin(_time * 4.0 + plot) * 8.0
-					var s2 := cell * 0.5
-					var at := centre + Vector2(0, -width * 0.62 + bob)
-					draw_circle(at, s2 * 0.56, Color(1, 1, 1, 0.9 * alpha))
-					draw_arc(at, s2 * 0.56, 0, TAU, 24, Color(0.95, 0.75, 0.25, alpha), 4.0)
+					var s2 := cell * 0.46
+					var at := centre + Vector2(width * 0.12, -width * 0.62 + bob)
+					draw_circle(at + Vector2(0, 5), s2 * 0.62, Color(0, 0, 0, 0.2 * alpha))
+					draw_circle(at, s2 * 0.62, Color(1, 1, 1, 0.95 * alpha))
+					draw_arc(at, s2 * 0.62, 0, TAU, 28, Color(0.98, 0.76, 0.25, alpha), 5.0)
+					draw_colored_polygon(PackedVector2Array([at + Vector2(-10, s2 * 0.56), at + Vector2(10, s2 * 0.56), at + Vector2(0, s2 * 0.85)]), Color(1, 1, 1, 0.95 * alpha))
 					draw_texture_rect(crop, Rect2(at - Vector2(s2, s2) / 2.0, Vector2(s2, s2)), false, white)
+
+	## Chickens or cows strolling in front of their coop or barn.
+	func _draw_animals(kind: String, plot: int, centre: Vector2, width: float, alpha: float) -> void:
+		var animal := str(GameState.land_data(kind).get("art", {}).get("animal", ""))
+		if animal == "":
+			return
+		var stand := FarmLandScript.art_texture("farm/animals/" + ("chicken" if animal == "chicken" else "cow_stand"))
+		var walk := FarmLandScript.art_texture("farm/animals/" + ("chicken_walk" if animal == "chicken" else "cow_walk"))
+		var side := cell * (0.42 if animal == "chicken" else 0.62)
+		for k in 2:
+			var phase := _time * (0.35 + 0.1 * k) + plot * 1.7 + k * 2.3
+			var dx := sin(phase) * width * 0.2
+			var facing := 1.0 if cos(phase) > 0.0 else -1.0
+			var foot := centre + Vector2(dx + (k - 0.5) * width * 0.22, width * ISO * 0.2 + k * 10.0)
+			var tex := walk if int(_time * 4.0 + k) % 2 == 0 else stand
+			if tex == null:
+				continue
+			draw_set_transform(foot - pan, 0.0, Vector2(-facing, 1.0))
+			draw_circle(Vector2(0, -2), side * 0.28, Color(0, 0, 0, 0.15 * alpha))
+			draw_texture_rect(tex, Rect2(Vector2(-side / 2.0, -side * 0.96), Vector2(side, side)), false, Color(1, 1, 1, alpha))
+			draw_set_transform(-pan, 0.0, Vector2.ONE)
 
 	func _draw_stand(kind: String, centre: Vector2, width: float, alpha: float, scale: float) -> void:
 		var white := Color(1, 1, 1, alpha)
-		var decor := _art(kind, "decor")
-		if decor:   # the barn or coop behind its crate
-			_sprite(decor, centre + Vector2(-width * 0.1, -width * ISO * 0.12), width * 1.05, 0.0, scale, white)
+		var home := _art(kind, "home")
 		var stock := GameState.land_stock(kind)
 		var cap := maxi(1, GameState.stock_cap(kind))
 		var full := float(stock) / float(cap)
-		var crate := FarmLandScript.art_texture("farm/crate_full" if stock > 0 else "farm/crate_empty")
 		var shake := 0.0
 		for f in _floats:
 			if f["kind"] == kind:
 				shake = sin(float(f["t"]) * 40.0) * 4.0 * maxf(0.0, 1.0 - float(f["t"]) * 3.0)
-		var crate_at := centre + (Vector2(width * 0.2, width * ISO * 0.12) if decor else Vector2.ZERO) + Vector2(shake, 0)
-		if crate:
-			_sprite(crate, crate_at, width * (0.6 if decor else 0.85), 0.0, scale, white)
-		# which crop it holds, on a disc, and how full it is
+		if home:
+			_sprite(home, centre + Vector2(shake, 0), width, 0.0, scale, white)
+		else:
+			var crate := FarmLandScript.art_texture("farm/crate_full" if stock > 0 else "farm/crate_empty")
+			if crate:
+				_sprite(crate, centre, width * 0.85, 0.0, scale, white)
+		# which crop it keeps, and how full its stock is, on a little wooden sign
 		var crop := GameData.texture(str(GameState.land_data(kind).get("crop", "")))
-		var disc := centre + Vector2(width * 0.3, -width * 0.55)
-		draw_circle(disc, cell * 0.26, Color(1, 0.97, 0.92, alpha))
-		draw_arc(disc, cell * 0.26, 0, TAU, 24, Color(0.9, 0.66, 0.23, alpha), 4.0)
+		var board := Rect2(centre + Vector2(-width * 0.34, width * ISO * 0.26), Vector2(width * 0.68, 52))
+		draw_style_box(UiKit.box(Color(0.25, 0.15, 0.07, 0.82 * alpha), 20, 0, 3, Color(1, 1, 1, 0.35 * alpha)), board)
 		if crop:
-			var cs := cell * 0.4
-			draw_texture_rect(crop, Rect2(disc - Vector2(cs, cs) / 2.0, Vector2(cs, cs)), false, white)
-		var bar := Rect2(centre + Vector2(-width * 0.3, width * ISO * 0.36), Vector2(width * 0.6, 16))
-		draw_rect(bar.grow(3), Color(0.25, 0.15, 0.08, 0.75 * alpha))
-		var fill := Color("4fae6a") if full >= 0.5 else (Color("f3b63f") if full > 0.0 else Color("c9584a"))
+			draw_texture_rect(crop, Rect2(board.position + Vector2(4, -10), Vector2(64, 64)), false, white)
+		var bar := Rect2(board.position + Vector2(74, 16), Vector2(board.size.x - 90, 20))
+		draw_style_box(UiKit.box(Color(0, 0, 0, 0.4 * alpha), 10), bar)
+		var fill := Color("6fd04e") if full >= 0.5 else (Color("f3b63f") if full > 0.0 else Color("e0604f"))
 		fill.a = alpha
-		draw_rect(Rect2(bar.position, Vector2(bar.size.x * full, bar.size.y)), fill)
+		if full > 0.0:
+			draw_style_box(UiKit.box(fill, 10), Rect2(bar.position, Vector2(maxf(20.0, bar.size.x * full), bar.size.y)))
 		# a truck drives off down-left with what sold
 		var truck := FarmLandScript.art_texture("farm/truck")
 		if truck:
