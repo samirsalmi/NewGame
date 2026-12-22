@@ -1148,6 +1148,53 @@ func _test_farm() -> void:
 	check(GS.load_game(), "the save loads")
 	check(GS.cash == 77 and GS.land_stock("butcher") == 5 and GS.plot_count("fruit_stall") == 6 and GS.farm["fruit_stall"]["fields"].size() == 6,
 			"cash, lands, plots and stock come back")
+	_test_farm_map()
+
+
+func _test_farm_map() -> void:
+	section("farm map")
+	var ids: Array = GS.farm_item_ids()
+	var expected := 0
+	for kind in GS.farm:
+		expected += 1 + GS.plot_count(kind)
+	check(ids.size() == expected and expected == 13, "every land has its stand and fields on the map")
+	var all_placed := true
+	var no_overlap := true
+	for a in ids:
+		if GS.farm_item_cell(a) == null:
+			all_placed = false
+			continue
+		var ra: Rect2i = GS.farm_item_rect(a)
+		if ra.position.x < 0 or ra.position.y < 0 or ra.end.x > GS.farm_map_size().x or ra.end.y > GS.farm_map_size().y:
+			all_placed = false
+		for b in ids:
+			if a != b and GS.farm_item_cell(b) != null and ra.intersects(GS.farm_item_rect(b)):
+				no_overlap = false
+	check(all_placed, "all of them sit inside the map")
+	check(no_overlap, "and none stands on another")
+	check(GS.farm_item_size("fruit_stall:home") == Vector2i(2, 2) and GS.farm_item_size("fruit_stall:0") == Vector2i(2, 2), "stands and fields take 2 x 2 cells")
+	var spot: Vector2i = GS.farm_item_cell("fruit_stall:0")
+	var taken: Vector2i = GS.farm_item_cell("fruit_stall:1")
+	check(not GS.move_farm_item("fruit_stall:0", taken) and GS.farm_item_cell("fruit_stall:0") == spot, "a field can't move onto another")
+	check(not GS.move_farm_item("fruit_stall:0", Vector2i(-1, 0)), "or off the map")
+	var free_cell: Variant = null
+	for y in GS.farm_map_size().y - 1:
+		for x in GS.farm_map_size().x - 1:
+			if free_cell == null and GS.farm_cell_free("fruit_stall:0", Vector2i(x, y)) and Vector2i(x, y) != spot:
+				free_cell = Vector2i(x, y)
+	check(free_cell != null and GS.move_farm_item("fruit_stall:0", free_cell) and GS.farm_item_cell("fruit_stall:0") == free_cell,
+			"it moves to a free spot")
+	GS.save_game()
+	GS.farm = {}
+	check(GS.load_game() and GS.farm_item_cell("fruit_stall:0") == free_cell, "where things stand comes back after loading")
+	GS.cash = 1000
+	var before: int = GS.plot_count("vegetable_stall")
+	check(GS.buy_plot("vegetable_stall") and GS.farm_item_cell("vegetable_stall:%d" % before) != null, "a new field gets its own spot")
+	GS.farm["vegetable_stall"].erase("spots")
+	GS.farm["vegetable_stall"]["home"] = null
+	GS._layout_farm()
+	check(GS.farm_item_cell("vegetable_stall:home") != null and GS.farm_item_cell("vegetable_stall:0") != null,
+			"a farm from an older save gets laid out")
 
 
 func _test_renovations() -> void:
@@ -1455,15 +1502,63 @@ func _test_screen() -> void:
 		check(_panel_title() == "Market", "Keep it goes back to the market")
 	var farm_button: Button = _main._overlay.find_child("FarmButton", true, false)
 	check(farm_button != null, "the market has a Farm button")
+	var level_before: int = GS.level
+	GS.level = 3
+	GS.catch_up()
 	if farm_button:
 		await _tap(farm_button)
 		await get_tree().process_frame
-		check(_has_title("Farm"), "the Farm button opens the farm")
-		var to_market: Button = _main._overlay.find_child("MarketButton", true, false)
-		if to_market:
-			await _tap(to_market)
+		await get_tree().process_frame
+		var map: Control = _main._farm_map
+		check(is_instance_valid(map) and _main._overlay == null, "the Farm button opens the farm map on its own screen")
+		if is_instance_valid(map):
+			var view: Control = map.view
+			check(view.item_screen_rect("fruit_stall:0").size.x > 100.0, "its fields are drawn big enough to tap")
+			var cash_before: int = GS.cash
+			GS.farm["fruit_stall"]["fields"][0] = 0.0
+			await _tap_at(view, view.item_screen_rect("fruit_stall:0").get_center())
+			check(GS.field_state("fruit_stall", 0) == "growing" and GS.cash == cash_before - 1, "tapping an empty field plants it")
+			GS.farm["fruit_stall"]["fields"][0] = GS.now() - 1.0
+			await _tap_at(view, view.item_screen_rect("fruit_stall:0").get_center())
+			check(GS.field_state("fruit_stall", 0) == "empty" and GS.land_stock("fruit_stall") > 0, "tapping a ripe field harvests it")
+			await _tap_at(view, view.item_screen_rect("fruit_stall:home").get_center())
+			check(map.find_child("StandCard", true, false) != null, "tapping a stand shows its stock")
+			map._close_popup()
 			await get_tree().process_frame
-		check(_panel_title() == "Market", "the farm's Market button goes back to the market")
+			var from: Vector2i = GS.farm_item_cell("fruit_stall:0")
+			var pan_before: Vector2 = view.pan
+			var a: Vector2 = view.global_position + view.item_screen_rect("fruit_stall:0").get_center()
+			await _mouse(a, true)
+			for k in range(1, 7):
+				await _mouse(a + Vector2(-20.0 * k, 0))
+			await _mouse(a + Vector2(-120.0, 0), false)
+			check(GS.farm_item_cell("fruit_stall:0") == from, "outside move mode a drag doesn't move a field")
+			map.set_move_mode(true)
+			# find a free spot and drag the field onto it
+			var target: Variant = null
+			for y in GS.farm_map_size().y - 1:
+				for x in GS.farm_map_size().x - 1:
+					var c := Vector2i(x, y)
+					if target == null and GS.farm_cell_free("fruit_stall:0", c) and c != from \
+							and view.to_view(Vector2(c)).distance_to(view.to_view(Vector2(from))) < 450.0:
+						target = c
+			check(target != null, "there is a free spot near the field")
+			if target != null:
+				var start: Vector2 = view.global_position + view.item_screen_rect("fruit_stall:0").get_center()
+				var end: Vector2 = start + view.to_view(Vector2(target)) - view.to_view(Vector2(from))
+				await _mouse(start, true)
+				for k in range(1, 9):
+					await _mouse(start.lerp(end, k / 8.0))
+				await _mouse(end, false)
+				check(GS.farm_item_cell("fruit_stall:0") == target, "in move mode a field drags to a free spot")
+			map.set_move_mode(false)
+			var to_market: Button = map.find_child("MarketButton", true, false)
+			if to_market:
+				await _tap(to_market)
+				await get_tree().process_frame
+				await get_tree().process_frame
+			check(not is_instance_valid(map) and _panel_title() == "Market", "the farm's Market button goes back to the market")
+	GS.level = level_before
 	var world_button: Button = _main._overlay.find_child("WorldButton", true, false)
 	check(world_button != null, "the market has a World button")
 	GS.level = 3
@@ -2155,6 +2250,11 @@ func _swipe_x(control: Control, dx: float) -> void:
 		await _mouse(a + Vector2(dx * k / 6.0, 0))
 	await _mouse(a + Vector2(dx, 0), false)
 	await get_tree().create_timer(0.35).timeout
+
+
+func _tap_at(control: Control, local: Vector2) -> void:
+	await _mouse(control.global_position + local, true)
+	await _mouse(control.global_position + local, false)
 
 
 func _tap(control: Control) -> void:

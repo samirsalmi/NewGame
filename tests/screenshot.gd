@@ -90,7 +90,7 @@ func _ready() -> void:
 					GS.market["dairy"] = 5
 					main._market_fresh = []
 					main._show_local_market()
-				"farm":
+				"farm", "farmmap", "farmmove":
 					GS.level = maxi(GS.level, 14)
 					GS.catch_up()
 					GS.cash = 260
@@ -106,7 +106,15 @@ func _ready() -> void:
 					GS.farm["vegetable_stall"]["stock"] = 6
 					GS.farm["butcher"]["fields"] = [t + 200, 0.0]
 					GS.farm["butcher"]["stock"] = 0
-					main._show_farm()
+					GS._layout_farm()
+					if arg.trim_prefix("--panel=") == "farm":
+						main._show_farm()
+					else:
+						main._open_farm_map()
+						for k in 3:
+							await get_tree().process_frame
+						if arg.trim_prefix("--panel=") == "farmmove":
+							main._farm_map.set_move_mode(true)
 				"cafe", "cafe_half", "cafe_start", "cafe_task":
 					GS.level = maxi(GS.level, 3)
 					var name := arg.trim_prefix("--panel=")

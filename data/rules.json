@@ -193,6 +193,8 @@
   ],
   "market_kind_step": 0.5,
   "farm_unlock_level": 3,
+  "farm_map_cols": 15,
+  "farm_map_rows": 20,
   "farm_start_cash": 30,
   "farm_start_plots": 2,
   "farm_max_plots": 6,

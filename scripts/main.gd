@@ -18,6 +18,7 @@ const Picto := preload("res://scripts/picto.gd")
 const MarketAreaScript := preload("res://scripts/market_area.gd")
 const FarmLandScript := preload("res://scripts/farm_land.gd")
 const RenovationScreenScript := preload("res://scripts/renovation_screen.gd")
+const FarmMapScript := preload("res://scripts/farm_map_screen.gd")
 
 const CELL_SIZE := 142
 const CELL_HEIGHT := 132   # a little less than the width, so the helper strip fits under the board
@@ -1532,7 +1533,7 @@ func _show_local_market(celebrate := "") -> void:
 	var top := HBoxContainer.new()
 	top.alignment = BoxContainer.ALIGNMENT_END
 	top.add_theme_constant_override("separation", 16)
-	var farm := _merge_button(func(): _show_farm(), "Farm")
+	var farm := _merge_button(func(): _open_farm_map(), "Farm")
 	farm.name = "FarmButton"
 	top.add_child(farm)
 	var world := _merge_button(func(): _show_world(), "World")
@@ -1677,6 +1678,10 @@ func _show_farm() -> void:
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(gap)
+	if GameState.farm_open():
+		var map := _merge_button(func(): _open_farm_map(), "Map")
+		map.name = "MapButton"
+		top.add_child(map)
 	var market := _merge_button(func(): _show_local_market(), "Market")
 	market.name = "MarketButton"
 	top.add_child(market)
@@ -1853,6 +1858,30 @@ func _restaurant_card(id: String) -> Control:
 
 
 var _renovation: Control   # the renovation screen while it is open
+var _farm_map: Control     # the farm map while it is open
+
+
+## The farm map on its own screen. Before the farm opens, the farm panel shows when it does.
+func _open_farm_map() -> void:
+	if not GameState.farm_open():
+		_show_farm()
+		return
+	GameState.catch_up()
+	_nav_stack.clear()
+	_close_panel(false)
+	if is_instance_valid(_farm_map):
+		_farm_map.queue_free()
+	var screen := FarmMapScript.new()
+	screen.name = "FarmMap"
+	screen.closed.connect(func(): _show_local_market())
+	screen.lands_pressed.connect(func():
+		screen.queue_free()
+		_show_farm())
+	screen.market_pressed.connect(func():
+		screen.queue_free()
+		_show_local_market())
+	add_child(screen)
+	_farm_map = screen
 
 
 ## A restaurant's renovation on its own screen, over the whole game. Back

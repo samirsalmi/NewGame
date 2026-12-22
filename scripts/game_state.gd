@@ -22,6 +22,7 @@ signal market_upgraded(kind: String)             # a market area got one more sp
 signal farm_harvested(kind: String, plot: int, amount: int)   # a ripe plot went into its land's stock
 signal farm_planted(kind: String, plot: int)
 signal farm_sold(kind: String, units: int, earned: int)       # stock sold for cash
+signal farm_moved(id: String)                                  # a field or a land's stand moved on the farm map
 signal renovated(restaurant: String, step: int)               # a renovation step was paid for
 signal restaurant_done(restaurant: String, bolts: int, energy: int)
 
@@ -181,7 +182,7 @@ func save_game() -> void:
 		"coins": coins, "energy": energy, "energy_clock": energy_clock, "bolts": bolts,
 		"xp": xp, "level": level,
 		"board": board, "open_cells": open_cells,
-		"stalls": stalls, "market": market, "cash": cash, "farm": farm, "renovations": renovations, "machines": machines, "parts": parts, "pages": pages,
+		"stalls": stalls, "market": market, "cash": cash, "farm": _farm_for_save(), "renovations": renovations, "machines": machines, "parts": parts, "pages": pages,
 		"planks_bought": planks_bought, "parts_bought": parts_bought, "next_uid": next_uid,
 		"seats": seats, "free_tap_at": free_tap_at,
 		"packs_bought": packs_bought, "packs_day": packs_day,
@@ -258,7 +259,9 @@ func load_game() -> bool:
 					if fields[i] == null:
 						fields[i] = 0.0
 				farm[str(kind)] = {"plots": plots, "stock": maxi(0, int(land.get("stock", 0))),
-						"clock": float(land.get("clock", now())), "fields": fields}
+						"clock": float(land.get("clock", now())), "fields": fields,
+						"home": _cell_from(land.get("home", null)), "spots": _cells_from(land.get("spots", []), plots)}
+		_layout_farm()
 	machines = []
 	for m in data.get("machines", []):
 		if GameData.machines.has(str(m.get("kind", ""))):
@@ -791,7 +794,8 @@ func _add_land(kind: String) -> void:
 	var fields: Array = []
 	fields.resize(plots)
 	fields.fill(0.0)
-	farm[kind] = {"plots": plots, "stock": 0, "clock": now(), "fields": fields}
+	farm[kind] = {"plots": plots, "stock": 0, "clock": now(), "fields": fields, "home": null, "spots": []}
+	_layout_land(kind)
 
 
 ## When the farm opens: its free lands and the starting cash.
@@ -834,6 +838,7 @@ func buy_plot(kind: String) -> bool:
 	var land: Dictionary = farm[kind]
 	land["plots"] = int(land["plots"]) + 1
 	land["fields"].append(0.0)
+	_layout_land(kind)
 	sound.emit("spend")
 	built.emit("plot")
 	_changed()
@@ -962,6 +967,175 @@ func ripe_count() -> int:
 			if field_state(kind, i) == "ripe":
 				n += 1
 	return n
+
+
+# --- The farm map ------------------------------------------------------------------
+# Every land has a stand (its stock crate, with its barn or coop when it has one)
+# and its fields, each placed on a grid of cells. Saved in the land as "home"
+# [x, y] and "spots" [[x, y], ...], one per plot. The player can move them.
+
+const FARM_FIELD := Vector2i(2, 2)   # cells a field takes
+const FARM_HOME := Vector2i(2, 2)    # cells a land's stand takes
+
+
+func farm_map_size() -> Vector2i:
+	return Vector2i(int(rule("farm_map_cols", 15)), int(rule("farm_map_rows", 20)))
+
+
+func _cell_from(v: Variant) -> Variant:
+	if v is Array and v.size() >= 2:
+		return Vector2i(int(v[0]), int(v[1]))
+	return null
+
+
+func _cells_from(list: Variant, count: int) -> Array:
+	var out: Array = []
+	if list is Array:
+		for v in list:
+			out.append(_cell_from(v))
+	out.resize(count)
+	return out
+
+
+## Ids look like "fruit_stall:home" for a stand and "fruit_stall:2" for its third field.
+func farm_item_ids() -> Array:
+	var ids: Array = []
+	for kind in land_kinds():
+		if farm.has(kind):
+			ids.append(kind + ":home")
+			for i in plot_count(kind):
+				ids.append("%s:%d" % [kind, i])
+	return ids
+
+
+func farm_item_kind(id: String) -> String:
+	return id.get_slice(":", 0)
+
+
+## The plot number of a field, or -1 for a stand.
+func farm_item_plot(id: String) -> int:
+	var tail := id.get_slice(":", 1)
+	return int(tail) if tail.is_valid_int() else -1
+
+
+func farm_item_size(id: String) -> Vector2i:
+	return FARM_HOME if farm_item_plot(id) < 0 else FARM_FIELD
+
+
+## Top-left cell of the item, or null when it has none yet.
+func farm_item_cell(id: String) -> Variant:
+	var kind := farm_item_kind(id)
+	if not farm.has(kind):
+		return null
+	var plot := farm_item_plot(id)
+	if plot < 0:
+		return farm[kind].get("home", null)
+	var spots: Array = farm[kind].get("spots", [])
+	return spots[plot] if plot < spots.size() else null
+
+
+func farm_item_rect(id: String) -> Rect2i:
+	var cell: Variant = farm_item_cell(id)
+	if cell == null:
+		return Rect2i()
+	return Rect2i(cell, farm_item_size(id))
+
+
+## True when the item could stand at `cell`: inside the map and on no other item.
+func farm_cell_free(id: String, cell: Vector2i) -> bool:
+	var r := Rect2i(cell, farm_item_size(id))
+	if r.position.x < 0 or r.position.y < 0 or r.end.x > farm_map_size().x or r.end.y > farm_map_size().y:
+		return false
+	for other in farm_item_ids():
+		if other != id and farm_item_cell(other) != null and farm_item_rect(other).intersects(r):
+			return false
+	return true
+
+
+func _set_farm_cell(id: String, cell: Vector2i) -> void:
+	var land: Dictionary = farm[farm_item_kind(id)]
+	var plot := farm_item_plot(id)
+	if plot < 0:
+		land["home"] = cell
+	else:
+		var spots: Array = land["spots"]
+		if spots.size() <= plot:
+			spots.resize(plot + 1)
+		spots[plot] = cell
+
+
+## Moves a field or stand on the map; false (and nothing moves) when the spot is taken.
+func move_farm_item(id: String, cell: Vector2i) -> bool:
+	if farm_item_cell(id) == null or not farm_cell_free(id, cell):
+		return false
+	_set_farm_cell(id, cell)
+	farm_moved.emit(id)
+	sound.emit("place")
+	_changed()
+	return true
+
+
+## The free cell for `id` closest to `near`, or null when the map is full.
+func _free_cell_near(id: String, near: Vector2i) -> Variant:
+	var size := farm_map_size()
+	var best: Variant = null
+	var best_d := INF
+	for y in size.y:
+		for x in size.x:
+			var c := Vector2i(x, y)
+			var d := Vector2(c - near).length_squared() + y * 0.01
+			if d < best_d and farm_cell_free(id, c):
+				best = c
+				best_d = d
+	return best
+
+
+## Gives the land's stand and fields a place where they have none: lands sit in a
+## block of 6 x 4 cells each, two blocks side by side, with paths between them.
+func _layout_land(kind: String) -> void:
+	if not farm.has(kind):
+		return
+	var land: Dictionary = farm[kind]
+	var spots: Array = land.get("spots", [])
+	spots.resize(plot_count(kind))
+	land["spots"] = spots
+	var index := maxi(0, land_kinds().find(kind))
+	var origin := Vector2i(1 + (index % 2) * 7, 1 + (index / 2) * 5)
+	var slots := [Vector2i(0, 0), Vector2i(2, 0), Vector2i(4, 0), Vector2i(0, 2), Vector2i(2, 2), Vector2i(4, 2)]
+	var ids: Array = [kind + ":home"]
+	for i in plot_count(kind):
+		ids.append("%s:%d" % [kind, i])
+	for n in ids.size():
+		var id: String = ids[n]
+		var cell: Variant = farm_item_cell(id)
+		if cell != null and farm_cell_free(id, cell):
+			continue
+		# clear it first so it doesn't block itself, then find its place
+		if farm_item_plot(id) < 0:
+			land["home"] = null
+		else:
+			spots[farm_item_plot(id)] = null
+		var want: Vector2i = origin + (slots[n] if n < slots.size() else Vector2i(0, 4))
+		var at: Variant = want if farm_cell_free(id, want) else _free_cell_near(id, want)
+		if at != null:
+			_set_farm_cell(id, at)
+
+
+## The farm with its map cells as plain [x, y] lists, as JSON keeps them.
+func _farm_for_save() -> Dictionary:
+	var out := {}
+	for kind in farm:
+		var land: Dictionary = farm[kind].duplicate()
+		var home: Variant = land.get("home", null)
+		land["home"] = [home.x, home.y] if home is Vector2i else null
+		land["spots"] = land.get("spots", []).map(func(c): return [c.x, c.y] if c is Vector2i else null)
+		out[kind] = land
+	return out
+
+
+func _layout_farm() -> void:
+	for kind in land_kinds():
+		_layout_land(kind)
 
 
 # --- World renovations -----------------------------------------------------------
