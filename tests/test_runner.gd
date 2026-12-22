@@ -1657,6 +1657,7 @@ func _test_screen() -> void:
 	_close_all_panels()
 	# The level badge: the number sits on the shield and the XP bar starts behind it
 	var holder: Control = _main._badge_holder
+	await get_tree().create_timer(0.8).timeout   # let a level change's badge bounce finish
 	check(holder.get_global_rect().encloses(_main._level_number.get_global_rect()), "the level number sits inside the badge")
 	check(_main._xp_bar.get_global_rect().position.x < holder.get_global_rect().end.x - 30.0, "the XP bar starts behind the badge")
 
