@@ -182,5 +182,14 @@
     "end": 0.5
   },
   "max_level": 250,
-  "gap_level_planks": 3
+  "gap_level_planks": 3,
+  "market_base_spots": 2,
+  "market_max_level": 5,
+  "market_upgrade_coins": [
+    300,
+    900,
+    2500,
+    6000
+  ],
+  "market_kind_step": 0.5
 }

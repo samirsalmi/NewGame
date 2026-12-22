@@ -13,7 +13,7 @@ const RAIL := 34.0             # width of the copy dots beside the stall
 const STRIP := 46.0            # height of the kind dots under the stall (tap its arrows too)
 const SLIDE_TIME := 0.22
 
-var tiles: Array = []          # every ShopTile, in GameState.stalls order
+var tiles: Array = []          # every ShopTile, in GameState.placed_stalls() order
 var kinds: Array = []          # stall kinds, in order
 var kind_index := 0
 var copy_index: Dictionary = {}  # kind -> which copy is showing
@@ -49,7 +49,7 @@ func rebuild() -> void:
 		tile.queue_free()
 	tiles = []
 	kinds = GameState.stall_kinds()
-	for s in GameState.stalls:
+	for s in GameState.placed_stalls():
 		var tile := ShopTileScript.new()
 		tile.setup(int(s["uid"]))
 		if info_target.is_valid():

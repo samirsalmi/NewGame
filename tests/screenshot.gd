@@ -69,7 +69,27 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--panel="):
 			match arg.trim_prefix("--panel="):
-				"store", "market": main._show_market()
+				"store": main._show_shop()
+				"market":
+					# A market a while into the game: some areas upgraded, a stall waiting
+					GS.level = maxi(GS.level, 14)
+					GS.bolts = 200
+					GS.coins = 100000
+					for kind in ["butcher", "dairy"]:
+						if not GS.owns_stall_kind(kind):
+							GS._add_stall(kind, 1)
+					GS.upgrade_market("fruit_stall")
+					GS.upgrade_market("fruit_stall")
+					GS.upgrade_market("fruit_stall")
+					GS.upgrade_market("vegetable_stall")
+					for i in 3:
+						GS.buy_ready_stall("fruit_stall")
+					GS.buy_ready_stall("vegetable_stall")
+					GS.buy_ready_stall("butcher")
+					GS.buy_ready_stall("butcher")
+					GS.market["dairy"] = 5
+					main._market_fresh = []
+					main._show_local_market()
 				"station": main._show_machine(GS.machines[1]["uid"])
 				"recipes": main._show_recipes("salad_bowl")
 				"workshop": main._show_workshop("stalls")

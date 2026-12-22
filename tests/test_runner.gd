@@ -27,6 +27,7 @@ func _ready() -> void:
 	_test_customers()
 	_test_orders()
 	_test_compost()
+	_test_market()
 	_test_save_load()
 	_test_guide_rules()
 	await _test_screen()
@@ -994,6 +995,86 @@ func _test_compost() -> void:
 
 # --- Saving ----------------------------------------------------------------
 
+func _test_market() -> void:
+	section("local market")
+	fresh(1)
+	GS.coins = 1000
+	GS.bolts = 100
+	check(GS.market_spots("fruit_stall") == 2 and GS.free_spots("fruit_stall") == 1, "the fruit area starts with 2 spots, 1 free")
+	check(GS.market_area_open("fruit_stall") and not GS.market_area_open("dairy"), "areas open with their stall kind")
+	GS.buy_ready_stall("fruit_stall")
+	check(GS.placed_of("fruit_stall").size() == 2 and GS.stored_stalls().is_empty(), "a second fruit stall takes the free spot")
+	var toasts: Array = []
+	var catch := func(t: String): toasts.append(t)
+	GS.toast.connect(catch)
+	GS.buy_ready_stall("fruit_stall")
+	GS.toast.disconnect(catch)
+	check(GS.stalls_of("fruit_stall").size() == 3 and GS.placed_of("fruit_stall").size() == 2 and GS.stored_stalls("fruit_stall").size() == 1,
+			"a third fruit stall waits in storage")
+	check(not toasts.is_empty() and toasts[-1].begins_with("No room"), "the player hears that it waits in storage")
+	check(GS.placed_stalls().size() == 3, "only placed stalls are in the dock")
+	var waiting: Dictionary = GS.stored_stalls("fruit_stall")[0]
+	var empty_before: int = GS.empty_cells()
+	GS.stall_tap(int(waiting["uid"]))
+	check(GS.empty_cells() == empty_before, "a stall in storage can't be tapped")
+	check(not GS.place_stall(int(waiting["uid"])), "no free spot, no placing")
+	check(GS.market_upgrade_price("fruit_stall") == 300 and GS.market_upgrade_price("vegetable_stall") == 450,
+			"upgrades cost more for later stall kinds")
+	check(GS.upgrade_market("fruit_stall") and GS.coins == 700 and GS.market_spots("fruit_stall") == 3, "an upgrade costs 300 and adds a spot")
+	check(GS.stored_stalls().is_empty() and GS.placed_of("fruit_stall").size() == 3, "the waiting stall moves onto the new spot")
+	var only_veg: Dictionary = GS.placed_of("vegetable_stall")[0]
+	check(not GS.store_stall(int(only_veg["uid"])), "the last stall of a kind stays in the market")
+	var a: Dictionary = GS.placed_of("fruit_stall")[0]
+	check(GS.store_stall(int(a["uid"])) and GS.stored_stalls().size() == 1 and GS.placed_stalls().filter(func(s): return s["kind"] == "fruit_stall").size() == 2,
+			"a stall can be moved to storage")
+	check(GS.place_stall(int(a["uid"])) and GS.stored_stalls().is_empty(), "and placed again")
+	GS.buy_ready_stall("fruit_stall")
+	check(GS.stored_stalls("fruit_stall").size() == 1, "a fourth fruit stall waits in storage")
+	var pair: Array = GS.stall_pair("fruit_stall", 1)
+	GS.merge_stalls(pair[0], pair[1])
+	check(GS.stalls_of("fruit_stall").size() == 3 and GS.placed_of("fruit_stall").size() == 3 and GS.stored_stalls().is_empty(),
+			"merging frees a spot and the waiting stall takes it")
+	GS.coins = 1000000
+	for i in 10:
+		GS.upgrade_market("fruit_stall")
+	check(GS.market_level("fruit_stall") == 5 and GS.market_spots("fruit_stall") == 6 and GS.market_upgrade_price("fruit_stall") == -1,
+			"an area tops out at 6 spots")
+	check(not GS.upgrade_market("fruit_stall"), "no upgrade past the top")
+	# Save and load keep the areas and storage; an old save with too many stalls fits the market
+	fresh(1)
+	GS.coins = 5000
+	GS.bolts = 100
+	GS.upgrade_market("vegetable_stall")
+	for i in 3:
+		GS.buy_ready_stall("vegetable_stall")
+	check(GS.placed_of("vegetable_stall").size() == 3 and GS.stored_stalls().size() == 1, "3 vegetable spots, one stall waits")
+	GS.save_game()
+	GS.market = {}
+	GS.stalls = []
+	check(GS.load_game(), "the save loads")
+	check(GS.market_level("vegetable_stall") == 2 and GS.placed_of("vegetable_stall").size() == 3 and GS.stored_stalls().size() == 1,
+			"market areas and stored stalls come back")
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(GS.save_path))
+	data.erase("market")
+	var old: Array = []
+	for i in 4:
+		old.append({"uid": 100 + i, "kind": "fruit_stall", "level": 1 + (i % 2), "stock": 10, "clock": GS.now()})
+	old.append({"uid": 110, "kind": "vegetable_stall", "level": 1, "stock": 10, "clock": GS.now()})
+	data["stalls"] = old
+	var file := FileAccess.open(GS.save_path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+	file = null
+	check(GS.load_game(), "a save from before the market loads")
+	var kept: Array = GS.placed_of("fruit_stall")
+	check(kept.size() == 2 and kept.all(func(s): return int(s["level"]) == 2) and GS.stored_stalls("fruit_stall").size() == 2,
+			"extra stalls in an old save wait in storage, the best ones stay")
+	check(GS.stalls.size() == 5, "no stall is lost")
+	fresh(12)
+	check(not GS.market_area_open("dairy"), "the dairy area is closed at level 12")
+	GS.level = 13
+	check(GS.market_area_open("dairy"), "and opens at level 13")
+
+
 func _test_save_load() -> void:
 	section("save and load")
 	fresh(4)
@@ -1252,7 +1333,31 @@ func _test_screen() -> void:
 		check(_main._overlay == null, "the X closes the panel")
 	await _tap(_main._market_button)
 	await get_tree().process_frame
-	check(_main._overlay != null and _find_button(_main._overlay, "20") != null, "the market button opens the market, with planks for 20")
+	check(_panel_title() == "Market" and _main._market_areas.has("fruit_stall") and _main._market_areas.has("vegetable_stall"),
+			"the market button opens the local market, with the fruit and vegetable areas")
+	var stall_button: Button = _main._overlay.find_child("Stall%d" % _fruit_uid(), true, false)
+	check(stall_button != null, "the fruit stall stands on a spot in its market area")
+	check(_main._overlay.find_child("Upgrade_fruit_stall", true, false) != null, "each area has an upgrade button")
+	if stall_button:
+		await _tap(stall_button)
+		await get_tree().process_frame
+		check(_panel_title() == "Move to storage?", "tapping a stall in the market asks to move it to storage")
+		var keep := _find_button(_main._overlay, "Keep it")
+		if keep:
+			await _tap(keep)
+			await get_tree().process_frame
+		check(_panel_title() == "Market", "Keep it goes back to the market")
+	var shop_button: Button = _main._overlay.find_child("ShopButton", true, false)
+	check(shop_button != null, "the market has a Shop button")
+	if shop_button:
+		await _tap(shop_button)
+		await get_tree().process_frame
+	check(_has_title("Shop") and _find_button(_main._overlay, "20") != null, "the Shop button opens the shop, with planks for 20")
+	_main._close_panel()
+	await get_tree().process_frame
+	_main._coins_button.pressed.emit()
+	await get_tree().process_frame
+	check(_has_title("Shop"), "the plus on the coins pill opens the shop")
 	_main._close_panel()
 	await get_tree().process_frame
 	await _tap(_main._workshop_button)
@@ -1445,7 +1550,7 @@ func _test_pictures() -> void:
 	for open in [func(): _main._show_item("carrot"), func(): _main._show_item("carrot_and_apple_salad"),
 			func(): _main._show_item("carrot_and_apple_sticks"),
 			func(): _main._show_recipes("cutting_board"), func(): _main._show_machine(GS.machines[0]["uid"]),
-			func(): _main._show_shop_info(GS.stalls[0]["uid"]), func(): _main._show_market(),
+			func(): _main._show_shop_info(GS.stalls[0]["uid"]), func(): _main._show_shop(), func(): _main._show_local_market(),
 			func(): _main._show_workshop("stalls"), func(): _main._show_workshop("machines")]:
 		open.call()
 		await get_tree().process_frame
@@ -1480,6 +1585,13 @@ func _inside_scroll(node: Node) -> bool:
 			return true
 		p = p.get_parent()
 	return false
+
+
+## True when the open panel's ribbon says `text`.
+func _has_title(text: String) -> bool:
+	if _main._overlay == null:
+		return false
+	return _main._overlay.find_children("*", "Label", true, false).any(func(l): return l.text == text and l.get_theme_font_size("font_size") >= 46)
 
 
 func _panel_title() -> String:

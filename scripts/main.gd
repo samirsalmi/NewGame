@@ -15,6 +15,7 @@ const InfoStripScript := preload("res://scripts/info_strip.gd")
 const MenuButtonScript := preload("res://scripts/menu_button.gd")
 const GuideScript := preload("res://scripts/guide.gd")
 const Picto := preload("res://scripts/picto.gd")
+const MarketAreaScript := preload("res://scripts/market_area.gd")
 
 const CELL_SIZE := 142
 const CELL_HEIGHT := 132   # a little less than the width, so the helper strip fits under the board
@@ -77,6 +78,8 @@ var _level_panel_marker := Callable()   # the level panel waiting in the queue, 
 var _clock := 0.0
 var _organize_glow: Control
 var _guide: Control             # the first-sale guide, while it runs
+var _market_fresh: Array = []   # stalls placed since the market was last open: they drop in
+var _market_areas: Dictionary = {}   # stall kind -> its MarketArea while the market is open
 
 
 func _ready() -> void:
@@ -129,6 +132,7 @@ func _ready() -> void:
 	GameState.changed.connect(_refresh)
 	GameState.layout_changed.connect(_rebuild_dock)
 	GameState.built.connect(_on_built)
+	GameState.stall_placed.connect(func(uid: int): _market_fresh.append(uid))
 	GameState.toast.connect(show_toast)
 	GameState.merged.connect(func(i: int):
 		_cells[i].squash()
@@ -242,13 +246,13 @@ func _build_top_bar() -> Control:
 	bar.add_child(level)
 
 	_coins_button = _resource_pill("coin")
-	_coins_button.pressed.connect(_show_market)
+	_coins_button.pressed.connect(_show_shop)
 	bar.add_child(_coins_button)
 	_energy_button = _resource_pill("energy")
-	_energy_button.pressed.connect(_show_market)
+	_energy_button.pressed.connect(_show_shop)
 	bar.add_child(_energy_button)
 	_bolts_button = _resource_pill("bolt", false)
-	_bolts_button.pressed.connect(_show_market)
+	_bolts_button.pressed.connect(_show_shop)
 	bar.add_child(_bolts_button)
 
 	var menu := MenuButtonScript.new()
@@ -258,7 +262,7 @@ func _build_top_bar() -> Control:
 
 
 ## A thick cream pill for coins, energy or bolts: the icon sits in the round
-## knob at its left end and a green plus at the right opens the market. The
+## knob at its left end and a green plus at the right opens the shop. The
 ## pill keeps the art's own height, so the knob stays round.
 func _resource_pill(kind: String, with_plus := true) -> Button:
 	var pill := Button.new()
@@ -369,7 +373,7 @@ func _build_dock() -> Control:
 func _build_side_buttons() -> Control:
 	var column := HBoxContainer.new()
 	column.add_theme_constant_override("separation", 10)
-	_market_button = _square_button("button_market", _show_market)
+	_market_button = _square_button("button_market", func(): _show_local_market())
 	var organize := _square_button("organize_basket", func():
 		_select(-1)
 		GameState.organize())
@@ -411,7 +415,7 @@ func _build_side_buttons() -> Control:
 func _rebuild_dock() -> void:
 	if _stall_dock == null:
 		return
-	if _stall_dock.tiles.size() != GameState.stalls.size() or _dock_uids() != _stall_uids():
+	if _stall_dock.tiles.size() != GameState.placed_stalls().size() or _dock_uids() != _stall_uids():
 		_stall_dock.rebuild()
 	_grid.refresh()
 
@@ -421,7 +425,7 @@ func _dock_uids() -> Array:
 
 
 func _stall_uids() -> Array:
-	return GameState.stalls.map(func(s): return int(s["uid"]))
+	return GameState.placed_stalls().map(func(s): return int(s["uid"]))
 
 
 ## The gift button shows only while level-up rewards wait, with how many.
@@ -1088,7 +1092,7 @@ func _show_item(id: String) -> void:
 		body.add_child(_tile_grid(tiles))
 		var shop: String = GameData.chains[chain]["shop"]
 		body.add_child(_section_title("Sold at"))
-		var owned := GameState.stalls_of(shop)
+		var owned := GameState.placed_of(shop)
 		var stall_tap := _link_to_stall(int(owned[0]["uid"])) if not owned.is_empty() else Callable()
 		var stall_tile := _link_tile("stall:" + shop if not owned.is_empty() else "shadow:stall:" + shop, stall_tap)
 		var stall_row := HBoxContainer.new()
@@ -1451,6 +1455,29 @@ func _show_shop_info(uid: int) -> void:
 ## The workshop's Inventory tab: stored stations, each with a button to put it
 ## back on the grid.
 func _workshop_inventory(body: VBoxContainer) -> void:
+	var waiting: Array = GameState.stored_stalls()
+	if not waiting.is_empty():
+		body.add_child(_section_title("Stalls waiting for a market spot"))
+		var stall_cards: Array = []
+		for s in waiting:
+			var column := VBoxContainer.new()
+			column.add_theme_constant_override("separation", 8)
+			var pic := Picto.row(["stalllevel:%s:%d" % [s["kind"], int(s["level"])]], 130.0, BROWN)
+			pic.custom_minimum_size = Vector2(0, 140)
+			column.add_child(pic)
+			var name := _title(str(GameData.shops[s["kind"]]["name"]), 30, BROWN, true)
+			name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			column.add_child(name)
+			var uid := int(s["uid"])
+			var place := _merge_button(func():
+				GameState.place_stall(uid)
+				_rebuild_workshop(), "Place")
+			place.disabled = GameState.free_spots(str(s["kind"])) <= 0
+			place.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			column.add_child(place)
+			stall_cards.append(_card(column, 18))
+		body.add_child(_tile_grid(stall_cards, 3))
+		body.add_child(_section_title("Stations"))
 	var stored: Array = GameState.stored_machines()
 	if stored.is_empty():
 		var hint := _title("Hold a station and drop it on the workshop button to store it here.", 32, BROWN, true)
@@ -1478,13 +1505,140 @@ func _workshop_inventory(body: VBoxContainer) -> void:
 	body.add_child(_tile_grid(cards, 3))
 
 
-# --- The market ------------------------------------------------------------------
+# --- The local market ------------------------------------------------------------
 
-## The market: energy, board cells and station grid pages; wood planks and
+## The local market: every stall placed in the dock stands on a spot here, in
+## its kind's area. Each area opens with its stall kind and starts with a few
+## spots; coins upgrade it for one more spot and a nicer look. Stalls without a
+## spot wait in storage. Tap a stall to move it to storage.
+func _show_local_market(celebrate := "") -> void:
+	GameState.catch_up()
+	_remember(func(): _show_local_market())
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 18)
+	var top := HBoxContainer.new()
+	top.alignment = BoxContainer.ALIGNMENT_END
+	top.add_theme_constant_override("separation", 16)
+	var shop := _merge_button(func(): _go(_show_shop), "Shop")
+	shop.name = "ShopButton"
+	top.add_child(shop)
+	body.add_child(top)
+	_market_areas = {}
+	for kind in GameData.shop_order:
+		if not GameState.market_area_open(kind):
+			body.add_child(_locked_area(kind))
+			break   # only the next area to open is shown
+		body.add_child(_market_area_card(kind))
+	_open_panel("Market", body)
+	if celebrate != "" and _market_areas.has(celebrate):
+		var area: Control = _market_areas[celebrate]
+		get_tree().process_frame.connect(func():
+			if is_instance_valid(area):
+				area.celebrate(), CONNECT_ONE_SHOT)
+
+
+func _market_area_card(kind: String) -> Control:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 10)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 12)
+	var name := _title(str(GameData.shops[kind]["name"]), 36, BROWN, false)
+	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(name)
+	head.add_child(_title("%d/%d spots" % [GameState.placed_of(kind).size(), GameState.market_spots(kind)], 30, SOFT, false))
+	column.add_child(head)
+	var dropping: Array = _market_fresh.filter(func(uid): return GameState.stall(uid).get("kind", "") == kind)
+	for uid in dropping:
+		_market_fresh.erase(uid)
+	var area := MarketAreaScript.new()
+	area.name = "Area_" + kind
+	area.setup(kind, PANEL_WIDTH - 240.0, dropping)
+	area.stall_pressed.connect(_ask_store_stall)
+	_market_areas[kind] = area
+	column.add_child(area)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	var stored := GameState.stored_stalls(kind)
+	var note := _label("In storage: %d" % stored.size() if not stored.is_empty() else "", 30, SOFT)
+	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(note)
+	if not stored.is_empty() and GameState.free_spots(kind) > 0:
+		stored.sort_custom(func(a, b): return int(a["level"]) > int(b["level"]))
+		var uid := int(stored[0]["uid"])
+		row.add_child(_merge_button(func():
+			GameState.place_stall(uid)
+			_rebuild_market(), "Place"))
+	var price := GameState.market_upgrade_price(kind)
+	if price >= 0:
+		row.add_child(_title("+1 spot", 30, BROWN, false))
+		var up := _price_button(price, func():
+			if GameState.upgrade_market(kind):
+				_rebuild_market(kind))
+		up.name = "Upgrade_" + kind
+		row.add_child(up)
+	else:
+		row.add_child(_title("Top level", 30, GOLD, false))
+	column.add_child(row)
+	return _card(column, 20)
+
+
+## The next area to open: its stall as a shadow and the level it opens at.
+func _locked_area(kind: String) -> Control:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 20)
+	row.add_child(Picto.row(["shadow:stall:" + kind], 110.0, BROWN))
+	var words := VBoxContainer.new()
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_child(_title("New area", 34, SOFT, false))
+	words.add_child(Picto.row(["lock", "level:%d" % int(GameData.shops[kind]["unlock_level"])], 60.0, SOFT))
+	row.add_child(words)
+	return _card(row, 20)
+
+
+func _rebuild_market(celebrate := "") -> void:
+	var scroll := _panel_scroll()
+	var at := scroll.scroll_vertical if scroll else 0
+	_show_local_market(celebrate)
+	_restore_scroll(at)
+
+
+## Tap a stall in the market: move it to storage, after a check.
+func _ask_store_stall(uid: int) -> void:
+	var s := GameState.stall(uid)
+	if s.is_empty():
+		return
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 20)
+	# The stall goes to the workshop's inventory until it is placed again
+	body.add_child(_card(Picto.row(["stalllevel:%s:%d" % [s["kind"], int(s["level"])], ">", "workshop"], 150.0, BROWN)))
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 20)
+	var store := Button.new()
+	store.text = "Store it"
+	UiKit.style_button(store, "red", 32, 30)
+	store.pressed.connect(func():
+		GameState.store_stall(uid)
+		_show_local_market())
+	buttons.add_child(store)
+	var keep := Button.new()
+	keep.text = "Keep it"
+	UiKit.style_button(keep, "blue", 32, 30)
+	keep.pressed.connect(func(): _show_local_market())
+	buttons.add_child(keep)
+	body.add_child(buttons)
+	_open_panel("Move to storage?", body)
+
+
+# --- The shop ------------------------------------------------------------------
+
+## The shop: energy, board cells and station grid pages; wood planks and
 ## machines' first parts for coins; stall frames, machines' second parts and
 ## ready-built stalls and machines for bolts.
-func _show_market() -> void:
+func _show_shop() -> void:
 	GameState.catch_up()
+	_remember(func(): _show_shop())
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 18)
 	var cards: Array = []
@@ -1528,10 +1682,10 @@ func _show_market() -> void:
 		cards.append(_store_row(["machine:%s:1" % kind], ["t:x%d" % GameState.machines_of(kind).size()],
 				int(machine["ready_bolts"]), func(): GameState.buy_ready_machine(kind), true, str(machine["name"])))
 	body.add_child(_tile_grid(cards, 3))
-	_open_panel("Market", body)
+	_open_panel("Shop", body)
 
 
-## A market card for something not open yet: its shadow and the level it opens.
+## A shop card for something not open yet: its shadow and the level it opens.
 func _locked_card(what: Array, at_level: int, name: String) -> Control:
 	var column := VBoxContainer.new()
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1545,9 +1699,9 @@ func _locked_card(what: Array, at_level: int, name: String) -> Control:
 	return _card(column, 18)
 
 
-## The store from before the market; the coins and energy pills open the market.
+## The store from before the shop; the coins and energy pills open the shop.
 func _show_store() -> void:
-	_show_market()
+	_show_shop()
 
 
 func _section_title(text: String) -> Label:
@@ -1556,7 +1710,7 @@ func _section_title(text: String) -> Label:
 	return label
 
 
-## A market card: the picture, its name, how many you have, and the price
+## A shop card: the picture, its name, how many you have, and the price
 ## button that buys one.
 func _store_row(what: Array, detail: Array, price: int, buy: Callable, bolts := false, name := "") -> Control:
 	var column := VBoxContainer.new()
@@ -1580,7 +1734,7 @@ func _store_row(what: Array, detail: Array, price: int, buy: Callable, bolts := 
 		buy.call()
 		var scroll := _panel_scroll()
 		var at := scroll.scroll_vertical if scroll else 0
-		_show_market()
+		_show_shop()
 		_restore_scroll(at)
 	var button := _bolt_button(price, on_press) if bolts else _price_button(price, on_press)
 	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -1756,7 +1910,7 @@ func _workshop_machines(body: VBoxContainer) -> void:
 			body.add_child(_part_row(first))
 			body.add_child(_part_row(second))
 	if shown == 0:
-		body.add_child(_label("Buy parts in the market to build stations.", 30, SOFT))
+		body.add_child(_label("Buy parts in the shop to build stations.", 30, SOFT))
 
 
 ## A part, how many the player has, what two of them make, and a merge button.
@@ -1808,7 +1962,9 @@ func _choose_stall_kind() -> void:
 		b.add_child(name_label)
 		b.pressed.connect(func():
 			GameState.build_stall(kind)
-			_stall_dock.show_uid(int(GameState.stalls_of(kind)[-1]["uid"]))
+			var newest: Dictionary = GameState.stalls_of(kind)[-1]
+			if newest.get("placed", true):
+				_stall_dock.show_uid(int(newest["uid"]))
 			_show_workshop("stalls"))
 		grid.add_child(b)
 	body.add_child(grid)
@@ -1849,7 +2005,7 @@ func _merge_machines(uid_a: int, uid_b: int) -> void:
 	_open_panel("No room", body)
 
 
-## Something new came out of the workshop or the market: a little sparkle on
+## Something new came out of the workshop or the shop: a little sparkle on
 ## the workshop button.
 func _on_built(_what: String) -> void:
 	if _workshop_button:

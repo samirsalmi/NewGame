@@ -17,6 +17,8 @@ signal seat_left(seat: int)                      # a customer left; the ones aft
 signal built(what: String)                      # the workshop made a part, a stall or a machine
 signal gained(kinds: Array)                     # gifts came in: "coins", "energy", "bolts", "stall", "part"
 signal sound(name: String)                      # a moment with its own sound effect (see sfx.gd)
+signal stall_placed(uid: int)                    # a stall was set up on its spot in the market
+signal market_upgraded(kind: String)             # a market area got one more spot
 
 const SAVE_PATH := "user://save.json"
 const SAVE_VERSION := 2
@@ -31,8 +33,11 @@ var board: Array = []            # one item, prep item or dish id per cell, "" w
 var open_cells := 0              # cells 0 .. open_cells - 1 are open
 # Every stall the player owns: {"uid", "kind", "level", "stock", "clock"}. All
 # of them are in the dock: swipe sideways for the kind, up or down for copies.
-# clock is the unix time the next item back counts from.
+# clock is the unix time the next item back counts from. "placed" is true for
+# a stall set up on a spot in the local market (only those are in the dock);
+# the rest wait in storage until a spot is free.
 var stalls: Array = []
+var market: Dictionary = {}      # stall kind -> its market area's level (1 when never upgraded)
 # Every machine: {"uid", "kind", "level", "slot" (page * 10 + place, or -1 when
 # spare in the workshop), "contents": [ids], "recipe": "" or what it cooks,
 # "end": unix time the job is done}. A machine with a recipe whose end has
@@ -117,6 +122,7 @@ func new_game() -> void:
 	board.fill("")
 	open_cells = int(rule("start_open_cells", 49))
 	stalls = []
+	market = {}
 	machines = []
 	parts = {}
 	pages = 1
@@ -160,7 +166,7 @@ func save_game() -> void:
 		"coins": coins, "energy": energy, "energy_clock": energy_clock, "bolts": bolts,
 		"xp": xp, "level": level,
 		"board": board, "open_cells": open_cells,
-		"stalls": stalls, "machines": machines, "parts": parts, "pages": pages,
+		"stalls": stalls, "market": market, "machines": machines, "parts": parts, "pages": pages,
 		"planks_bought": planks_bought, "parts_bought": parts_bought, "next_uid": next_uid,
 		"seats": seats, "free_tap_at": free_tap_at,
 		"packs_bought": packs_bought, "packs_day": packs_day,
@@ -207,7 +213,14 @@ func load_game() -> bool:
 	for s in data.get("stalls", []):
 		if GameData.shops.has(str(s.get("kind", ""))):
 			stalls.append({"uid": int(s["uid"]), "kind": str(s["kind"]), "level": int(s["level"]),
-					"stock": int(s["stock"]), "clock": float(s["clock"])})
+					"stock": int(s["stock"]), "clock": float(s["clock"]), "placed": bool(s.get("placed", true))})
+	market = {}
+	var saved_market: Variant = data.get("market", {})
+	if saved_market is Dictionary:
+		for kind in saved_market:
+			if GameData.shops.has(str(kind)):
+				market[str(kind)] = clampi(int(saved_market[kind]), 1, market_max_level())
+	_fit_market()
 	machines = []
 	for m in data.get("machines", []):
 		if GameData.machines.has(str(m.get("kind", ""))):
@@ -627,7 +640,8 @@ func holdings() -> Dictionary:
 # --- Stalls ------------------------------------------------------------------
 
 func _add_stall(kind: String, stall_level: int) -> Dictionary:
-	var s := {"uid": next_uid, "kind": kind, "level": stall_level, "stock": stall_stock_cap(), "clock": now()}
+	var s := {"uid": next_uid, "kind": kind, "level": stall_level, "stock": stall_stock_cap(), "clock": now(),
+			"placed": free_spots(kind) > 0}
 	next_uid += 1
 	# Keep each kind's copies together, in the kinds' unlock order.
 	var at := stalls.size()
@@ -638,6 +652,10 @@ func _add_stall(kind: String, stall_level: int) -> Dictionary:
 			break
 	stalls.insert(at, s)
 	_layout_dirty = true
+	if s["placed"]:
+		stall_placed.emit(int(s["uid"]))
+	else:
+		toast.emit("No room in the %s area of the market, so the stall waits in storage. Upgrade the area for another spot." % str(GameData.shops[kind]["short_name"]))
 	return s
 
 
@@ -656,10 +674,10 @@ func owns_stall_kind(kind: String) -> bool:
 	return not stalls_of(kind).is_empty()
 
 
-## The stall kinds the player owns, in unlock order.
+## The stall kinds set up in the market, in unlock order.
 func stall_kinds() -> Array:
 	var kinds: Array = []
-	for s in stalls:
+	for s in placed_stalls():
 		if not kinds.has(s["kind"]):
 			kinds.append(s["kind"])
 	return kinds
@@ -671,6 +689,127 @@ func stall_kind_unlocked(kind: String) -> bool:
 
 func stall_stock_cap() -> int:
 	return int(rule("stall_stock", 10))
+
+
+# --- The local market ----------------------------------------------------------
+# Every stall in the dock stands on a spot in the local market. Each stall kind
+# has its own area there, which opens with the kind (by player level) and starts
+# with a few spots; coins upgrade an area for one more spot and a nicer look.
+# A stall with no free spot waits in storage, and can still be merged.
+
+func market_max_level() -> int:
+	return int(rule("market_max_level", 5))
+
+
+func market_level(kind: String) -> int:
+	return clampi(int(market.get(kind, 1)), 1, market_max_level())
+
+
+func market_spots(kind: String) -> int:
+	return int(rule("market_base_spots", 2)) + market_level(kind) - 1
+
+
+func market_area_open(kind: String) -> bool:
+	return GameData.shops.has(kind) and stall_kind_unlocked(kind)
+
+
+func placed_stalls() -> Array:
+	return stalls.filter(func(s): return bool(s.get("placed", true)))
+
+
+func placed_of(kind: String) -> Array:
+	return stalls.filter(func(s): return s["kind"] == kind and bool(s.get("placed", true)))
+
+
+func stored_stalls(kind := "") -> Array:
+	return stalls.filter(func(s): return not bool(s.get("placed", true)) and (kind == "" or s["kind"] == kind))
+
+
+func free_spots(kind: String) -> int:
+	return maxi(0, market_spots(kind) - placed_of(kind).size())
+
+
+## Coins for the area's next spot, or -1 at the top level.
+func market_upgrade_price(kind: String) -> int:
+	var prices: Array = rule("market_upgrade_coins", [300, 900, 2500, 6000])
+	var at := market_level(kind) - 1
+	if at >= prices.size() or market_level(kind) >= market_max_level():
+		return -1
+	var factor := 1.0 + float(maxi(0, GameData.shop_order.find(kind))) * float(rule("market_kind_step", 0.5))
+	return int(round(float(prices[at]) * factor / 10.0)) * 10
+
+
+func upgrade_market(kind: String) -> bool:
+	var price := market_upgrade_price(kind)
+	if not market_area_open(kind) or price < 0:
+		return false
+	if coins < price:
+		_refuse("You need %d coins to upgrade this area." % price)
+		return false
+	coins -= price
+	sound.emit("spend")
+	market[kind] = market_level(kind) + 1
+	_fill_spots(kind)
+	market_upgraded.emit(kind)
+	built.emit("market")
+	_changed()
+	return true
+
+
+## Puts a stall from storage on a free spot in its area.
+func place_stall(uid: int) -> bool:
+	var s := stall(uid)
+	if s.is_empty() or bool(s.get("placed", true)):
+		return false
+	if free_spots(str(s["kind"])) <= 0:
+		_refuse("No free spot. Upgrade the area, or merge two stalls.")
+		return false
+	_set_placed(s)
+	_changed()
+	return true
+
+
+## Takes a stall off its spot into storage. The last one of a kind stays.
+func store_stall(uid: int) -> bool:
+	var s := stall(uid)
+	if s.is_empty() or not bool(s.get("placed", true)):
+		return false
+	if placed_of(str(s["kind"])).size() <= 1:
+		_refuse("Keep at least one %s in the market." % str(GameData.shops[s["kind"]]["name"]))
+		return false
+	_refill(s, now())
+	s["placed"] = false
+	_layout_dirty = true
+	_changed()
+	return true
+
+
+func _set_placed(s: Dictionary) -> void:
+	_refill(s, now())
+	s["placed"] = true
+	s["clock"] = now() if int(s["stock"]) >= stall_stock_cap() else float(s["clock"])
+	_layout_dirty = true
+	stall_placed.emit(int(s["uid"]))
+
+
+## Fills free spots of an area from storage, highest level first.
+func _fill_spots(kind: String) -> void:
+	var waiting := stored_stalls(kind)
+	waiting.sort_custom(func(a, b): return int(a["level"]) > int(b["level"]))
+	for s in waiting:
+		if free_spots(kind) <= 0:
+			break
+		_set_placed(s)
+
+
+## Stalls beyond an area's spots (an old save) go to storage, lowest level first.
+func _fit_market() -> void:
+	for kind in GameData.shop_order:
+		var here := placed_of(kind)
+		here.sort_custom(func(a, b): return int(a["level"]) > int(b["level"]))
+		for i in range(market_spots(kind), here.size()):
+			here[i]["placed"] = false
+			_layout_dirty = true
 
 
 ## Brings items back to a stall for the time passed. True if any came back.
@@ -704,7 +843,7 @@ func free_tap_ready() -> bool:
 ## the stall's stock, which comes back over time.
 func stall_tap(uid: int) -> void:
 	var s := stall(uid)
-	if s.is_empty():
+	if s.is_empty() or not bool(s.get("placed", true)):
 		return
 	var kind: String = s["kind"]
 	_refill(s, now())
@@ -1070,7 +1209,7 @@ func place_machine(uid: int) -> void:
 		return
 	var slot := first_free_slot()
 	if slot < 0:
-		_refuse("The station grid is full. Buy another page in the market.")
+		_refuse("The station grid is full. Buy another page in the shop.")
 		return
 	m["slot"] = slot
 	m.erase("stored")
@@ -1170,10 +1309,12 @@ func merge_stalls(uid_a: int, uid_b: int) -> void:
 			or int(a["level"]) != int(b["level"]) or int(a["level"]) >= GameData.max_stall_level():
 		return
 	stalls.erase(a)
+	b["placed"] = bool(a.get("placed", true)) or bool(b.get("placed", true))
 	b["level"] = int(b["level"]) + 1
 	b["stock"] = stall_stock_cap()
 	b["clock"] = now()
 	_layout_dirty = true
+	_fill_spots(str(b["kind"]))
 	built.emit(b["kind"])
 	_changed()
 
@@ -1643,7 +1784,7 @@ func _merges_needed(id: String, counts: Dictionary, depth: int) -> int:
 ## True if every stall an order draws on has a copy with items left.
 func _order_in_stock(id: String) -> bool:
 	for kind in order_stalls(id):
-		if not stalls.any(func(st): return st["kind"] == kind and int(st["stock"]) > 0):
+		if not placed_stalls().any(func(st): return st["kind"] == kind and int(st["stock"]) > 0):
 			return false
 	return true
 
