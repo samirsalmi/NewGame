@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/state_04.jpg-2d8179f5c6f1c63d2694b199916658df
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
