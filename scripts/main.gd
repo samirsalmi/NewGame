@@ -14,6 +14,8 @@ const CompostBinScript := preload("res://scripts/compost_bin.gd")
 const InfoStripScript := preload("res://scripts/info_strip.gd")
 const MenuButtonScript := preload("res://scripts/menu_button.gd")
 const GuideScript := preload("res://scripts/guide.gd")
+const HintsScript := preload("res://scripts/hints.gd")
+const FarmLessonScript := preload("res://scripts/farm_lesson.gd")
 const Picto := preload("res://scripts/picto.gd")
 const MarketAreaScript := preload("res://scripts/market_area.gd")
 const EventCardScript := preload("res://scripts/event_card.gd")
@@ -82,6 +84,7 @@ var _level_panel_marker := Callable()   # the level panel waiting in the queue, 
 var _clock := 0.0
 var _organize_glow: Control
 var _guide: Control             # the first-sale guide, while it runs
+var _hints: Control             # the "Your turn" card and idle hints for the first levels
 var _market_fresh: Array = []   # stalls placed since the market was last open: they drop in
 var _market_areas: Dictionary = {}   # stall kind -> its MarketArea while the market is open
 var _events: Array = []               # the farm, market and renovation cards left of the orders
@@ -174,6 +177,9 @@ func _ready() -> void:
 	GameState.leveled_up.connect(_on_leveled_up)
 	_rebuild_dock()
 	_refresh()
+	_hints = HintsScript.new()
+	_hints.main = self
+	add_child(_hints)
 	if not GameState.guide_done:
 		# A new player: walk them through a first sale once the screen is laid out.
 		get_tree().process_frame.connect(func():
@@ -2113,6 +2119,11 @@ func _open_farm_map() -> void:
 	add_child(screen)
 	_farm_map = screen
 	_hide_game_under(screen)
+	if GameState.guide_done and not GameState.lesson_done("first_harvest"):
+		# The first visit: the first-harvest lesson walks through one crop
+		var lesson := FarmLessonScript.new()
+		lesson.screen = screen
+		screen.add_child(lesson)
 
 
 ## Hides the kitchen under a screen that covers it, so the phone doesn't draw both;
@@ -2594,7 +2605,12 @@ func _on_leveled_up(level: int, unlocks: Array, _gift_coins: int, _gift_energy: 
 				news.add_child(_label(str(line), 32))
 		if not unlocks.is_empty():
 			body.add_child(_card(news))
+		var tip := GameState.level == 2 and not GameState.lesson_done("rewards") and not GameState.rewards.is_empty()
+		if tip:
+			body.add_child(_rewards_tip())
 		_add_rewards_row(body)
+		if tip:
+			_pulse_claim(body)
 		_open_panel("Level %d!" % GameState.level, body)
 	if _overlay:
 		# A second level-up while a panel shows: one level panel covers both
@@ -2603,6 +2619,27 @@ func _on_leveled_up(level: int, unlocks: Array, _gift_coins: int, _gift_energy: 
 			_level_panel_marker = build
 	else:
 		build.call()
+
+
+## The level 2 lesson: one card on what level-up gifts are, above the gifts.
+func _rewards_tip() -> Control:
+	var words := _label("New levels bring gifts and refill your energy. The clock skips a station's wait, and the crate refills a stall. Tap Claim!", 30)
+	words.name = "RewardsTip"
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return _card(words, 20)
+
+
+## The Claim button gently grows and shrinks until it is pressed; pressing it
+## finishes the rewards lesson.
+func _pulse_claim(body: Control) -> void:
+	var claim := body.find_child("ClaimRewards", true, false) as Button
+	if claim == null:
+		return
+	claim.resized.connect(func(): claim.pivot_offset = claim.size / 2.0)
+	var tween := claim.create_tween().set_loops()
+	tween.tween_property(claim, "scale", Vector2(1.08, 1.08), 0.45).set_trans(Tween.TRANS_SINE)
+	tween.tween_property(claim, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_SINE)
+	claim.pressed.connect(func(): GameState.finish_lesson("rewards"))
 
 
 ## Every waiting reward in one row, the same kinds added together, and one
@@ -2965,6 +3002,12 @@ func start_guide() -> bool:
 	_guide.finished.connect(_on_guide_finished)
 	add_child(_guide)
 	return true
+
+
+## Whether the kitchen screen shows with nothing full-screen on top (the farm
+## map or a renovation), so the first levels' hints may point at it.
+func screen_free_for_hints() -> bool:
+	return not is_instance_valid(_farm_map) and not is_instance_valid(_renovation)
 
 
 func _customers_scroll() -> ScrollContainer:

@@ -37,6 +37,8 @@ func _ready() -> void:
 	await _test_fun()
 	_test_batches()
 	await _test_guide()
+	_test_lesson_rules()
+	await _test_hints()
 	print("\n%d checks, %d failed" % [_checks, _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -1627,6 +1629,7 @@ func _test_screen() -> void:
 	section("screen")
 	fresh(1)
 	GS.guide_done = true   # the guide has its own checks below
+	GS.lessons = {"own_order": true, "hints_off": true, "first_harvest": true}   # and the lessons theirs
 	_main = load("res://scenes/main.tscn").instantiate()
 	add_child(_main)
 	await get_tree().process_frame
@@ -2639,6 +2642,180 @@ func _test_guide() -> void:
 	GS.changed.emit()
 	check(not _main.start_guide() and not is_instance_valid(_main._guide), "a full board doesn't start the guide")
 	check(_no_tooltips(_main), "nothing shows a tooltip")
+
+
+# --- The guided start's later lessons -------------------------------------------
+
+func _test_lesson_rules() -> void:
+	section("lesson rules")
+	GS.new_game()
+	check(GS.lessons.is_empty() and not GS.lesson_done("rewards"), "a new game has had no lessons")
+	GS.finish_lesson("rewards")
+	check(GS.lesson_done("rewards") and not GS.lesson_done("own_order"), "a lesson counts as done once finished")
+	GS.save_game()
+	GS.lessons = {}
+	GS.load_game()
+	check(GS.lesson_done("rewards") and not GS.lesson_done("own_order"), "lessons done come back after a load")
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(GS.save_path))
+	data.erase("lessons")
+	var file := FileAccess.open(GS.save_path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+	file.close()
+	GS.load_game()
+	check(GS.lesson_done("rewards") and GS.lesson_done("own_order") and not GS.lesson_done("hints_off"),
+			"a save from before the lessons skips the early ones but keeps hints on")
+
+
+func _test_hints() -> void:
+	section("first levels' hints")
+	if _main and is_instance_valid(_main):
+		_close_all_panels()
+		_main.queue_free()
+	await get_tree().process_frame
+	fresh(1)
+	GS.guide_done = true
+	_main = load("res://scenes/main.tscn").instantiate()
+	add_child(_main)
+	for k in 4:
+		await get_tree().process_frame
+	var hints: Control = _main._hints
+	var card: Control = hints.find_child("YourTurn", true, false)
+	check(card != null, "after the guide a Your turn card asks for an order on their own")
+	check(hints.hint.is_empty(), "no hint shows while the card is up")
+	if card:
+		await _tap(card.find_child("Okay", true, false))
+		await get_tree().process_frame
+	check(hints.find_child("YourTurn", true, false) == null and not GS.lesson_done("own_order"),
+			"Okay closes the card and the lesson waits for a sale")
+	# Nothing on the board: the hint points at a stall
+	hints.idle = 11.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(not hints.hint.is_empty() and ["tap", "swipe"].has(hints.hint["kind"]) and hints.hint["from"] == _main._stall_dock,
+			"after a while with no touch, a hint points at the stall: %s" % [hints.hint])
+	await _mouse(_point(_main._cells[40]), true)
+	await _mouse(_point(_main._cells[40]), false)
+	check(hints.hint.is_empty() and hints.idle < 1.0, "a touch hides the hint and starts the wait again")
+	# A customer whose order is on the board: the hint points at their card
+	GS.seats[0] = {"order": "apple", "look": 0}
+	GS.board[5] = "apple"
+	GS._changed()
+	await get_tree().process_frame
+	var pick: Dictionary = hints.pick_hint()
+	check(pick.get("kind", "") == "tap" and pick.get("from") == _main._cards[0], "with an order on the board, the hint says to serve it")
+	# Two lemons and an order for an apple: merge them
+	GS.board[5] = ""
+	GS.board[6] = "lemon"
+	GS.board[7] = "lemon"
+	set_batch(["apple"])
+	GS._changed()
+	pick = hints.pick_hint()
+	check(pick.get("kind", "") == "drag" and pick.get("from") == 6 and pick.get("to") == 7,
+			"with two lemons and an apple wanted, the hint says to merge them: %s" % [pick])
+	# Their own sale finishes the lesson
+	GS.board[6] = ""
+	GS.board[7] = ""
+	GS.board[5] = "apple"
+	GS.serve(0, 5)
+	await get_tree().process_frame
+	check(GS.lesson_done("own_order"), "a sale on their own finishes the lesson")
+	# Level 3: no more hints
+	GS.level = 3
+	hints.idle = 11.0
+	await get_tree().process_frame
+	check(hints.hint.is_empty() and not hints.active(), "hints stop at level 3")
+	# The level 2 panel explains the gifts and its Claim finishes the rewards lesson
+	fresh(1)
+	GS.guide_done = true
+	GS.lessons = {"own_order": true}
+	level_up()
+	await get_tree().process_frame
+	check(_main._overlay != null and _main._overlay.find_child("RewardsTip", true, false) != null,
+			"the level 2 panel explains the gifts")
+	var claim: Button = _main._overlay.find_child("ClaimRewards", true, false) if _main._overlay else null
+	if claim:
+		claim.pressed.emit()
+	await get_tree().process_frame
+	check(GS.lesson_done("rewards") and GS.rewards.is_empty(), "Claim takes the gifts and finishes the rewards lesson")
+	level_up()
+	await get_tree().process_frame
+	check(_main._overlay == null or _main._overlay.find_child("RewardsTip", true, false) == null,
+			"later level panels don't repeat it")
+	_close_all_panels()
+	# The No hints button turns them off for good
+	fresh(1)
+	GS.guide_done = true
+	_main.queue_free()
+	await get_tree().process_frame
+	_main = load("res://scenes/main.tscn").instantiate()
+	add_child(_main)
+	for k in 4:
+		await get_tree().process_frame
+	var off: Control = _main._hints.find_child("NoHints", true, false)
+	check(off != null, "the Your turn card has a No hints button")
+	if off:
+		await _tap(off)
+		await get_tree().process_frame
+	check(GS.lesson_done("hints_off") and not _main._hints.active(), "No hints turns the hints off")
+	await _test_farm_lesson()
+
+
+func _test_farm_lesson() -> void:
+	section("first harvest lesson")
+	_close_all_panels()
+	_main.queue_free()
+	await get_tree().process_frame
+	fresh(3)
+	GS.guide_done = true
+	GS.lessons = {"rewards": true, "own_order": true}
+	GS._open_farm()
+	_main = load("res://scenes/main.tscn").instantiate()
+	add_child(_main)
+	for k in 4:
+		await get_tree().process_frame
+	var card: Control = _main._hints.find_child("FarmOpen", true, false)
+	check(card != null, "at level 3 a card says the farm is open")
+	if card == null:
+		return
+	await _tap(card.find_child("GoFarm", true, false))
+	for k in 4:
+		await get_tree().process_frame
+	var map: Control = _main._farm_map
+	check(is_instance_valid(map), "Go to the farm opens the farm")
+	if not is_instance_valid(map):
+		return
+	var lesson: Control = map.find_child("FarmLesson", true, false)
+	check(lesson != null and lesson.step == "plant" and GS.tile_state(lesson.cell) == "empty",
+			"the lesson starts on an empty soil tile")
+	if lesson == null:
+		return
+	check(lesson.target() != null, "an arrow points at the soil")
+	map.view.press_cell(lesson.cell)
+	await get_tree().process_frame
+	var plant: Button = map.find_child("Plant_carrot", true, false)
+	check(plant != null, "tapping the soil opens the seeds")
+	check(lesson.target() != null and plant != null and lesson.target().distance_to(lesson._local(plant.get_global_rect().get_center())) < 1.0,
+			"the arrow moves to the carrots")
+	if plant:
+		plant.pressed.emit()
+	await get_tree().process_frame
+	check(lesson.step == "grow" and GS.tile_left(lesson.cell) <= 6, "planting starts a crop that grows in a few seconds")
+	GS.farm_tiles[lesson.cell]["end"] = GS.now() - 1.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(lesson.step == "harvest", "once ripe, the lesson says to harvest")
+	map.set_tool("")
+	map.view.press_cell(lesson.cell)
+	await get_tree().process_frame
+	check(lesson.step == "done" and GS.tile_state(lesson.cell) == "empty", "a tap harvests and the lesson says well done")
+	await _tap(lesson.find_child("GotIt", true, false))
+	await get_tree().process_frame
+	check(GS.lesson_done("first_harvest") and not is_instance_valid(lesson), "Got it ends the lesson for good")
+	map.close()
+	await get_tree().process_frame
+	_main._farm_map = null
+	await get_tree().process_frame
+	check(_main._hints.find_child("FarmOpen", true, false) == null, "the farm card doesn't come back")
 
 
 func _close_all_panels() -> void:
