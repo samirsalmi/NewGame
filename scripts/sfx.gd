@@ -4,7 +4,13 @@ extends Node
 ## switch on or off in the menu; the choice is kept in user://sound.cfg.
 
 const SOUNDS := ["pop", "merge", "drop", "start", "ding", "collect", "coins", "half",
-		"level_up", "tick", "win", "button", "swish", "plop"]
+		"level_up", "tick", "win", "button", "swish", "plop",
+		"flip", "energy", "bolts", "spend", "no", "place", "shuffle", "compost_bag", "crate", "catch",
+		# One for each station, played when it starts cooking
+		"cook_cutting_board", "cook_salad_bowl", "cook_stove", "cook_grill", "cook_juicer",
+		"cook_mixing_bowl", "cook_fryer", "cook_oven", "cook_coffee_machine", "cook_ice_cream_maker",
+		"cook_wok", "cook_pasta_maker", "cook_smoker", "cook_steamer"]
+const GAIN_GAP := 0.28      # seconds between the sounds of gifts that come together
 const CONFIG := "user://sound.cfg"
 const MUSIC_DB := -9.0
 const SOUNDS_DB := -3.0
@@ -49,7 +55,8 @@ func _ready() -> void:
 	GameState.served.connect(func(_seat: int, _coins: int, _xp: int): play("coins"))
 	GameState.served_part.connect(func(_seat: int): play("half"))
 	GameState.leveled_up.connect(func(_level: int, _unlocks: Array, _c: int, _e: int, _b: int): play("level_up"))
-	GameState.composted.connect(func(_bags: int): play("plop"))
+	GameState.composted.connect(_on_composted)
+	GameState.gained.connect(_on_gained)
 	GameState.compost_sold.connect(func(_bags: int, _coins: int): play("coins"))
 	GameState.built.connect(func(_what: String): play("collect"))
 	get_tree().node_added.connect(_on_node_added)
@@ -58,6 +65,8 @@ func _ready() -> void:
 
 ## Plays one effect; `pitch` above 1 is higher.
 func play(name: String, pitch := 1.0) -> void:
+	if name.begins_with("cook_") and not _streams.has(name):
+		name = "start"   # a new station without its own sound yet
 	last_played = name
 	if not sounds_on or not _streams.has(name):
 		return
@@ -88,6 +97,34 @@ func set_sounds(on: bool) -> void:
 
 func music_playing() -> bool:
 	return _music.playing
+
+
+## Plays one effect a moment from now.
+func play_later(name: String, delay: float, pitch := 1.0) -> void:
+	if delay <= 0.0:
+		play(name, pitch)
+		return
+	get_tree().create_timer(delay).timeout.connect(func(): play(name, pitch))
+
+
+## The bin plops higher the fuller it gets; a full bag has its own sound.
+func _on_composted(bags: int) -> void:
+	if bags > 0:
+		play("compost_bag")
+		return
+	var full := float(GameState.compost_fill) / maxf(1.0, float(GameState.compost_capacity()))
+	play("plop", 0.85 + 0.45 * clampf(full, 0.0, 1.0))
+
+
+## Gifts ring one after the other: coins, energy, bolts, then new things.
+func _on_gained(kinds: Array) -> void:
+	var delay := 0.12
+	for kind in ["coins", "energy", "bolts"]:
+		if kinds.has(kind):
+			play_later(kind, delay)
+			delay += GAIN_GAP
+	if kinds.has("stall") or kinds.has("part"):
+		play_later("collect", delay)
 
 
 ## A merge chimes higher the higher the tier it made.

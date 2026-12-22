@@ -2085,6 +2085,7 @@ func _show_wheel() -> void:
 				var won := int(prizes[pick])
 				if won > 0:
 					Sfx.play("win")
+					Sfx.play_later("energy", 0.45)
 					Juice.sparkle_burst(_fx, pointer.get_global_rect().get_center(), 12, 160.0, 60.0)
 					show_toast("+%d energy" % won)
 				else:

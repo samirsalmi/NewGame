@@ -15,6 +15,7 @@ signal served_part(seat: int)                     # one item of a double order w
 signal seat_moved(from: int)                     # a customer whose order is on the board moved to the front
 signal seat_left(seat: int)                      # a customer left; the ones after moved one seat left
 signal built(what: String)                      # the workshop made a part, a stall or a machine
+signal gained(kinds: Array)                     # gifts came in: "coins", "energy", "bolts", "stall", "part"
 signal sound(name: String)                      # a moment with its own sound effect (see sfx.gd)
 
 const SAVE_PATH := "user://save.json"
@@ -515,6 +516,12 @@ func _drop_point() -> Vector2:
 	return Vector2((columns() - 1) / 2.0, rows())
 
 
+## Something can't be done: says why, with the soft "no" sound.
+func _refuse(text: String) -> void:
+	toast.emit(text)
+	sound.emit("no")
+
+
 ## Drag from one cell to another: move to an empty cell, merge two identical
 ## items, or swap with a different one.
 func move_item(from: int, to: int) -> void:
@@ -525,6 +532,7 @@ func move_item(from: int, to: int) -> void:
 	if b == "":
 		board[to] = a
 		board[from] = ""
+		sound.emit("place")
 	elif a == b and GameData.can_merge(a):
 		board[to] = GameData.next_item(a)
 		board[from] = ""
@@ -532,11 +540,13 @@ func move_item(from: int, to: int) -> void:
 	else:
 		if a == b:
 			if GameData.is_item(a):
-				toast.emit("%s is at the top of its chain." % GameData.display_name(a))
+				_refuse("%s is at the top of its chain." % GameData.display_name(a))
 			elif GameData.is_prep(a):
-				toast.emit("Prep items don't merge. Cook them into a dish.")
+				_refuse("Prep items don't merge. Cook them into a dish.")
 			else:
-				toast.emit("Dishes don't merge. Serve it to a customer.")
+				_refuse("Dishes don't merge. Serve it to a customer.")
+		else:
+			sound.emit("place")
 		board[to] = a
 		board[from] = b
 	_changed()
@@ -554,7 +564,7 @@ func organize() -> void:
 			if board[i] != "":
 				things.append(board[i])
 	if things.is_empty():
-		toast.emit("The board is empty.")
+		_refuse("The board is empty.")
 		return
 	things.sort_custom(func(a: String, b: String) -> bool:
 		var rank_a := 2 if GameData.is_dish(a) else (1 if GameData.is_prep(a) else 0)
@@ -572,6 +582,7 @@ func organize() -> void:
 		return a < b)
 	for k in spots.size():
 		board[spots[k]] = things[k] if k < things.size() else ""
+	sound.emit("shuffle")
 	_changed()
 
 
@@ -588,10 +599,11 @@ func buy_cell() -> void:
 		return
 	var price := int(rule("cell_price", 100))
 	if coins < price:
-		toast.emit("You need %d coins." % price)
+		_refuse("You need %d coins." % price)
 		return
 	coins -= price
 	open_cells += 1
+	sound.emit("spend")
 	toast.emit("New board cell opened!")
 	_changed()
 
@@ -700,19 +712,19 @@ func stall_tap(uid: int) -> void:
 		_guide_tap(s)
 		return
 	if int(s["stock"]) <= 0:
-		toast.emit("Sold out. One comes back in %s." % time_text(stall_wait(s)))
+		_refuse("Sold out. One comes back in %s." % time_text(stall_wait(s)))
 		return
 	var free := free_tap_ready()
 	var price := 0 if free else GameData.shop_tap_price(kind)
 	var cell := nearest_empty(_drop_point())
 	if cell < 0:
-		toast.emit("The board is full. Merge or serve to make room.")
+		_refuse("The board is full. Merge or serve to make room.")
 		return
 	if energy < 1 and not free:
-		toast.emit("Out of energy. You get 1 back every %s." % time_text(int(float(GameData.settings.get("minutes_per_energy", 2)) * 60.0)))
+		_refuse("Out of energy. You get 1 back every %s." % time_text(int(float(GameData.settings.get("minutes_per_energy", 2)) * 60.0)))
 		return
 	if coins < price:
-		toast.emit("You need %d coins." % price)
+		_refuse("You need %d coins." % price)
 		return
 	if not free:
 		energy -= 1   # the free tap costs nothing at all
@@ -810,14 +822,14 @@ func _guide_tap(s: Dictionary) -> void:
 		return
 	var cell := nearest_empty(_drop_point())
 	if cell < 0:
-		toast.emit("The board is full. Merge or serve to make room.")
+		_refuse("The board is full. Merge or serve to make room.")
 		return
 	if not guide_practice:
 		# A real purchase, like any other tap (the free tap counts too).
 		var free := free_tap_ready()
 		var price := 0 if free else GameData.shop_tap_price(s["kind"])
 		if (energy < 1 and not free) or coins < price:
-			toast.emit("You need 1 energy.")
+			_refuse("You need 1 energy.")
 			return
 		if not free:
 			energy -= 1
@@ -939,13 +951,13 @@ func machine_drop(uid: int, from: int) -> void:
 	var id: String = board[from]
 	var name := str(GameData.machines[m["kind"]]["name"]).to_lower()
 	if machine_running(m):
-		toast.emit("The %s is busy." % name)
+		_refuse("The %s is busy." % name)
 		return
 	if machine_done(m):
-		toast.emit("Collect what the %s made first." % name)
+		_refuse("Collect what the %s made first." % name)
 		return
 	if GameData.is_dish(id):
-		toast.emit("This dish is ready. Serve it to a customer.")
+		_refuse("This dish is ready. Serve it to a customer.")
 		return
 	var combo: Array = m["contents"].duplicate()
 	combo.append(id)
@@ -966,13 +978,13 @@ func machine_drop(uid: int, from: int) -> void:
 		ok = true
 	if not ok:
 		if machine_needed > 0:
-			toast.emit("That recipe needs a level %d %s." % [machine_needed, name])
+			_refuse("That recipe needs a level %d %s." % [machine_needed, name])
 		elif locked_level > 0:
-			toast.emit("That recipe unlocks at level %d." % locked_level)
+			_refuse("That recipe unlocks at level %d." % locked_level)
 		elif m["contents"].is_empty():
-			toast.emit("The %s doesn't use %s." % [name, GameData.display_name(id).to_lower()])
+			_refuse("The %s doesn't use %s." % [name, GameData.display_name(id).to_lower()])
 		else:
-			toast.emit("No recipe uses %s." % _names(combo))
+			_refuse("No recipe uses %s." % _names(combo))
 		return
 	board[from] = ""
 	m["contents"].append(id)
@@ -988,7 +1000,7 @@ func machine_start(uid: int) -> void:
 		return
 	m["recipe"] = recipe["id"]
 	m["end"] = now() + GameData.recipe_seconds(recipe["id"], int(m["level"]))
-	sound.emit("start")
+	sound.emit("cook_" + str(m["kind"]))   # each station has its own sound
 	_changed()
 
 
@@ -1009,7 +1021,7 @@ func machine_collect(uid: int) -> void:
 		return
 	var cell := nearest_empty(_drop_point())
 	if cell < 0:
-		toast.emit("The board is full. Merge or serve to make room.")
+		_refuse("The board is full. Merge or serve to make room.")
 		return
 	board[cell] = m["recipe"]
 	m["recipe"] = ""
@@ -1027,11 +1039,12 @@ func machine_take_back(uid: int, index: int) -> void:
 		return
 	var cell := nearest_empty(_drop_point())
 	if cell < 0:
-		toast.emit("The board is full. Merge or serve to make room.")
+		_refuse("The board is full. Merge or serve to make room.")
 		return
 	board[cell] = m["contents"][index]
 	m["contents"].remove_at(index)
 	item_added.emit(cell)
+	sound.emit("drop")
 	_changed()
 
 
@@ -1046,6 +1059,7 @@ func move_machine(uid: int, slot: int) -> void:
 		other["slot"] = m["slot"]
 	m["slot"] = slot
 	_layout_dirty = true
+	sound.emit("drop")
 	_changed()
 
 
@@ -1056,11 +1070,12 @@ func place_machine(uid: int) -> void:
 		return
 	var slot := first_free_slot()
 	if slot < 0:
-		toast.emit("The station grid is full. Buy another page in the market.")
+		_refuse("The station grid is full. Buy another page in the market.")
 		return
 	m["slot"] = slot
 	m.erase("stored")
 	_layout_dirty = true
+	sound.emit("drop")
 	_changed()
 
 
@@ -1071,11 +1086,12 @@ func store_machine(uid: int) -> bool:
 	if m.is_empty() or int(m["slot"]) < 0:
 		return false
 	if m["recipe"] != "" or not m["contents"].is_empty():
-		toast.emit("Empty the station before you store it.")
+		_refuse("Empty the station before you store it.")
 		return false
 	m["slot"] = -1
 	m["stored"] = true
 	_layout_dirty = true
+	sound.emit("drop")
 	_changed()
 	return true
 
@@ -1249,17 +1265,19 @@ func page_price() -> int:
 
 func _pay_coins(price: int) -> bool:
 	if coins < price:
-		toast.emit("You need %d coins." % price)
+		_refuse("You need %d coins." % price)
 		return false
 	coins -= price
+	sound.emit("spend")
 	return true
 
 
 func _pay_bolts(price: int) -> bool:
 	if bolts < price:
-		toast.emit("You need %d bolts. You earn bolts by levelling up." % price)
+		_refuse("You need %d bolts. You earn bolts by levelling up." % price)
 		return false
 	bolts -= price
+	sound.emit("bolts")
 	return true
 
 
@@ -1699,7 +1717,7 @@ func serve(seat: int, from: int) -> void:
 	var wants := seat_wants(seat)
 	if not wants.has(board[from]):
 		var names: Array = wants.map(func(id): return GameData.display_name(id).to_lower())
-		toast.emit("This customer wants %s." % " and ".join(names))
+		_refuse("This customer wants %s." % " and ".join(names))
 		return
 	if wants.size() > 1:
 		# One item of a double order: the customer keeps it and waits for the other.
@@ -1748,10 +1766,10 @@ func dismiss(seat: int) -> void:
 	if order_of(seat) == "":
 		return
 	if seat == guide_seat:
-		toast.emit("This customer is part of the guide.")
+		_refuse("This customer is part of the guide.")
 		return
 	if seats[seat].has("batch"):
-		toast.emit("This order counts toward your level, so it stays.")
+		_refuse("This order counts toward your level, so it stays.")
 		return
 	_empty_seat(seat)
 	_changed()
@@ -2164,6 +2182,7 @@ func wheel_seconds_left() -> int:
 func finish_fun(gift_energy := 0) -> void:
 	if gift_energy > 0:
 		energy += gift_energy
+		sound.emit("energy")
 	fun_index += 1
 	fun_at = now() + float(rule("fun_task_hours", 2.5)) * 3600.0
 	request = []
@@ -2283,12 +2302,15 @@ func open_crate(k: int) -> String:
 	if crates.is_empty() or k < 0 or k >= crates.size() or crates_opened.has(k) or crate_picks_left() <= 0:
 		return ""
 	crates_opened.append(k)
+	sound.emit("crate")
 	var prize := str(crates[k])
 	match prize.get_slice(":", 0):
 		"energy":
 			energy += int(prize.get_slice(":", 1))
+			gained.emit(["energy"])
 		"coins":
 			coins += int(prize.get_slice(":", 1))
+			gained.emit(["coins"])
 	_changed()
 	return prize
 
@@ -2357,8 +2379,15 @@ func claim_reward(index: int) -> void:
 
 
 func claim_all_rewards() -> void:
+	var kinds: Array = []
+	for r in rewards:
+		var kind := str(r["kind"]).trim_suffix("_fill")
+		if not kinds.has(kind):
+			kinds.append(kind)
 	while not rewards.is_empty():
 		claim_reward(0)
+	if not kinds.is_empty():
+		gained.emit(kinds)
 
 
 ## The waiting rewards with the same kind added together (20 + 40 coins is
@@ -2458,11 +2487,12 @@ func buy_energy_pack() -> void:
 	catch_up()
 	var price := energy_pack_price()
 	if bolts < price:
-		toast.emit("You need %d bolts. You earn bolts by levelling up." % price)
+		_refuse("You need %d bolts. You earn bolts by levelling up." % price)
 		return
 	bolts -= price
 	energy += energy_pack_amount()
 	packs_bought += 1
+	sound.emit("energy")
 	_changed()
 
 

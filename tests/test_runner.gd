@@ -1340,6 +1340,37 @@ func _test_screen() -> void:
 	sfx.last_played = ""
 	GS.sound.emit("pop")
 	check(sfx.last_played == "pop", "a stall tap pops")
+	for kind in GameData.machines:
+		sfx.play("cook_" + str(kind))
+		check(sfx.last_played == "cook_" + str(kind), "the %s has its own cooking sound" % kind)
+	sfx.play("cook_nothing_yet")
+	check(sfx.last_played == "start", "a station without its own sound uses the shared one")
+	GS.composted.emit(0)
+	check(sfx.last_played == "plop", "composting plops")
+	GS.composted.emit(1)
+	check(sfx.last_played == "compost_bag", "a full bag of compost has its own sound")
+	GS._refuse("No.")
+	check(sfx.last_played == "no", "something that can't be done sounds a soft no")
+	var bolts_at_sound: int = GS.bolts
+	var energy_at_sound: int = GS.energy
+	GS.bolts = GS.energy_pack_price()
+	GS.buy_energy_pack()
+	check(sfx.last_played == "energy", "gaining energy has its own sound")
+	GS.bolts = bolts_at_sound
+	GS.energy = energy_at_sound
+	GS.board[10] = "onion"
+	GS.board[11] = ""
+	GS.move_item(10, 11)
+	check(sfx.last_played == "place", "setting an item down taps")
+	GS.board[11] = ""
+	var dock_kinds: Array = _main.find_children("*", "Control", true, false).filter(func(c): return c.get_script() == load("res://scripts/stall_dock.gd"))
+	if not dock_kinds.is_empty() and dock_kinds[0].kinds.size() > 1:
+		sfx.last_played = ""
+		dock_kinds[0].show_kind(dock_kinds[0].kind_index + 1, 1)
+		check(sfx.last_played == "flip", "turning to another stall flicks")
+		dock_kinds[0].show_kind(dock_kinds[0].kind_index - 1, -1, false)
+	else:
+		check(false, "the stall dock has kinds to turn between")
 	_main._show_menu()
 	await get_tree().process_frame
 	check(_main._music_switch != null and _main._music_switch.text == "Music: On", "the menu has a Music switch, on")

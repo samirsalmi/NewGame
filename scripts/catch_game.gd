@@ -100,6 +100,7 @@ func _process(delta: float) -> void:
 		if f.position.y + FRUIT >= catch_line and f.position.y + FRUIT <= catch_line + 60.0 \
 				and centre >= _basket.position.x and centre <= _basket.position.x + BASKET.x:
 			_points += 1
+			Sfx.play("catch", minf(1.0 + 0.03 * _points, 1.6))
 			_score.text = str(_points)
 			_fruit.erase(pair)
 			f.queue_free()

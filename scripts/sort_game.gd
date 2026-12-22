@@ -86,7 +86,9 @@ func choose(chain: String, button: Control = null) -> void:
 	if GameData.items[_current]["chain"] == chain:
 		_points += 1
 		_score.text = str(_points)
+		Sfx.play("catch", minf(1.0 + 0.03 * _points, 1.6))
 	elif button:
+		Sfx.play("no")
 		var start := button.position
 		var t := button.create_tween()
 		for dx in [-14.0, 14.0, -8.0, 0.0]:

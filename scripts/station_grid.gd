@@ -92,6 +92,7 @@ func show_page(index: int, dir := 1, animate := true) -> void:
 		tiles[k].slot = page * GameState.slots_per_page() + k
 	refresh()
 	if changed and animate and is_inside_tree():
+		Sfx.play("flip", 0.8 if dir > 0 else 0.74)   # heavier than the stalls
 		_grid.position = Vector2(0, size.y * dir)
 		create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT) \
 				.tween_property(_grid, "position", Vector2.ZERO, SLIDE_TIME)

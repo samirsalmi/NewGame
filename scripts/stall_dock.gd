@@ -192,6 +192,8 @@ func show_kind(index: int, dir := 1, animate := true) -> void:
 		return
 	var old := current_tile()
 	kind_index = index
+	if animate:
+		Sfx.play("flip", 1.0 if dir > 0 else 0.93)
 	_slide(old, current_tile(), Vector2(dir, 0), animate)
 
 
@@ -205,6 +207,8 @@ func show_copy(index: int, dir := 1, animate := true) -> void:
 		return
 	var old := current_tile()
 	copy_index[current_kind()] = index
+	if animate:
+		Sfx.play("flip", 1.18 if dir > 0 else 1.1)   # up and down sit a little higher than sideways
 	_slide(old, current_tile(), Vector2(0, dir), animate)
 
 
