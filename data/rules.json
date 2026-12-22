@@ -346,5 +346,214 @@
         "ripe": "farm/crops/coffee/bush_ripe"
       }
     }
+  ],
+  "restaurants": [
+    {
+      "id": "algiers_cafe",
+      "name": "Algiers café",
+      "unlock_level": 3,
+      "outside": "world/outside_algiers_cafe",
+      "room_before": "world/algiers_cafe/room_before",
+      "room_after": "world/algiers_cafe/room_after",
+      "reward": {
+        "bolts": 15,
+        "energy": 100
+      },
+      "steps": [
+        {
+          "name": "Clean and paint",
+          "coins": 100,
+          "pieces": [],
+          "room": true
+        },
+        {
+          "name": "Counter",
+          "coins": 150,
+          "pieces": [
+            {
+              "art": "world/algiers_cafe/counter",
+              "x": 0.7,
+              "y": 0.9,
+              "size": 0.4
+            },
+            {
+              "art": "world/algiers_cafe/display_case",
+              "x": 0.92,
+              "y": 0.87,
+              "size": 0.18,
+              "z": 1
+            }
+          ]
+        },
+        {
+          "name": "Coffee machine",
+          "coins": 200,
+          "pieces": [
+            {
+              "art": "world/algiers_cafe/espresso_machine",
+              "x": 0.7,
+              "y": 0.69,
+              "size": 0.17,
+              "z": 1
+            }
+          ]
+        },
+        {
+          "name": "Window",
+          "coins": 250,
+          "pieces": [
+            {
+              "art": "world/algiers_cafe/window",
+              "x": 0.24,
+              "y": 0.52,
+              "size": 0.28
+            }
+          ]
+        },
+        {
+          "name": "Rug",
+          "coins": 300,
+          "pieces": [
+            {
+              "art": "world/algiers_cafe/rug",
+              "x": 0.46,
+              "y": 0.99,
+              "size": 0.4,
+              "z": -1
+            }
+          ]
+        },
+        {
+          "name": "Table and bench",
+          "coins": 400,
+          "pieces": [
+            {
+              "art": "world/algiers_cafe/bench",
+              "x": 0.18,
+              "y": 0.97,
+              "size": 0.26
+            },
+            {
+              "art": "world/algiers_cafe/table_round",
+              "x": 0.36,
+              "y": 0.96,
+              "size": 0.24
+            }
+          ]
+        },
+        {
+          "name": "Lamps and fan",
+          "coins": 500,
+          "pieces": [
+            {
+              "art": "world/algiers_cafe/lamp",
+              "x": 0.3,
+              "y": 0.24,
+              "size": 0.13
+            },
+            {
+              "art": "world/algiers_cafe/lamp",
+              "x": 0.62,
+              "y": 0.24,
+              "size": 0.13
+            },
+            {
+              "art": "world/algiers_cafe/ceiling_fan",
+              "x": 0.46,
+              "y": 0.13,
+              "size": 0.2
+            }
+          ]
+        },
+        {
+          "name": "Spice shelf",
+          "coins": 600,
+          "pieces": [
+            {
+              "art": "world/algiers_cafe/shelf",
+              "x": 0.68,
+              "y": 0.4,
+              "size": 0.22
+            }
+          ]
+        },
+        {
+          "name": "Square table",
+          "coins": 700,
+          "pieces": [
+            {
+              "art": "world/algiers_cafe/table_square",
+              "x": 0.56,
+              "y": 0.97,
+              "size": 0.24
+            }
+          ]
+        },
+        {
+          "name": "Palm and painting",
+          "coins": 800,
+          "pieces": [
+            {
+              "art": "world/algiers_cafe/palm",
+              "x": 0.07,
+              "y": 0.92,
+              "size": 0.22
+            },
+            {
+              "art": "world/algiers_cafe/painting",
+              "x": 0.46,
+              "y": 0.5,
+              "size": 0.15
+            }
+          ]
+        },
+        {
+          "name": "Menu and tea",
+          "coins": 900,
+          "pieces": [
+            {
+              "art": "world/algiers_cafe/menu_board",
+              "x": 0.8,
+              "y": 0.99,
+              "size": 0.17,
+              "z": 2
+            },
+            {
+              "art": "world/algiers_cafe/tea_set",
+              "x": 0.58,
+              "y": 0.8,
+              "size": 0.12,
+              "z": 1
+            }
+          ]
+        },
+        {
+          "name": "Sign",
+          "coins": 1000,
+          "pieces": [
+            {
+              "art": "world/algiers_cafe/sign",
+              "x": 0.46,
+              "y": 0.31,
+              "size": 0.2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "paris_bistro",
+      "name": "Paris bistro",
+      "unlock_level": 15,
+      "outside": "world/outside_paris_bistro",
+      "steps": []
+    },
+    {
+      "id": "rome_trattoria",
+      "name": "Rome trattoria",
+      "unlock_level": 30,
+      "outside": "world/outside_rome_trattoria",
+      "steps": []
+    }
   ]
 }

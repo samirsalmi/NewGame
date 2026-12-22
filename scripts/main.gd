@@ -17,6 +17,7 @@ const GuideScript := preload("res://scripts/guide.gd")
 const Picto := preload("res://scripts/picto.gd")
 const MarketAreaScript := preload("res://scripts/market_area.gd")
 const FarmLandScript := preload("res://scripts/farm_land.gd")
+const RestaurantSceneScript := preload("res://scripts/restaurant_scene.gd")
 
 const CELL_SIZE := 142
 const CELL_HEIGHT := 132   # a little less than the width, so the helper strip fits under the board
@@ -1534,6 +1535,9 @@ func _show_local_market(celebrate := "") -> void:
 	var farm := _merge_button(func(): _show_farm(), "Farm")
 	farm.name = "FarmButton"
 	top.add_child(farm)
+	var world := _merge_button(func(): _show_world(), "World")
+	world.name = "WorldButton"
+	top.add_child(world)
 	var shop := _merge_button(func(): _go(_show_shop), "Shop")
 	shop.name = "ShopButton"
 	top.add_child(shop)
@@ -1780,6 +1784,108 @@ func _cash_button(price: int, on_press: Callable) -> Button:
 	button.disabled = GameState.cash < price
 	button.pressed.connect(on_press)
 	return button
+
+
+# --- World renovations -----------------------------------------------------------
+
+## The world: restaurants to renovate with coins, one after another.
+func _show_world() -> void:
+	_remember(func(): _show_world())
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 18)
+	var top := HBoxContainer.new()
+	top.alignment = BoxContainer.ALIGNMENT_END
+	var market := _merge_button(func(): _show_local_market(), "Market")
+	market.name = "MarketButton"
+	top.add_child(market)
+	body.add_child(top)
+	for id in GameState.restaurant_ids():
+		body.add_child(_restaurant_card(id))
+	_open_panel("World", body)
+
+
+func _restaurant_card(id: String) -> Control:
+	var data := GameState.restaurant_data(id)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 20)
+	var pic := TextureRect.new()
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.custom_minimum_size = Vector2(170, 170)
+	pic.texture = RestaurantSceneScript.art(str(data.get("outside", "")))
+	var open := GameState.restaurant_open(id)
+	if not open and not GameState.restaurant_finished(id):
+		pic.modulate = Color(0.2, 0.16, 0.12, 0.6)
+	if pic.texture == null:
+		var stand_in := ColorRect.new()
+		stand_in.color = Color("d9b98c") if open else Color(0.3, 0.25, 0.2, 0.4)
+		stand_in.custom_minimum_size = Vector2(170, 170)
+		row.add_child(stand_in)
+	else:
+		row.add_child(pic)
+	var info := VBoxContainer.new()
+	info.alignment = BoxContainer.ALIGNMENT_CENTER
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.add_theme_constant_override("separation", 8)
+	info.add_child(_title(str(data["name"]), 36, BROWN, false))
+	var steps := GameState.restaurant_steps(id)
+	if GameState.restaurant_finished(id):
+		info.add_child(Picto.row(["check", "t:%d/%d" % [steps.size(), steps.size()]], 52.0, Color("2f6b2f")))
+	elif open:
+		var bar := ProgressBar.new()
+		bar.show_percentage = false
+		bar.custom_minimum_size = Vector2(300, 26)
+		bar.max_value = steps.size()
+		bar.value = GameState.steps_done(id)
+		info.add_child(bar)
+		info.add_child(_title("%d/%d" % [GameState.steps_done(id), steps.size()], 30, SOFT, false))
+	elif steps.is_empty():
+		info.add_child(_title("Coming soon", 30, SOFT, false))
+	else:
+		info.add_child(Picto.row(["lock", "level:%d" % int(data.get("unlock_level", 1))], 56.0, SOFT))
+	row.add_child(info)
+	if open or GameState.restaurant_finished(id):
+		var go := _merge_button(func(): _go(func(): _show_restaurant(id)), "Open")
+		go.name = "Open_" + id
+		row.add_child(go)
+	return _card(row, 20)
+
+
+## One restaurant: its room, and the next renovation step with its coin price.
+func _show_restaurant(id: String, popping := -1) -> void:
+	_remember(func(): _show_restaurant(id))
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 16)
+	var scene := RestaurantSceneScript.new()
+	scene.name = "Scene"
+	scene.setup(id, PANEL_WIDTH - 200.0, popping)
+	body.add_child(scene)
+	var steps := GameState.restaurant_steps(id)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	var step := GameState.next_renovation(id)
+	if step.is_empty():
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_child(Picto.row(["check", "t:%d/%d" % [steps.size(), steps.size()]], 64.0, Color("2f6b2f")))
+	else:
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.alignment = BoxContainer.ALIGNMENT_CENTER
+		info.add_child(_title(str(step["name"]), 36, BROWN, false))
+		info.add_child(_title("%d/%d" % [GameState.steps_done(id), steps.size()], 30, SOFT, false))
+		row.add_child(info)
+		var buy := _price_button(int(step["coins"]), func():
+			if GameState.renovate(id):
+				var scroll := _panel_scroll()
+				var at := scroll.scroll_vertical if scroll else 0
+				_navigating = true
+				_show_restaurant(id, GameState.steps_done(id) - 1)
+				_navigating = false
+				_restore_scroll(at))
+		buy.name = "Renovate"
+		row.add_child(buy)
+	body.add_child(_card(row, 20))
+	_open_panel(str(GameState.restaurant_data(id)["name"]), body)
 
 
 # --- The shop ------------------------------------------------------------------

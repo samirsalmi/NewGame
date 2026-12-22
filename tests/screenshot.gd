@@ -107,6 +107,15 @@ func _ready() -> void:
 					GS.farm["butcher"]["fields"] = [t + 200, 0.0]
 					GS.farm["butcher"]["stock"] = 0
 					main._show_farm()
+				"cafe", "cafe_half":
+					GS.level = maxi(GS.level, 3)
+					var name := arg.trim_prefix("--panel=")
+					GS.renovations["algiers_cafe"] = 12 if name == "cafe" else 5
+					main._show_restaurant("algiers_cafe")
+				"world":
+					GS.level = maxi(GS.level, 3)
+					GS.renovations["algiers_cafe"] = 5
+					main._show_world()
 				"station": main._show_machine(GS.machines[1]["uid"])
 				"recipes": main._show_recipes("salad_bowl")
 				"workshop": main._show_workshop("stalls")

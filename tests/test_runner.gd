@@ -29,6 +29,7 @@ func _ready() -> void:
 	_test_compost()
 	_test_market()
 	_test_farm()
+	_test_renovations()
 	_test_save_load()
 	_test_guide_rules()
 	await _test_screen()
@@ -1149,6 +1150,38 @@ func _test_farm() -> void:
 			"cash, lands, plots and stock come back")
 
 
+func _test_renovations() -> void:
+	section("world renovations")
+	fresh(2)
+	check(not GS.restaurant_open("algiers_cafe"), "the café is closed at level 2")
+	GS.level = 3
+	check(GS.restaurant_open("algiers_cafe") and not GS.restaurant_open("paris_bistro"), "at level 3 the café opens, not the bistro")
+	var steps: Array = GS.restaurant_steps("algiers_cafe")
+	check(steps.size() == 12, "the café has 12 steps")
+	var art_ok := true
+	for st in steps:
+		for p in st.get("pieces", []):
+			art_ok = art_ok and str(p.get("art", "")).begins_with("world/algiers_cafe/")
+	check(art_ok, "every piece names its picture")
+	GS.coins = 50
+	check(not GS.renovate("algiers_cafe") and GS.steps_done("algiers_cafe") == 0, "a step costs coins")
+	GS.coins = 100
+	check(GS.renovate("algiers_cafe") and GS.coins == 0 and GS.steps_done("algiers_cafe") == 1, "the first step costs 100")
+	GS.coins = 1000000
+	var bolts_before: int = GS.bolts
+	var energy_before: int = GS.energy
+	for i in 20:
+		GS.renovate("algiers_cafe")
+	check(GS.restaurant_finished("algiers_cafe") and GS.steps_done("algiers_cafe") == 12, "all 12 steps can be done")
+	check(GS.bolts == bolts_before + 15 and GS.energy == energy_before + 100, "finishing gives 15 bolts and 100 energy")
+	check(GS.next_renovation("algiers_cafe").is_empty() and not GS.renovate("algiers_cafe"), "nothing left to do")
+	GS.level = 20
+	check(not GS.restaurant_open("paris_bistro"), "the bistro waits for its pictures and steps")
+	GS.save_game()
+	GS.renovations = {}
+	check(GS.load_game() and GS.steps_done("algiers_cafe") == 12, "renovations come back after loading")
+
+
 func _test_save_load() -> void:
 	section("save and load")
 	fresh(4)
@@ -1432,7 +1465,21 @@ func _test_screen() -> void:
 			await _tap(to_market)
 			await get_tree().process_frame
 		check(_panel_title() == "Market", "the farm's Market button goes back to the market")
+	var world_button: Button = _main._overlay.find_child("WorldButton", true, false)
+	check(world_button != null, "the market has a World button")
 	GS.level = 3
+	if world_button:
+		await _tap(world_button)
+		await get_tree().process_frame
+		check(_has_title("World"), "the World button opens the world")
+		var open_cafe: Button = _main._overlay.find_child("Open_algiers_cafe", true, false)
+		check(open_cafe != null, "the café can be opened at level 3")
+		if open_cafe:
+			await _tap(open_cafe)
+			await get_tree().process_frame
+			check(_has_title("Algiers café") and _main._overlay.find_child("Renovate", true, false) != null,
+					"the café shows its room and the next step")
+	GS.renovations = {}
 	GS.catch_up()
 	_main._show_farm()
 	await get_tree().process_frame
@@ -1650,7 +1697,7 @@ func _test_pictures() -> void:
 	for open in [func(): _main._show_item("carrot"), func(): _main._show_item("carrot_and_apple_salad"),
 			func(): _main._show_item("carrot_and_apple_sticks"),
 			func(): _main._show_recipes("cutting_board"), func(): _main._show_machine(GS.machines[0]["uid"]),
-			func(): _main._show_shop_info(GS.stalls[0]["uid"]), func(): _main._show_shop(), func(): _main._show_local_market(), func(): _main._show_farm(),
+			func(): _main._show_shop_info(GS.stalls[0]["uid"]), func(): _main._show_shop(), func(): _main._show_local_market(), func(): _main._show_farm(), func(): _main._show_world(), func(): _main._show_restaurant("algiers_cafe"),
 			func(): _main._show_workshop("stalls"), func(): _main._show_workshop("machines")]:
 		open.call()
 		await get_tree().process_frame

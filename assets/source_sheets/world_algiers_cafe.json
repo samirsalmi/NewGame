@@ -1,0 +1,82 @@
+{
+ "grid": [
+  6,
+  4
+ ],
+ "items": [
+  {
+   "dest": "world/algiers_cafe/room_before.png",
+   "group": "room"
+  },
+  {
+   "dest": "world/algiers_cafe/room_after.png",
+   "group": "room"
+  },
+  {
+   "dest": "world/algiers_cafe/counter.png"
+  },
+  {
+   "dest": "world/algiers_cafe/espresso_machine.png"
+  },
+  {
+   "dest": "world/algiers_cafe/table_round.png"
+  },
+  {
+   "dest": "world/algiers_cafe/table_square.png"
+  },
+  {
+   "dest": "world/algiers_cafe/lamp.png"
+  },
+  {
+   "dest": "world/algiers_cafe/palm.png"
+  },
+  {
+   "dest": "world/algiers_cafe/painting.png"
+  },
+  {
+   "dest": "world/algiers_cafe/menu_board.png"
+  },
+  {
+   "dest": "world/algiers_cafe/rug.png"
+  },
+  {
+   "dest": "world/algiers_cafe/shelf.png"
+  },
+  {
+   "dest": "world/algiers_cafe/sign.png"
+  },
+  {
+   "dest": "world/algiers_cafe/window.png"
+  },
+  {
+   "dest": "world/algiers_cafe/ceiling_fan.png"
+  },
+  {
+   "dest": "world/algiers_cafe/display_case.png"
+  },
+  {
+   "dest": "world/algiers_cafe/bench.png"
+  },
+  {
+   "dest": "world/algiers_cafe/tea_set.png"
+  },
+  {
+   "dest": "ui/button_world.png"
+  },
+  {
+   "dest": "world/outside_algiers_cafe.png"
+  },
+  {
+   "dest": "world/outside_paris_bistro.png"
+  },
+  {
+   "dest": "world/outside_rome_trattoria.png"
+  },
+  {
+   "dest": "ui/renovate.png"
+  },
+  {
+   "dest": "ui/medal.png"
+  }
+ ]
+}

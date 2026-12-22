@@ -22,6 +22,8 @@ signal market_upgraded(kind: String)             # a market area got one more sp
 signal farm_harvested(kind: String, plot: int, amount: int)   # a ripe plot went into its land's stock
 signal farm_planted(kind: String, plot: int)
 signal farm_sold(kind: String, units: int, earned: int)       # stock sold for cash
+signal renovated(restaurant: String, step: int)               # a renovation step was paid for
+signal restaurant_done(restaurant: String, bolts: int, energy: int)
 
 const SAVE_PATH := "user://save.json"
 const SAVE_VERSION := 2
@@ -47,6 +49,7 @@ var cash := 0                    # the farm's own money: earned by selling farm 
 # "fields": [end time per plot, 0 when empty]}. A field whose end has passed is
 # ripe and waits to be harvested by hand.
 var farm: Dictionary = {}
+var renovations: Dictionary = {}   # restaurant id -> renovation steps done
 # Every machine: {"uid", "kind", "level", "slot" (page * 10 + place, or -1 when
 # spare in the workshop), "contents": [ids], "recipe": "" or what it cooks,
 # "end": unix time the job is done}. A machine with a recipe whose end has
@@ -134,6 +137,7 @@ func new_game() -> void:
 	market = {}
 	cash = 0
 	farm = {}
+	renovations = {}
 	machines = []
 	parts = {}
 	pages = 1
@@ -177,7 +181,7 @@ func save_game() -> void:
 		"coins": coins, "energy": energy, "energy_clock": energy_clock, "bolts": bolts,
 		"xp": xp, "level": level,
 		"board": board, "open_cells": open_cells,
-		"stalls": stalls, "market": market, "cash": cash, "farm": farm, "machines": machines, "parts": parts, "pages": pages,
+		"stalls": stalls, "market": market, "cash": cash, "farm": farm, "renovations": renovations, "machines": machines, "parts": parts, "pages": pages,
 		"planks_bought": planks_bought, "parts_bought": parts_bought, "next_uid": next_uid,
 		"seats": seats, "free_tap_at": free_tap_at,
 		"packs_bought": packs_bought, "packs_day": packs_day,
@@ -233,6 +237,12 @@ func load_game() -> bool:
 				market[str(kind)] = clampi(int(saved_market[kind]), 1, market_max_level())
 	_fit_market()
 	cash = maxi(0, int(data.get("cash", 0)))
+	renovations = {}
+	var saved_renovations: Variant = data.get("renovations", {})
+	if saved_renovations is Dictionary:
+		for id in saved_renovations:
+			if not restaurant_data(str(id)).is_empty():
+				renovations[str(id)] = clampi(int(saved_renovations[id]), 0, restaurant_steps(str(id)).size())
 	farm = {}
 	var saved_farm: Variant = data.get("farm", {})
 	if saved_farm is Dictionary:
@@ -952,6 +962,83 @@ func ripe_count() -> int:
 			if field_state(kind, i) == "ripe":
 				n += 1
 	return n
+
+
+# --- World renovations -----------------------------------------------------------
+# Restaurants around the world, renovated one after another with coins. Each has
+# a list of steps; every step adds pieces to its room. Finishing one gives bolts
+# and energy, and the next opens at its player level.
+
+func restaurant_ids() -> Array:
+	return rule("restaurants", []).map(func(r): return str(r["id"]))
+
+
+func restaurant_data(id: String) -> Dictionary:
+	for r in rule("restaurants", []):
+		if str(r.get("id", "")) == id:
+			return r
+	return {}
+
+
+func restaurant_steps(id: String) -> Array:
+	return restaurant_data(id).get("steps", [])
+
+
+func steps_done(id: String) -> int:
+	return int(renovations.get(id, 0))
+
+
+func restaurant_finished(id: String) -> bool:
+	var steps := restaurant_steps(id)
+	return not steps.is_empty() and steps_done(id) >= steps.size()
+
+
+## A restaurant opens at its level once the one before it is finished. One with
+## no steps yet is coming later.
+func restaurant_open(id: String) -> bool:
+	var data := restaurant_data(id)
+	if data.is_empty() or restaurant_steps(id).is_empty() or level < int(data.get("unlock_level", 1)):
+		return false
+	var ids := restaurant_ids()
+	var at := ids.find(id)
+	return at <= 0 or restaurant_finished(ids[at - 1])
+
+
+## The next step's numbers, or {} when the restaurant is finished.
+func next_renovation(id: String) -> Dictionary:
+	var steps := restaurant_steps(id)
+	var done := steps_done(id)
+	return steps[done] if done < steps.size() else {}
+
+
+func renovate(id: String) -> bool:
+	var step := next_renovation(id)
+	if not restaurant_open(id) or step.is_empty():
+		return false
+	var price := int(step.get("coins", 0))
+	if coins < price:
+		_refuse("You need %d coins for this step." % price)
+		return false
+	coins -= price
+	sound.emit("spend")
+	renovations[id] = steps_done(id) + 1
+	renovated.emit(id, steps_done(id) - 1)
+	if restaurant_finished(id):
+		var reward: Dictionary = restaurant_data(id).get("reward", {})
+		var b := int(reward.get("bolts", 0))
+		var e := int(reward.get("energy", 0))
+		bolts += b
+		energy += e
+		var kinds: Array = []
+		if b > 0:
+			kinds.append("bolts")
+		if e > 0:
+			kinds.append("energy")
+		gained.emit(kinds)
+		restaurant_done.emit(id, b, e)
+		toast.emit("%s is renovated! +%d bolts, +%d energy." % [str(restaurant_data(id)["name"]), b, e])
+	_changed()
+	return true
 
 
 # --- The local market ----------------------------------------------------------
