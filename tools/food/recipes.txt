@@ -8,7 +8,7 @@ Burger toppings | Cutting board | Tomato, Onion, Cabbage | 1 | 24 | 10 s
 Potato wedges | Cutting board | Potato | 1 | 30 | 4 s
 Skewer vegetables | Cutting board | Bell pepper, Onion, Pumpkin | 2 | 30 | 12 s
 Salsa mix | Cutting board | Tomato, Onion | 1 | 31 | 8 s
-Fruit chunks | Cutting board | Watermelon, Apple, Banana | 1 | 42 | 8 s
+Fruit chunks | Cutting board | Watermelon, Apple, Banana | 1 | 22 | 8 s
 Tomato sauce | Stove | Tomato, Garlic, Olive oil | 1 | 28 | 1 min
 Tortilla | Stove | Flour, Olive oil, Salt | 1 | 31 | 30 s
 Steamed rice | Stove | Rice, Salt | 1 | 36 | 1 min
@@ -37,8 +37,8 @@ Lemon slaw | Slaw mix + Lemon + Parsley | 1 | 3 | 45 s | 170
 Greek salad | Tomato + Feta + Onion + Olive oil | 1 | 34 | 1 min | 240
 Fruit salad | Fruit chunks + Mint | 1 | 42 | 20 s | 105
 Tomato salsa | Salsa mix + Lemon + Parsley | 1 | 45 | 15 s | 83
-Yogurt fruit bowl | Fruit chunks + Yogurt + Almonds | 2 | 57 | 30 s | 155
-Goat cheese salad | Goat cheese + Cabbage + Walnuts | 2 | 63 | 5 min | 520
+Yogurt fruit bowl | Fruit chunks + Yogurt + Almonds | 2 | 23 | 30 s | 155
+Goat cheese salad | Goat cheese + Cabbage + Walnuts | 2 | 32 | 5 min | 520
 Caprese salad | Tomato + Mozzarella + Basil + Olive oil | 2 | 91 | 10 min | 1,040
 Smoked mackerel salad | Smoked mackerel + Cabbage + Potato wedges + Lemon | 5 | 127 | 1 min 40 s | 346
 

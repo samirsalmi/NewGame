@@ -30,6 +30,8 @@ func _ready() -> void:
 	GS._add_machine("juicer", 1)
 	GS.machines[2]["recipe"] = "apple_juice"
 	GS.machines[2]["end"] = GS.now() + 3
+	if "--done" in OS.get_cmdline_user_args():
+		GS.machines[2]["end"] = GS.now() - 1   # a finished juice waiting in its station
 	GS._add_stall("fruit_stall", 2)
 	GS.stalls[0]["stock"] = 0
 	GS._find_held()

@@ -88,7 +88,7 @@
       "almonds"
     ],
     "machine_level": 2,
-    "unlock_level": 57,
+    "unlock_level": 23,
     "seconds": 30,
     "price": 155,
     "course": "dessert",
@@ -104,7 +104,7 @@
       "walnuts"
     ],
     "machine_level": 2,
-    "unlock_level": 63,
+    "unlock_level": 32,
     "seconds": 300,
     "price": 520,
     "course": "main",

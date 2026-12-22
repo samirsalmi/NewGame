@@ -171,6 +171,35 @@ func _draw() -> void:
 			draw_line(c, c + Vector2(0, -s * 0.25), Color("4a2c1a"), s * 0.07, true)
 			draw_line(c, c + Vector2(s * 0.18, s * 0.06), Color("4a2c1a"), s * 0.07, true)
 			_disc(c, s * 0.05, Color("e2453f"))
+		"timer":
+			# The kitchen timer: a gold stopwatch with a lightning flash
+			var ink := Color("4a2c1a")
+			draw_rect(Rect2(c + Vector2(-s * 0.08, -s * 0.5), Vector2(s * 0.16, s * 0.12)), ink)
+			_disc(c + Vector2(0, s * 0.08), s * 0.4, ink)
+			_disc(c + Vector2(0, s * 0.05), s * 0.4, ink)
+			_disc(c + Vector2(0, s * 0.05), s * 0.34, UiKit.SUN)
+			_disc(c + Vector2(0, s * 0.05), s * 0.26, Color("fff8ec"))
+			var bolt := PackedVector2Array([c + Vector2(s * 0.05, -s * 0.17), c + Vector2(-s * 0.12, s * 0.09),
+					c + Vector2(0, s * 0.09), c + Vector2(-s * 0.05, s * 0.27), c + Vector2(s * 0.12, 0.0),
+					c + Vector2(0, 0.0)])
+			draw_colored_polygon(bolt, Color("e2453f"))
+		"restock":
+			# The restock crate: a wooden crate with a green arrow up
+			var ink := Color("4a2c1a")
+			var box := Rect2(c + Vector2(-s * 0.42, -s * 0.1), Vector2(s * 0.84, s * 0.52))
+			draw_rect(box.grow(s * 0.035), ink)
+			draw_rect(box, Color("c98a4b"))
+			for k in 3:
+				var y := box.position.y + box.size.y * (0.33 * k + 0.16)
+				draw_line(Vector2(box.position.x, y), Vector2(box.end.x, y), Color("8a5a2b"), s * 0.03, true)
+			draw_line(box.position, box.end, Color("8a5a2b"), s * 0.05, true)
+			var arrow := PackedVector2Array([c + Vector2(0, -s * 0.5), c + Vector2(s * 0.24, -s * 0.22),
+					c + Vector2(s * 0.1, -s * 0.22), c + Vector2(s * 0.1, s * 0.02), c + Vector2(-s * 0.1, s * 0.02),
+					c + Vector2(-s * 0.1, -s * 0.22), c + Vector2(-s * 0.24, -s * 0.22)])
+			var outline := arrow.duplicate()
+			outline.append(arrow[0])
+			draw_colored_polygon(arrow, Color("4caf50"))
+			draw_polyline(outline, ink, s * 0.035, true)
 		"grid":
 			# A full board: three rows of tiles, every one taken
 			var t := s * 0.26

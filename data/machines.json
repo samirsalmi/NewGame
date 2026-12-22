@@ -16,11 +16,11 @@
       {
         "id": "rough_board",
         "name": "Rough board",
-        "bolts": 2,
+        "bolts": 6,
         "sprite": "parts/rough_board.png"
       }
     ],
-    "ready_bolts": 4,
+    "ready_bolts": 12,
     "sprite": "stations/cutting_board.png"
   },
   {
@@ -40,11 +40,11 @@
       {
         "id": "bowl_blank",
         "name": "Bowl blank",
-        "bolts": 2,
+        "bolts": 6,
         "sprite": "parts/bowl_blank.png"
       }
     ],
-    "ready_bolts": 4,
+    "ready_bolts": 12,
     "sprite": "machines/salad_bowl.png"
   },
   {
@@ -64,11 +64,11 @@
       {
         "id": "burner_ring",
         "name": "Burner ring",
-        "bolts": 3,
+        "bolts": 9,
         "sprite": "parts/burner_ring.png"
       }
     ],
-    "ready_bolts": 6,
+    "ready_bolts": 18,
     "sprite": "machines/stove.png"
   },
   {
@@ -88,11 +88,11 @@
       {
         "id": "grill_grate",
         "name": "Grill grate",
-        "bolts": 4,
+        "bolts": 12,
         "sprite": "parts/grill_grate.png"
       }
     ],
-    "ready_bolts": 8,
+    "ready_bolts": 24,
     "sprite": "machines/grill.png"
   },
   {
@@ -112,11 +112,11 @@
       {
         "id": "motor_base",
         "name": "Motor base",
-        "bolts": 7,
+        "bolts": 21,
         "sprite": "parts/motor_base.png"
       }
     ],
-    "ready_bolts": 14,
+    "ready_bolts": 42,
     "sprite": "machines/juicer.png"
   },
   {
@@ -136,11 +136,11 @@
       {
         "id": "glazed_bowl",
         "name": "Glazed bowl",
-        "bolts": 4,
+        "bolts": 12,
         "sprite": "parts/glazed_bowl.png"
       }
     ],
-    "ready_bolts": 8,
+    "ready_bolts": 24,
     "sprite": "machines/mixing_bowl.png"
   },
   {
@@ -160,11 +160,11 @@
       {
         "id": "fryer_tank",
         "name": "Fryer tank",
-        "bolts": 5,
+        "bolts": 15,
         "sprite": "parts/fryer_tank.png"
       }
     ],
-    "ready_bolts": 10,
+    "ready_bolts": 30,
     "sprite": "machines/fryer.png"
   },
   {
@@ -184,11 +184,11 @@
       {
         "id": "brick_dome",
         "name": "Brick dome",
-        "bolts": 6,
+        "bolts": 18,
         "sprite": "parts/brick_dome.png"
       }
     ],
-    "ready_bolts": 12,
+    "ready_bolts": 36,
     "sprite": "stations/oven.png"
   },
   {
@@ -208,11 +208,11 @@
       {
         "id": "boiler",
         "name": "Boiler",
-        "bolts": 7,
+        "bolts": 21,
         "sprite": "parts/boiler.png"
       }
     ],
-    "ready_bolts": 14,
+    "ready_bolts": 42,
     "sprite": "machines/coffee_machine.png"
   },
   {
@@ -232,11 +232,11 @@
       {
         "id": "churn_tub",
         "name": "Churn tub",
-        "bolts": 10,
+        "bolts": 30,
         "sprite": "parts/churn_tub.png"
       }
     ],
-    "ready_bolts": 20,
+    "ready_bolts": 60,
     "sprite": "machines/ice_cream_maker.png"
   },
   {
@@ -256,11 +256,11 @@
       {
         "id": "gas_ring",
         "name": "Gas ring",
-        "bolts": 11,
+        "bolts": 33,
         "sprite": "parts/gas_ring.png"
       }
     ],
-    "ready_bolts": 22,
+    "ready_bolts": 66,
     "sprite": "machines/wok.png"
   },
   {
@@ -280,11 +280,11 @@
       {
         "id": "hand_crank",
         "name": "Hand crank",
-        "bolts": 12,
+        "bolts": 36,
         "sprite": "parts/hand_crank.png"
       }
     ],
-    "ready_bolts": 24,
+    "ready_bolts": 72,
     "sprite": "machines/pasta_maker.png"
   },
   {
@@ -304,11 +304,11 @@
       {
         "id": "smoker_chimney",
         "name": "Smoker chimney",
-        "bolts": 13,
+        "bolts": 39,
         "sprite": "parts/smoker_chimney.png"
       }
     ],
-    "ready_bolts": 26,
+    "ready_bolts": 78,
     "sprite": "machines/smoker.png"
   },
   {
@@ -328,11 +328,11 @@
       {
         "id": "bamboo_lid",
         "name": "Bamboo lid",
-        "bolts": 14,
+        "bolts": 42,
         "sprite": "parts/bamboo_lid.png"
       }
     ],
-    "ready_bolts": 28,
+    "ready_bolts": 84,
     "sprite": "machines/steamer.png"
   }
 ]

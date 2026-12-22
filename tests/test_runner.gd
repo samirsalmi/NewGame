@@ -698,7 +698,10 @@ func _test_workshop() -> void:
 	check(GS.part_count("stall_frame") == 1, "a frame costs bolts, and there are none yet")
 	GS.bolts = 10
 	GS.buy_frame()
-	check(GS.part_count("stall_frame") == 2 and GS.bolts == 7, "a frame costs 3 bolts")
+	check(GS.part_count("stall_frame") == 1, "a frame costs 12 bolts, more than 10")
+	GS.bolts = 24
+	GS.buy_frame()
+	check(GS.part_count("stall_frame") == 2 and GS.bolts == 12, "a frame costs 12 bolts")
 	GS.build_stall("dairy")
 	check(GS.part_count("stall_frame") == 2 and GS.stalls_of("dairy").is_empty(), "a dairy stall can't be built before level 6")
 	GS.build_stall("fruit_stall")
@@ -712,7 +715,10 @@ func _test_workshop() -> void:
 	check(GS.stalls_of("fruit_stall").size() == 1 and int(merged["level"]) == 2 and int(merged["stock"]) == GS.stall_stock_cap(),
 			"they make one level 2 stall, full of stock")
 	GS.buy_ready_stall("fruit_stall")
-	check(GS.stalls_of("fruit_stall").size() == 2 and GS.bolts == 2, "a ready stall costs 5 bolts")
+	check(GS.stalls_of("fruit_stall").size() == 1, "a ready stall costs 30 bolts, more than 12")
+	GS.bolts = 32
+	GS.buy_ready_stall("fruit_stall")
+	check(GS.stalls_of("fruit_stall").size() == 2 and GS.bolts == 2, "a ready stall costs 30 bolts")
 	check(GS.stall_pair("fruit_stall", 1).is_empty() and GS.stall_pair("fruit_stall", 2).is_empty(), "different levels don't merge")
 	var a: Dictionary = GS.stalls_of("fruit_stall")[0]
 	var b: Dictionary = GS.stalls_of("fruit_stall")[1]
@@ -738,11 +744,12 @@ func _test_workshop() -> void:
 	var juicers: Array = GS.machines_of("juicer")
 	check(juicers.size() == 1 and int(juicers[0]["slot"]) == 2 and int(juicers[0]["level"]) == 1,
 			"two motor bases make a juicer, placed in the first empty slot")
-	GS.bolts = 100
+	var juicer_price := int(GD.machines["juicer"]["ready_bolts"])
+	GS.bolts = 2 * juicer_price + 16
 	for k in 2:
 		GS.buy_ready_machine("juicer")
-	check(GS.machines_of("juicer").size() == 3 and GS.bolts == 100 - 2 * 14 and GS.first_free_slot() == -1,
-			"ready juicers cost 14 bolts; five fill the row of stations")
+	check(GS.machines_of("juicer").size() == 3 and GS.bolts == 16 and GS.first_free_slot() == -1,
+			"ready juicers cost %d bolts; five fill the row of stations" % juicer_price)
 	GS.bolts = 50
 	GS.buy_ready_machine("juicer")
 	var spare: Array = GS.machines.filter(func(m): return int(m["slot"]) < 0)
@@ -882,14 +889,15 @@ func _test_customers() -> void:
 	# The salad gives 8 XP: exactly the 8 that level 1 needs.
 	check(GS.coins == coins_before + 33, "the salad pays half its 66, so 33, got %d" % (GS.coins - coins_before))
 	GS.claim_all_rewards()
-	check(GS.coins == coins_before + 33 + 20, "and the claimed level gift, doubled on a level with nothing new: 20, got %d" % (GS.coins - coins_before))
+	var per_level := int(GS.rule("level_gift_coins_per_level", 5))
+	check(GS.coins == coins_before + 33 + per_level * 2 * 2, "and the claimed level gift, doubled on a level with nothing new: %d, got %d" % [per_level * 4, GS.coins - coins_before - 33])
 	check(GS.level == 2 and GS.xp == 0, "the salad's 8 XP gives exactly one level, got level %d xp %d" % [GS.level, GS.xp])
 	check(GS.energy == maxi(energy_before, GS.energy_cap()) and GS.bolts == 12 and GS.part_count("planks") == 3,
 			"level 2 opens nothing new: energy to the top, double bolts (12) and 3 planks")
 	level_up(2)
 	var merged: Array = GS.merged_rewards()
-	check(merged[0]["kind"] == "coins" and int(merged[0]["n"]) == 15 + 20 and merged.filter(func(r): return r["kind"] == "coins").size() == 1,
-			"two levels' coins show as one reward, 15 + 20 = 35")
+	check(merged[0]["kind"] == "coins" and int(merged[0]["n"]) == per_level * 3 + per_level * 4 and merged.filter(func(r): return r["kind"] == "coins").size() == 1,
+			"two levels' coins show as one reward, %d + %d" % [per_level * 3, per_level * 4])
 	GS.claim_all_rewards()
 
 	fresh()
@@ -968,18 +976,18 @@ func _test_helper_focus() -> void:
 	mb["contents"] = []
 	# Reloading with station pieces still waiting in the rewards panel must
 	# not hand out a second set.
-	var kind := ""
+	var station_kind := ""
 	for k in GD.machine_order:
-		if int(GD.machines[k]["unlock_level"]) > 5 and kind == "":
-			kind = k
-	var opens := int(GD.machines[kind]["unlock_level"])
+		if int(GD.machines[k]["unlock_level"]) > 5 and station_kind == "":
+			station_kind = k
+	var opens := int(GD.machines[station_kind]["unlock_level"])
 	fresh(opens - 4)
 	for i in 4:
 		GS._add_xp(GS.xp_needed())
 	GS.save_game()
 	GS.load_game()
 	GS.claim_all_rewards()
-	var first: String = GD.machine_part(kind, 1)
+	var first: String = GD.machine_part(station_kind, 1)
 	check(GS.part_count(first) == int(GS.rule("station_pieces", 4)), "a reload doesn't double the station pieces waiting to be claimed (%d)" % GS.part_count(first))
 	# A dish finished in a station doesn't make its order ready until it is
 	# taken out onto the board.
@@ -991,6 +999,60 @@ func _test_helper_focus() -> void:
 	check(not GS.seat_ready(0), "a dish still in its station doesn't light the order's bell")
 	GS.machine_collect(int(bowl["uid"]))
 	check(GS.seat_ready(0), "once taken out onto the board, the order is ready")
+	# Speed-ups: level-ups give them, the shop sells them, and each one
+	# finishes a station's cooking or fills a stall at once.
+	check(GS.speedups_for_level(1) == 0 and GS.speedups_for_level(7) == 1 and GS.speedups_for_level(10) == 2,
+			"level-ups give one kitchen timer and one restock crate, two every 5th level")
+	fresh(9)
+	GS._add_xp(GS.xp_needed())
+	var got_timers := 0
+	var got_restocks := 0
+	for r in GS.rewards:
+		if r["kind"] == "timers":
+			got_timers += int(r["n"])
+		if r["kind"] == "restocks":
+			got_restocks += int(r["n"])
+	check(got_timers == 2 and got_restocks == 2, "reaching level 10 puts 2 timers and 2 crates in the rewards")
+	GS.claim_all_rewards()
+	check(GS.timers == 2 and GS.restocks == 2, "claimed, they're the player's")
+	var cook: Dictionary = GS.machines_of("salad_bowl")[0]
+	cook["recipe"] = "carrot_and_apple_salad"
+	cook["end"] = GS.now() + 500.0
+	check(GS.use_timer(int(cook["uid"])) and GS.machine_done(cook) and GS.timers == 1, "a kitchen timer finishes the cooking now")
+	var shop_s: Dictionary = GS.stalls[0]
+	shop_s["stock"] = 0
+	check(GS.use_restock(int(shop_s["uid"])) and int(shop_s["stock"]) == GS.stall_stock_cap() and GS.restocks == 1,
+			"a restock crate fills the stall")
+	check(not GS.use_restock(int(shop_s["uid"])) and GS.restocks == 1, "a full stall doesn't use a crate")
+	GS.bolts = GS.timer_price() + GS.restock_price()
+	GS.buy_timer()
+	GS.buy_restock()
+	check(GS.timers == 2 and GS.restocks == 2 and GS.bolts == 0, "the shop sells them for bolts")
+	GS.save_game()
+	GS.load_game()
+	check(GS.timers == 2 and GS.restocks == 2, "speed-ups are saved")
+	# Every chain of the player's stalls gets asked for: the nut chain shows up
+	# in the level's orders at level 30.
+	fresh(30)
+	for shop_kind in GD.shop_order:
+		if GS.stall_kind_unlocked(shop_kind) and GS.stalls_of(shop_kind).is_empty():
+			GS._add_stall(shop_kind, 3)
+	for st in GS.stalls:
+		st["placed"] = true
+	for m_kind in GD.machine_order:
+		if GS.machine_kind_unlocked(m_kind):
+			GS._add_machine(m_kind, 5)
+	var nut_orders := 0
+	var orders := 0
+	for k in 100:
+		GS._new_batch()
+		for e in GS.batch:
+			orders += 1
+			var chains := {}
+			GS._order_chains(e["order"], chains, 0)
+			if chains.has("nuts"):
+				nut_orders += 1
+	check(nut_orders * 100 >= orders * 5, "at level 30 at least 5%% of the level's orders use nuts (%d of %d)" % [nut_orders, orders])
 	# One level 2 and two level 1 stations make exactly one level 3.
 	fresh(1)
 	GS.machines.clear()
@@ -1640,7 +1702,7 @@ func _test_screen() -> void:
 			"after the slide only the shown stall is visible")
 	# A second fruit stall: up and down move between the copies
 	GS.coins = 1000
-	GS.bolts = 10
+	GS.bolts = int(GS.rule("ready_stall_bolts", 5)) * 2
 	GS.buy_ready_stall("fruit_stall")
 	await get_tree().process_frame
 	check(dock.tiles.size() == 3 and dock.copies("fruit_stall").size() == 2, "a new fruit stall joins the dock")

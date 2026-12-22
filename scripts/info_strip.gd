@@ -11,7 +11,8 @@ const Picto := preload("res://scripts/picto.gd")
 const TEAL_DARK := Color("1c7d75")
 const INK := Color("4a2c1a")
 const BAND_TOP := 6.0
-const BAND_HEIGHT := 60.0
+const BAND_HEIGHT := 84.0
+const RIBBON_HEIGHT := 128.0   # the band and the tails that hang below it
 
 var _id := ""
 var tokens: Array = []           # what the strip shows now, as picture tokens
@@ -22,7 +23,7 @@ var _ribbon: StyleBox
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(0, 104)
+	custom_minimum_size = Vector2(0, RIBBON_HEIGHT)
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_ribbon = Juice.box("info_ribbon")
@@ -32,7 +33,7 @@ func _init() -> void:
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_picture.material = Juice.shine_material()
 	add_child(_picture)
-	_text = UiKit.label("", 24, Color.WHITE, true)
+	_text = UiKit.label("", 32, Color.WHITE, true)
 	_text.add_theme_color_override("font_outline_color", TEAL_DARK)
 	_text.add_theme_constant_override("outline_size", 7)
 	_text.add_theme_color_override("font_shadow_color", Color(TEAL_DARK, 0.6))
@@ -49,7 +50,7 @@ func _ready() -> void:
 
 ## The band of the ribbon art, where text goes (the tails hang below it).
 func _band() -> Rect2:
-	return Rect2(Vector2(70, BAND_TOP), Vector2(size.x - 140, BAND_HEIGHT))
+	return Rect2(Vector2(62, BAND_TOP), Vector2(size.x - 124, BAND_HEIGHT))
 
 
 func _place() -> void:
@@ -58,7 +59,7 @@ func _place() -> void:
 	_picture.size = Vector2(band.size.y + 14, band.size.y + 14)
 	_text.visible = false
 	if _hint:
-		var left := band.position.x + 64
+		var left := band.position.x + 72
 		_hint.reset_size()
 		var hint_size := _hint.get_combined_minimum_size()
 		var room := band.end.x - left - 6
@@ -86,7 +87,7 @@ func show_item(id: String) -> void:
 		tokens = Picto.recipe(id)
 	if _hint:
 		_hint.queue_free()
-	_hint = Picto.row(tokens, 58.0, Color.WHITE, true)
+	_hint = Picto.row(tokens, 80.0, Color.WHITE, true)
 	add_child(_hint)
 	if id != "":
 		for child in _hint.get_children():
@@ -97,14 +98,14 @@ func show_item(id: String) -> void:
 
 
 func _draw() -> void:
-	draw_style_box(_ribbon, Rect2(Vector2.ZERO, Vector2(size.x, 104)))
+	draw_style_box(_ribbon, Rect2(Vector2.ZERO, Vector2(size.x, RIBBON_HEIGHT)))
 	# the "i" disc at the left of the band
 	var band := _band()
-	var c := Vector2(band.position.x + 30, band.position.y + band.size.y / 2.0)
-	draw_circle(c + Vector2(0, 3), 24, Color(0, 0, 0, 0.2))
-	draw_circle(c, 24, Color.WHITE)
-	draw_arc(c, 24, 0, TAU, 40, INK, 3.0, true)
-	draw_string(UiKit.FONT_BOLD, c + Vector2(-6, 12), "i", HORIZONTAL_ALIGNMENT_LEFT, -1, 34, TEAL_DARK)
+	var c := Vector2(band.position.x + 34, band.position.y + band.size.y / 2.0)
+	draw_circle(c + Vector2(0, 3), 30, Color(0, 0, 0, 0.2))
+	draw_circle(c, 30, Color.WHITE)
+	draw_arc(c, 30, 0, TAU, 40, INK, 3.0, true)
+	draw_string(UiKit.FONT_BOLD, c + Vector2(-8, 15), "i", HORIZONTAL_ALIGNMENT_LEFT, -1, 44, TEAL_DARK)
 
 
 func _gui_input(event: InputEvent) -> void:

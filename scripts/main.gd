@@ -23,7 +23,7 @@ const FarmMapScript := preload("res://scripts/farm_map_screen.gd")
 
 const CELL_SIZE := 142
 const CELL_HEIGHT := 132   # a little less than the width, so the helper strip fits under the board
-const STRIP_HEIGHT := 86.0
+const STRIP_HEIGHT := 110.0   # the taller info ribbon (Dec 22: bigger pictures and text)
 const MAX_SEATS := 7   # 6 customers, plus the guide's extra one while it runs
 const INK := Color("1f3a56")
 const BROWN := Color("4a2c1a")       # the dark brown outline and text of the glossy look
@@ -1589,7 +1589,17 @@ func _show_machine(uid: int) -> void:
 			action.pressed.connect(func():
 				GameState.machine_stop(uid)
 				_show_machine(uid))
-		body.add_child(action)
+		if GameState.machine_running(m):
+			var buttons := HBoxContainer.new()
+			buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+			buttons.add_theme_constant_override("separation", 24)
+			buttons.add_child(action)
+			buttons.add_child(_speedup_button("timer", GameState.timers, "Finish now", func():
+				if GameState.use_timer(uid):
+					_close_panel()))
+			body.add_child(buttons)
+		else:
+			body.add_child(action)
 	else:
 		# The ingredients in it, each with a put-back arrow, and empty slots
 		var slots := HBoxContainer.new()
@@ -1712,6 +1722,12 @@ func _show_shop_info(uid: int) -> void:
 	costs.add_child(Picto.row(["t:%d/%d" % [int(s["stock"]), GameState.stall_stock_cap()], "clock", "t:%ds" % int(GameState.stall_refill_seconds(s)), ">", "t:+1"], 64.0, BROWN))
 	costs.add_child(Picto.row(["clock", "t:%dh" % int(GameState.rule("free_tap_hours", 4)), ">", "tap", "=", "coin:0"], 64.0, BROWN))
 	body.add_child(_card(costs))
+	if int(s["stock"]) < GameState.stall_stock_cap():
+		var refill := _speedup_button("restock", GameState.restocks, "Refill now", func():
+			if GameState.use_restock(uid):
+				_show_shop_info(uid))
+		refill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		body.add_child(refill)
 	for side in [false, true]:
 		var chain: String = shop["side_chain" if side else "main_chain"]
 		var share := GameData.side_share() if side else 1.0 - GameData.side_share()
@@ -2198,6 +2214,13 @@ func _show_shop() -> void:
 		cards.append(_store_row(["grid"], ["t:%d/%d" % [GameState.pages, GameState.rule("grid_page_prices", []).size()]],
 				GameState.page_price(), func(): GameState.buy_page(), false, "Station page"))
 	body.add_child(_tile_grid(cards, 3))
+	body.add_child(_section_title("Speed-ups"))
+	cards = []
+	cards.append(_store_row(["timer"], ["t:x%d" % GameState.timers], GameState.timer_price(),
+			func(): GameState.buy_timer(), true, "Kitchen timer"))
+	cards.append(_store_row(["restock"], ["t:x%d" % GameState.restocks], GameState.restock_price(),
+			func(): GameState.buy_restock(), true, "Restock crate"))
+	body.add_child(_tile_grid(cards, 3))
 	body.add_child(_section_title("Stalls"))
 	cards = []
 	cards.append(_store_row([GameData.PLANKS], ["t:x%d" % GameState.part_count(GameData.PLANKS)],
@@ -2467,6 +2490,24 @@ func _part_row(part: String) -> Control:
 		_rebuild_workshop())
 	merge.disabled = count < 2
 	return _workshop_row([part], "%s x%d" % [GameData.display_name(part), count], [part, "+", part, "=", result], merge)
+
+
+## A button that uses a speed-up: its picture, how many the player has, and
+## what it does. With none left it says where to get one.
+func _speedup_button(kind: String, have: int, text: String, on_press: Callable) -> Button:
+	var button := Button.new()
+	button.text = "%s  (x%d)" % [text, have] if have > 0 else "Get more in the shop"
+	UiKit.style_button(button, "green" if have > 0 else "blue", 32, 30)
+	button.icon = null
+	var pic := GlyphScript.new(kind, 56.0)
+	pic.position = Vector2(-28, -18)
+	button.add_child(pic)
+	button.custom_minimum_size = Vector2(0, 92)
+	if have > 0:
+		button.pressed.connect(on_press)
+	else:
+		button.pressed.connect(func(): _show_shop())
+	return button
 
 
 ## A green merge button.

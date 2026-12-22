@@ -93,6 +93,10 @@ MACHINES = [
     ("steamer", "Steamer", 18000, 1.0, 30, "Bamboo ring", "Bamboo lid", 14),
 ]
 
+# Bolt prices for station parts and ready stations, times the list above
+# (raised in the Dec 22 balance pass: bolts were too cheap).
+BOLT_SCALE = 3
+
 # Dishes a customer can add to a main dish in a double order.
 DRINKS = {"watermelon_mint_juice", "apple_juice", "apple_and_carrot_juice", "orange_juice", "banana_milkshake",
           "lemonade", "strawberry_smoothie", "mango_lassi", "raspberry_and_mango_smoothie", "strawberry_milkshake",
@@ -141,9 +145,9 @@ def main():
             "id": mid, "name": name, "unlock_level": lv, "price": price, "pace": pace, "shortest": shortest,
             "parts": [
                 {"id": slug(p1), "name": p1, "coins": price // 4, "sprite": f"parts/{slug(p1)}.png"},
-                {"id": slug(p2), "name": p2, "bolts": bolts, "sprite": f"parts/{slug(p2)}.png"},
+                {"id": slug(p2), "name": p2, "bolts": bolts * BOLT_SCALE, "sprite": f"parts/{slug(p2)}.png"},
             ],
-            "ready_bolts": bolts * 2,
+            "ready_bolts": bolts * 2 * BOLT_SCALE,
             "sprite": MACHINE_SPRITES.get(mid, f"machines/{mid}.png"),
         })
     machine_id = {m["name"]: m["id"] for m in machines}
