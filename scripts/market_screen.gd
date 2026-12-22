@@ -328,9 +328,12 @@ class SquareView extends Control:
 	var _tex: Dictionary = {}
 	var _people: Array = []          # [shopper number, loop index, speed, phase]
 	var _loops: Array = []           # loops of street cells the shoppers walk round
+	var _noise := FastNoiseLite.new()
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_STOP
+		_noise.seed = 11
+		_noise.frequency = 0.12
 		var m := map_size_cells()
 		# shoppers walk round the plaza and round the whole square, on the streets
 		var a := block_origin(Vector2i(1, 1)) - Vector2i(1, 1)
@@ -347,7 +350,9 @@ class SquareView extends Control:
 
 	func tex(name: String) -> Texture2D:
 		if not _tex.has(name):
-			var path := "res://assets/market/iso/%s.png" % name
+			var path := ("res://assets/farm/ground/%s.png" if name.begins_with("grass") else "res://assets/market/iso/%s.png") % name
+			if name.begins_with("farm:"):
+				path = "res://assets/farm/clear/%s.png" % name.trim_prefix("farm:")
 			_tex[name] = load(path) if ResourceLoader.exists(path) else null
 		return _tex[name]
 
@@ -598,8 +603,15 @@ class SquareView extends Control:
 		return Rect2i(x0, y0, x1 - x0, y1 - y0)
 
 	## The ground picture of a cell: the plaza's mosaic, a quarter's paving by its level,
-	## cobbled streets, and cobbles round the outside.
+	## cobbled streets, and a sandy apron outside the square.
 	func _ground(c: Vector2i) -> String:
+		var m := map_size_cells()
+		if c.x < 0 or c.y < 0 or c.x >= m.x or c.y >= m.y:
+			var n := _noise.get_noise_2d(c.x * 1.3 + 50.0, c.y * 1.3)
+			var h := absi((c.x * 73856093) ^ (c.y * 19349663)) % 100
+			if n > 0.32 and h < 35:
+				return "grass_flowers"
+			return "grass_%d" % (1 + h % 4)
 		var plaza := Rect2i(block_origin(Vector2i(1, 1)) - Vector2i.ONE, BLOCK + Vector2i(2, 2))
 		if plaza.has_point(c):
 			return "tile_mosaic"
@@ -614,6 +626,20 @@ class SquareView extends Control:
 				return "tile_mosaic" if level >= 5 else "tile_cobble"
 		return "tile_cobble"
 
+	## A gentle shade that drifts across the square (never cell by cell, so no grid
+	## shows): streets a touch lighter, quarters warmer.
+	func _ground_tint(c: Vector2i, name: String) -> Color:
+		var n := _noise.get_noise_2d(c.x, c.y)
+		var shade := 1.0 + n * 0.07
+		if name.begins_with("grass"):
+			return Color(shade, shade, shade)
+		if name == "tile_cobble":
+			for kind in QUARTERS:
+				if Rect2i(block_origin(QUARTERS[kind]), BLOCK).has_point(c):
+					return Color(shade * 1.0, shade * 0.95, shade * 0.86)
+			return Color(minf(1.0, shade * 1.04), minf(1.0, shade * 1.03), minf(1.0, shade * 1.0))
+		return Color(shade, shade, shade)
+
 	func _draw() -> void:
 		draw_set_transform(-pan, 0.0, Vector2.ONE)
 		var seen := _visible_cells()
@@ -621,17 +647,18 @@ class SquareView extends Control:
 		var groups := {}
 		for y in range(seen.position.y, seen.end.y):
 			for x in range(seen.position.x, seen.end.x):
-				var name := _ground(Vector2i(x, y))
+				var c := Vector2i(x, y)
+				var name := _ground(c)
 				if not groups.has(name):
 					groups[name] = []
-				groups[name].append(_tile_dest(x, y))
+				groups[name].append([_tile_dest(x, y), _ground_tint(c, name)])
 		for name in groups:
 			var t := tex(name)
 			if t == null:
 				continue
-			var tint := Color.WHITE
 			for d in groups[name]:
-				draw_texture_rect_region(t, d, src, tint)
+				draw_texture_rect_region(t, d[0], src, d[1])
+		_draw_kerbs()
 		# everything that stands, back to front
 		var things: Array = []   # [depth, kind of thing, data]
 		var m := map_size_cells()
@@ -666,6 +693,22 @@ class SquareView extends Control:
 			colour.a = 0.85
 			draw_polyline(shape + PackedVector2Array([shape[0]]), colour, maxf(3.0, cell * 0.04))
 
+	## A stone kerb round every block and round the square, so streets and quarters read
+	## as built, not painted on.
+	func _draw_kerbs() -> void:
+		var stone := Color(0.42, 0.36, 0.3, 0.5)
+		var light := Color(1, 0.96, 0.88, 0.35)
+		var w := maxf(2.0, cell * 0.035)
+		var rects: Array = [Rect2(Vector2.ZERO, Vector2(map_size_cells()))]
+		for bx in 3:
+			for by in 3:
+				rects.append(Rect2(Vector2(block_origin(Vector2i(bx, by))), Vector2(BLOCK)))
+		for r in rects:
+			var shape := _diamond(r.position, r.size)
+			var loop := shape + PackedVector2Array([shape[0]])
+			draw_polyline(loop, stone, w * 1.8)
+			draw_polyline(loop, light, w * 0.6)
+
 	func _collect_quarter(kind: String, things: Array) -> void:
 		var o := block_origin(QUARTERS[kind])
 		var open := GameState.market_area_open(kind)
@@ -698,7 +741,7 @@ class SquareView extends Control:
 				things.append([o.x + o.y + BLOCK.x + k * 3 + 0.4, "prop", ["bunting", Vector2(o.x + 1.0 + k * 3, o.y + BLOCK.y + 0.4), 1.25]])
 			things.append([o.x + BLOCK.x + o.y + 0.5, "prop", ["flowers", Vector2(o.x + BLOCK.x + 0.5, o.y + 0.5), 0.7]])
 		if level >= 4:
-			things.append([o.x + BLOCK.x + o.y + BLOCK.y + 1.0, "prop", ["lamp", Vector2(o.x + BLOCK.x + 0.5, o.y + BLOCK.y + 0.5), 1.4]])
+			things.append([o.x + o.y + BLOCK.x - 0.2, "prop", ["lamp", Vector2(o.x + BLOCK.x - 0.3, o.y - 0.3), 1.4]])
 			things.append([o.x + o.y + BLOCK.y + 3.0, "prop", ["lanterns", Vector2(o.x + 3.0, o.y + BLOCK.y + 0.5), 1.25]])
 		if level >= 5:
 			things.append([o.x + BLOCK.x + o.y + 2.5, "prop", [SIGNATURE[kind], Vector2(o.x + BLOCK.x + 0.6, o.y + 2.5), 1.1]])
@@ -718,15 +761,14 @@ class SquareView extends Control:
 		things.append([birds.x + birds.y, "prop", ["pigeons", birds, 0.55]])
 		# the block in front of the plaza: a little garden of olive trees, flowers and benches
 		var g := Vector2(block_origin(Vector2i(2, 2)))
-		var garden := [["olive", Vector2(0.8, 0.8), 1.5], ["olive", Vector2(3.0, 0.7), 1.5], ["olive", Vector2(5.2, 0.8), 1.5],
-				["flowers", Vector2(1.9, 1.6), 0.7], ["flowers", Vector2(4.1, 1.6), 0.7], ["bench", Vector2(1.6, 2.6), 0.8],
-				["bench", Vector2(4.4, 2.6), 0.8], ["olive", Vector2(0.8, 3.3), 1.5], ["olive", Vector2(5.2, 3.3), 1.5],
-				["flowers", Vector2(3.0, 3.4), 0.7], ["lamp", Vector2(3.0, 2.2), 1.4], ["signpost", Vector2(-0.4, 3.9), 1.1],
-				["fruit_cart", Vector2(6.6, 2.0), 1.0]]
+		var garden := [["olive", Vector2(0.7, 0.7), 1.5], ["olive", Vector2(5.3, 0.7), 1.5], ["olive", Vector2(0.7, 3.3), 1.5],
+				["olive", Vector2(5.3, 3.3), 1.5], ["flowers", Vector2(3.0, 0.6), 0.7], ["flowers", Vector2(3.0, 3.4), 0.7],
+				["flowers", Vector2(0.6, 2.0), 0.7], ["flowers", Vector2(5.4, 2.0), 0.7], ["bench", Vector2(1.7, 2.0), 0.8],
+				["bench", Vector2(4.3, 2.0), 0.8], ["lamp", Vector2(3.0, 2.0), 1.4], ["signpost", Vector2(-0.4, 3.9), 1.1]]
 		for d in garden:
 			var at: Vector2 = g + d[1]
 			things.append([at.x + at.y, "prop", [d[0], at, d[2]]])
-		var birds2 := g + Vector2(2.2, 3.0) + Vector2(0, sin(_time * 0.5) * 0.1)
+		var birds2 := g + Vector2(3.1, 2.8) + Vector2(0, sin(_time * 0.5) * 0.1)
 		things.append([birds2.x + birds2.y, "prop", ["pigeons", birds2, 0.55]])
 
 	## Houses along the back of the square (top and left), trees and lamps along the
@@ -740,18 +782,53 @@ class SquareView extends Control:
 			things.append([y - 3 + 0.0, "house", [Vector2(-3, y), 1 + n % 4]])
 			n += 1
 		things.append([-6.0, "house", [Vector2(-3, -3), 2]])
-		var front := ["olive", "flowers", "lamp", "bench", "crates", "olive", "fruit_cart", "lamp", "flowers", "signpost"]
-		var tall := {"olive": 1.3, "lamp": 1.4, "flowers": 0.7, "bench": 0.8, "crates": 0.8, "fruit_cart": 1.0, "signpost": 1.1}
+		# a lamp on the corner of every block, facing the crossing
+		for bx in 3:
+			for by in 3:
+				if Vector2i(bx, by) == Vector2i(1, 1):
+					continue   # the plaza has its own four
+				var corner := Vector2(block_origin(Vector2i(bx, by)) + BLOCK) + Vector2(0.3, 0.3)
+				things.append([corner.x + corner.y, "prop", ["lamp", corner, 1.4]])
+		# where each street leaves the square: a flower box on either side
+		var mouths: Array = [1.0]
+		for k in 2:
+			mouths.append(float(block_origin(Vector2i(k, 0)).x + BLOCK.x + 1))
+		mouths.append(float(m.x - 1))
+		for mx in mouths:
+			for side in [-1.15, 1.15]:
+				var at := Vector2(mx + side, m.y + 0.45)
+				things.append([at.x + at.y, "prop", ["flowers", at, 0.7]])
+		var ymouths: Array = [1.0]
+		for k in 2:
+			ymouths.append(float(block_origin(Vector2i(0, k)).y + BLOCK.y + 1))
+		ymouths.append(float(m.y - 1))
+		for my in ymouths:
+			for side in [-1.15, 1.15]:
+				var at := Vector2(m.x + 0.45, my + side)
+				things.append([at.x + at.y, "prop", ["flowers", at, 0.7]])
+		# outside the square, on the grass: two olive trees in front of each block, and
+		# behind them a line of big trees with bushes between, like the edge of a park
+		for k in 3:
+			var ox := float(block_origin(Vector2i(k, 0)).x)
+			var oy := float(block_origin(Vector2i(0, k)).y)
+			for d in [1.5, 4.5]:
+				things.append([ox + d + m.y + 1.3, "prop", ["olive", Vector2(ox + d, m.y + 1.3), 1.35]])
+				things.append([m.x + 1.3 + oy + d * 0.67, "prop", ["olive", Vector2(m.x + 1.3, oy + d * 0.67), 1.35]])
 		var i := 0
-		for x in range(1, m.x, 2):   # front: trees, lamps, flowers and carts on the outer pavement
-			var at := Vector2(x + 0.5, m.y + 0.8 + 0.6 * (i % 2))
-			var what: String = front[i % front.size()]
-			things.append([at.x + at.y, "prop", [what, at, tall[what]]])
+		var x := -1.0
+		while x < m.x + 5:
+			var big := i % 2 == 0
+			var at := Vector2(x, m.y + (3.5 if big else 2.7))
+			things.append([at.x + at.y, "prop", ["farm:tree_big" if big else "farm:bush", at, 1.55 if big else 0.75]])
+			x += 1.6
 			i += 1
-		for y in range(1, m.y, 2):
-			var at := Vector2(m.x + 0.8 + 0.6 * (i % 2), y + 0.5)
-			var what: String = front[i % front.size()]
-			things.append([at.x + at.y, "prop", [what, at, tall[what]]])
+		i = 1
+		var y := -1.0
+		while y < m.y + 3:
+			var big := i % 2 == 0
+			var at := Vector2(m.x + (3.5 if big else 2.7), y)
+			things.append([at.x + at.y, "prop", ["farm:tree_big" if big else "farm:bush", at, 1.55 if big else 0.75]])
+			y += 1.6
 			i += 1
 
 	## Where a shopper is on its loop: [cell point, moving left on screen].
@@ -793,8 +870,8 @@ class SquareView extends Control:
 			"empty_spot":
 				var c: Vector2i = t[2]
 				var shape := _diamond(Vector2(c) + Vector2(0.15, 0.15), Vector2(1.7, 1.7))
-				draw_colored_polygon(shape, Color(1, 1, 1, 0.18))
-				draw_polyline(shape + PackedVector2Array([shape[0]]), Color(1, 1, 1, 0.75), 3.0)
+				draw_colored_polygon(shape, Color(1, 0.97, 0.88, 0.14))
+				draw_polyline(shape + PackedVector2Array([shape[0]]), Color(1, 0.97, 0.88, 0.5), 2.5)
 			"stall":
 				var kind: String = t[2][0]
 				var s: Dictionary = t[2][1]
