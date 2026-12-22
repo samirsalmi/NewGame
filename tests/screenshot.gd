@@ -131,7 +131,7 @@ func _ready() -> void:
 					GS.market["dairy"] = 5
 					main._market_fresh = []
 					main._show_local_market()
-				"farm", "farmmap", "farmmove", "farmbuild", "farmbarn", "farmdig", "farmout", "farmmill", "farmgrid":
+				"farm", "farmmap", "farmmove", "farmbuild", "farmbarn", "farmdig", "farmout", "farmmill", "farmgrid", "farmcoop":
 					GS.level = maxi(GS.level, 14)
 					GS.catch_up()
 					GS.farm_level = 6
@@ -160,6 +160,7 @@ func _ready() -> void:
 					GS.farm_barn = {"corn": 6, "egg": 3, "milk": 2, "chicken_feed": 2}
 					GS.start_farm_job("feed_mill", 0)
 					GS.start_farm_job("coop#1", 0)
+					GS.start_farm_job("cow_barn#1", 0)
 					GS.farm_stock = {"vegetable_stall": {"stock": 6, "clock": t}}
 					GS.cash = 186
 					if arg.trim_prefix("--panel=") == "farm":
@@ -173,6 +174,9 @@ func _ready() -> void:
 							"farmbuild": main._farm_map.open_build()
 							"farmbarn": main._farm_map.open_barn()
 							"farmdig": main._farm_map.set_tool("dig")
+							"farmcoop":
+								main._farm_map.view.zoom_by(1.8, main._farm_map.view.size / 2.0)
+								main._farm_map.view.pan = (main._farm_map.view._centre("bld:coop#1") + main._farm_map.view._centre("bld:cow_barn#1")) / 2.0 - main._farm_map.view.size / 2.0
 							"farmmill", "farmgrid":
 								main._farm_map.view.pan = main._farm_map.view._centre("bld:feed_mill") - main._farm_map.view.size / 2.0
 								if arg.ends_with("farmgrid"):

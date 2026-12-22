@@ -1862,25 +1862,36 @@ class MapView extends Control:
 		if state == "ripe" and int(_time * 1.5 + c.x * 3 + c.y * 5) % 9 == 0:   # a glint now and then
 			draw_circle(centre + Vector2(0, -cell_h() * 0.9), cell * 0.05, Color(1, 1, 0.85, 0.9))
 
-	## Chickens or cows strolling in front of their coop or barn.
+	## Where animals stroll inside their house's fenced yard, as parts of the picture:
+	## [left, right, back, front] of where their feet may go, and their size. They stay
+	## behind the front fence, so none stands outside it.
+	const YARDS := {"chicken": [0.60, 0.71, 0.60, 0.635, 0.075], "cow": [0.63, 0.72, 0.60, 0.64, 0.14]}
+
+	## Chickens or cows strolling inside their coop's or barn's yard.
 	func _draw_animals(b: String, centre: Vector2, width: float, alpha: float) -> void:
 		var animal := str(GameState.farm_building_data(b).get("animal", ""))
-		if animal == "":
+		if animal == "" or not YARDS.has(animal):
 			return
+		var yard: Array = YARDS[animal]
 		var stand := FarmLandScript.art_texture("farm/animals/" + ("chicken" if animal == "chicken" else "cow_stand"))
 		var walk := FarmLandScript.art_texture("farm/animals/" + ("chicken_walk" if animal == "chicken" else "cow_walk"))
-		var side := cell * (0.42 if animal == "chicken" else 0.62)
-		var seed := float(b.hash() % 100)
-		for k in 2:
-			var phase := _time * (0.35 + 0.1 * k) + seed * 1.7 + k * 2.3
-			var dx := sin(phase) * width * 0.2
+		var pic := width / ART_DIAMOND                       # the house picture's side
+		var corner := centre - Vector2(pic / 2.0, pic * ART_CENTRE)
+		var side: float = pic * float(yard[4])
+		var seed := float(absi(b.hash()) % 100)
+		var count := 2
+		for k in count:
+			var phase := _time * (0.25 + 0.07 * k) + seed * 1.7 + k * 2.3
+			var lane := (float(yard[1]) - float(yard[0])) / count   # each animal keeps to its own part of the yard
+			var u := float(yard[0]) + lane * (k + 0.5 + 0.5 * sin(phase))
+			var v := lerpf(float(yard[2]), float(yard[3]), float(k) / maxf(1.0, count - 1))
 			var facing := 1.0 if cos(phase) > 0.0 else -1.0
-			var foot := centre + Vector2(dx + (k - 0.5) * width * 0.22, width * ISO * 0.28 + k * 10.0)
+			var foot := corner + Vector2(u, v) * pic
 			var tex := walk if int(_time * 4.0 + k) % 2 == 0 else stand
 			if tex == null:
 				continue
 			draw_set_transform(foot - pan, 0.0, Vector2(-facing, 1.0))
-			draw_circle(Vector2(0, -2), side * 0.28, Color(0, 0, 0, 0.15 * alpha))
+			draw_circle(Vector2(0, -1), side * 0.22, Color(0, 0, 0, 0.15 * alpha))
 			draw_texture_rect(tex, Rect2(Vector2(-side / 2.0, -side * 0.96), Vector2(side, side)), false, Color(1, 1, 1, alpha))
 			draw_set_transform(-pan, 0.0, Vector2.ONE)
 
