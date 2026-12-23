@@ -233,8 +233,8 @@ func _draw() -> void:
 	under.shadow_offset = Vector2(0, 3)
 	if _state == "done" or _hovering:
 		var glow_pulse := 0.5 + 0.5 * sin(_time * 4.0)
-		under.shadow_color = Color(1.0, 0.82, 0.25, 0.55 + 0.3 * glow_pulse)
-		under.shadow_size = 10
+		under.shadow_color = Color(1.0, 0.82, 0.25, 0.22 + 0.1 * glow_pulse)   # just a little glow (Mr.Salmi)
+		under.shadow_size = 8
 		under.shadow_offset = Vector2.ZERO
 	draw_style_box(under, r.grow(-4))
 	# Mr.Salmi's station card: cream parchment in a thin honey-wood frame
@@ -256,15 +256,15 @@ func _draw() -> void:
 		# Finished: the whole tile blinks with a gold edge until the dish is
 		# taken out to the board (the order card waits until then).
 		var pulse := 0.5 + 0.5 * sin(_time * 5.0)
-		draw_style_box(UiKit.box(Color(1, 0.85, 0.25, 0.08 + 0.1 * pulse), 16), r.grow(-6))   # a warm wash, no gold border (Mr.Salmi)
-		draw_circle(_result.position + _result.size / 2.0, _result.size.x * 0.55, Color(1, 0.9, 0.4, 0.35 + 0.3 * pulse))
+		draw_style_box(UiKit.box(Color(1, 0.85, 0.25, 0.03 + 0.04 * pulse), 16), r.grow(-6))   # a warm wash, no gold border (Mr.Salmi)
+		draw_circle(_result.position + _result.size / 2.0, _result.size.x * 0.55, Color(1, 0.9, 0.4, 0.14 + 0.1 * pulse))
 		# Little gold twinkles round the edge
 		var spots := [Vector2(0.08, 0.12), Vector2(0.9, 0.2), Vector2(0.14, 0.78), Vector2(0.86, 0.86), Vector2(0.5, 0.04)]
 		for k in spots.size():
 			var t := 0.5 + 0.5 * sin(_time * 3.0 + k * 1.7)
 			var at: Vector2 = spots[k] * size
 			var arm := 6.0 + 8.0 * t
-			var col := Color(1.0, 0.93, 0.55, 0.35 + 0.65 * t)
+			var col := Color(1.0, 0.93, 0.55, 0.2 + 0.45 * t)
 			draw_line(at - Vector2(arm, 0), at + Vector2(arm, 0), col, 3.0, true)
 			draw_line(at - Vector2(0, arm), at + Vector2(0, arm), col, 3.0, true)
 			draw_circle(at, 3.0 + 2.0 * t, col)
