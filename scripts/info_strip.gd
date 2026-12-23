@@ -59,12 +59,12 @@ func _place() -> void:
 	_picture.size = Vector2(band.size.y + 14, band.size.y + 14)
 	_text.visible = _id == ""
 	_text.position = Vector2(band.position.x + 72, band.position.y)
-	_text.size = Vector2(band.size.x - 78, band.size.y)
+	_text.size = Vector2(band.size.x - 144, band.size.y)
 	if _hint:
 		var left := band.position.x + 72
 		_hint.reset_size()
 		var hint_size := _hint.get_combined_minimum_size()
-		var room := band.end.x - left - 6
+		var room := band.end.x - left - 72
 		_hint.scale = Vector2.ONE * minf(1.0, room / maxf(hint_size.x, 1.0))
 		_hint.size = hint_size
 		_hint.position = Vector2(left + (room - hint_size.x * _hint.scale.x) / 2.0,
@@ -126,13 +126,14 @@ static func _bar_style() -> StyleBox:
 func _draw() -> void:
 	var band := _band()
 	draw_style_box(_ribbon, Rect2(Vector2(band.position.x - 30, band.position.y - 4), Vector2(band.size.x + 60, band.size.y + 8)))
-	# the "i" on a round wooden button at the left of the bar
-	var c := Vector2(band.position.x + 22, band.position.y + band.size.y / 2.0)
-	draw_circle(c + Vector2(0, 4), 40, Color(0, 0, 0, 0.2))
-	draw_circle(c, 40, Color("c8925a"))
-	draw_circle(c, 33, Color("e3b47a"))
-	draw_arc(c, 40, 0, TAU, 40, Color("6e3d17"), 3.0, true)
-	draw_string(UiKit.FONT_BOLD, c + Vector2(-8, 16), "i", HORIZONTAL_ALIGNMENT_LEFT, -1, 46, Color.WHITE)
+	# a "!" on a round wooden disc at each end of the bar (decoration only)
+	for c in [Vector2(band.position.x + 22, band.position.y + band.size.y / 2.0),
+			Vector2(band.end.x - 22, band.position.y + band.size.y / 2.0)]:
+		draw_circle(c + Vector2(0, 4), 40, Color(0, 0, 0, 0.2))
+		draw_circle(c, 40, Color("c8925a"))
+		draw_circle(c, 33, Color("e3b47a"))
+		draw_arc(c, 40, 0, TAU, 40, Color("6e3d17"), 3.0, true)
+		draw_string(UiKit.FONT_BOLD, c + Vector2(-7, 16), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 46, Color.WHITE)
 
 
 func _gui_input(event: InputEvent) -> void:
