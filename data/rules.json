@@ -916,5 +916,15 @@
     "reserve": 2000,
     "reserve_per_level": 50
   },
-  "spend_warning_taps": 20
+  "spend_warning_taps": 20,
+  "energy_refill_share": [
+    [
+      15,
+      1.0
+    ],
+    [
+      30,
+      0.15
+    ]
+  ]
 }

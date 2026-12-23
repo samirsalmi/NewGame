@@ -4086,7 +4086,12 @@ func _add_xp(amount: int) -> void:
 		# pieces come one a level, the last on the level its first recipe
 		# opens, so the player can merge it just as the recipe unlocks.
 		rewards.append({"kind": "coins", "n": gift_coins})
-		rewards.append({"kind": "energy_fill", "n": 1})
+		# Early levels fill the energy bar; later ones give back a share of
+		# what is missing (the fuller the bar, the less), plus a small gift.
+		var share := energy_refill_share(level)
+		rewards.append({"kind": "energy_fill", "n": 1, "share": share})
+		if share < 1.0 and gift_energy > 0:
+			rewards.append({"kind": "energy", "n": gift_energy})
 		if gift_bolts > 0:
 			rewards.append({"kind": "bolts", "n": gift_bolts})
 		var speedups := speedups_for_level(level)
@@ -4307,7 +4312,8 @@ static func reward_tokens(r: Dictionary) -> Array:
 		"coins", "energy", "bolts":
 			return ["%s:+%d" % [str(r["kind"]).trim_suffix("s"), int(r["n"])]]
 		"energy_fill":
-			return ["energy:MAX"]
+			var share := float(r.get("share", 1.0))
+			return ["energy:MAX"] if share >= 1.0 else ["energy:+%d%%" % int(round(share * 100.0))]
 		"timers":
 			return ["timer:+%d" % int(r["n"])]
 		"restocks":
@@ -4335,7 +4341,11 @@ func claim_reward(index: int) -> void:
 		"bolts":
 			bolts += int(r["n"])
 		"energy_fill":
-			energy = maxi(energy, energy_cap())
+			var share := float(r.get("share", 1.0))
+			if share >= 1.0:
+				energy = maxi(energy, energy_cap())
+			else:
+				energy += int(round(share * maxi(0, energy_cap() - energy)))
 		"timers":
 			timers += int(r["n"])
 		"restocks":
@@ -4369,10 +4379,12 @@ func merged_rewards() -> Array:
 	var order := ["coins", "energy", "bolts", "energy_fill", "timers", "restocks", "small_restocks"]
 	var sums := {}
 	var extra: Array = []
+	var fill_share := 0.0
 	for r in rewards:
 		var kind := str(r["kind"])
 		if kind == "energy_fill":
-			sums[kind] = 1   # one fill to the top, however many levels
+			sums[kind] = 1   # one fill (or share of what's missing), shown once
+			fill_share = maxf(fill_share, float(r.get("share", 1.0)))
 		elif kind in order:
 			sums[kind] = int(sums.get(kind, 0)) + int(r["n"])
 		elif kind == "part":
@@ -4388,8 +4400,18 @@ func merged_rewards() -> Array:
 	var list: Array = []
 	for kind in order:
 		if sums.has(kind):
-			list.append({"kind": kind, "n": sums[kind]})
+			var entry := {"kind": kind, "n": sums[kind]}
+			if kind == "energy_fill":
+				entry["share"] = fill_share
+			list.append(entry)
 	return list + extra
+
+
+## How much of the missing energy a level-up to `at_level` gives back: all of
+## it up to level 15, easing to 15% by level 30.
+func energy_refill_share(at_level: int) -> float:
+	var points: Array = rule("energy_refill_share", [])
+	return 1.0 if points.is_empty() else _by_level(points, at_level)
 
 
 ## How many first pieces of a station a level-up to `at_level` gives: some

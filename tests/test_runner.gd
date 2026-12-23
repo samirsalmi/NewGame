@@ -1154,6 +1154,16 @@ func _test_helper_focus() -> void:
 		s2["stock"] = 0
 	check(is_equal_approx(GS.tap_help("fruit_stall", need), 0.15), "and 15% when short at level 60")
 	check(GS.tap_help("vegetable_stall", need) == 0.0, "no help at a stall nothing needed comes from")
+	# Level-up energy: a full bar up to level 15, easing to 15% of what's missing by 30.
+	check(is_equal_approx(GS.energy_refill_share(10), 1.0) and is_equal_approx(GS.energy_refill_share(30), 0.15)
+			and GS.energy_refill_share(20) < 0.8 and GS.energy_refill_share(20) > 0.6, "level-up energy share: 100% to 15, 15% from 30")
+	fresh(29)
+	GS.rewards.clear()
+	GS._add_xp(GS.xp_needed())
+	GS.energy = 0
+	GS.claim_all_rewards()
+	var want := int(round(0.15 * GS.energy_cap())) + int(GS.rule("level_gift_energy", 20))
+	check(GS.level == 30 and GS.energy == want, "reaching level 30 with no energy gives 15%% of the bar plus 20 (%d, got %d)" % [want, GS.energy])
 	# One level 2 and two level 1 stations make exactly one level 3.
 	fresh(1)
 	GS.machines.clear()
