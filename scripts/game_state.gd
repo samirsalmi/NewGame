@@ -82,6 +82,7 @@ var compost_fill := 0            # the compost bin's bar, 0 .. compost_capacity(
 var compost_bags := 0            # bags of compost at the farm, to speed up crops
 var timers := 0                  # kitchen timers: each finishes a station's cooking at once
 var restocks := 0                # restock crates: each fills a stall's stock at once
+var renovation_unlocked := false  # the player had the coins renovation asks for, at its level (once)
 var small_restocks := 0          # small restock crates (one per level-up): each fills a quarter of a stall
 var guide_done := false          # the first-sale guide was finished or skipped
 # The guided start's later lessons that are done or skipped (id -> true):
@@ -192,6 +193,7 @@ func new_game() -> void:
 	timers = 0
 	restocks = 0
 	small_restocks = 0
+	renovation_unlocked = false
 	recent_asks = []
 	guide_done = false
 	lessons = {}
@@ -227,7 +229,7 @@ func save_game() -> void:
 		"seats": seats, "free_tap_at": free_tap_at,
 		"packs_bought": packs_bought, "packs_day": packs_day,
 		"compost_fill": compost_fill, "compost_bags": compost_bags,
-		"timers": timers, "restocks": restocks, "small_restocks": small_restocks, "recent_asks": recent_asks,
+		"timers": timers, "restocks": restocks, "small_restocks": small_restocks, "renovation_unlocked": renovation_unlocked, "recent_asks": recent_asks,
 		"guide_done": guide_done,
 		"lessons": lessons.keys(),
 		"found": found.keys(),
@@ -375,6 +377,8 @@ func load_game() -> bool:
 	timers = int(data.get("timers", 0))
 	restocks = int(data.get("restocks", 0))
 	small_restocks = int(data.get("small_restocks", 0))
+	# Older saves that already renovated keep renovation open
+	renovation_unlocked = bool(data.get("renovation_unlocked", not renovations.is_empty()))
 	recent_asks = data.get("recent_asks", []).filter(func(c): return GameData.chain_items.has(str(c)))
 	guide_done = bool(data.get("guide_done", true))
 	_load_lessons(data)
@@ -542,6 +546,7 @@ func request_save() -> void:
 
 
 func _changed() -> void:
+	_check_renovation_unlock()
 	_bring_ready_forward()
 	if _layout_dirty:
 		_layout_dirty = false
@@ -2054,7 +2059,12 @@ func restaurant_finished(id: String) -> bool:
 ## no steps yet is coming later.
 func restaurant_open(id: String) -> bool:
 	var data := restaurant_data(id)
-	if data.is_empty() or restaurant_steps(id).is_empty() or level < int(data.get("unlock_level", 1)):
+	if data.is_empty() or restaurant_steps(id).is_empty():
+		return false
+	# A restaurant already started (an older save) stays open below its level
+	if level < int(data.get("unlock_level", 1)) and steps_done(id) == 0:
+		return false
+	if not renovation_unlocked:
 		return false
 	var ids := restaurant_ids()
 	var at := ids.find(id)
@@ -2068,13 +2078,93 @@ func next_renovation(id: String) -> Dictionary:
 	return steps[done] if done < steps.size() else {}
 
 
+## Renovation opens once, at its level, when the player has saved the coins it
+## asks for (10,000) at one time.
+func _check_renovation_unlock() -> void:
+	if renovation_unlocked:
+		return
+	var r: Dictionary = rule("renovation_unlock", {})
+	if r.is_empty():
+		renovation_unlocked = true
+		return
+	if level >= int(r.get("level", 15)) and coins >= int(r.get("coins", 10000)):
+		renovation_unlocked = true
+		toast.emit("You saved %d coins: renovation is open!" % int(r.get("coins", 10000)))
+
+
+## The level and coins renovation opens at.
+func renovation_unlock_level() -> int:
+	return int(rule("renovation_unlock", {}).get("level", 1))
+
+
+func renovation_unlock_coins() -> int:
+	return int(rule("renovation_unlock", {}).get("coins", 0))
+
+
+## Coins kept for stall taps, which renovation never spends: 2,000 and 50 a level.
+func stall_reserve() -> int:
+	var r: Dictionary = rule("renovation_unlock", {})
+	return int(r.get("reserve", 0)) + int(r.get("reserve_per_level", 0)) * level
+
+
+## What renovation can spend: the coins above the stall reserve.
+func renovation_money() -> int:
+	return maxi(0, coins - stall_reserve())
+
+
+## Twenty taps at the player's dearest stall: what a purchase warns about leaving.
+func tap_reserve() -> int:
+	var dearest := 0
+	for st in placed_stalls():
+		dearest = maxi(dearest, GameData.shop_tap_price(str(st["kind"]), int(st["level"])))
+	return dearest * int(rule("spend_warning_taps", 20))
+
+
+## Whether paying `price` would leave fewer coins than tap_reserve().
+func spend_leaves_short(price: int) -> bool:
+	return coins >= price and coins - price < tap_reserve()
+
+
+## The highest level a stall can reach at the player's level: 3 early, 4 from
+## level 25, 5 from level 45.
+func stall_level_cap() -> int:
+	var cap := GameData.max_stall_level()
+	for pair in rule("stall_level_caps", []):
+		if level >= int(pair[0]):
+			cap = int(pair[1])
+	return mini(cap, GameData.max_stall_level())
+
+
+## The player level the next stall level opens at, or 0 if it's open.
+func stall_level_opens(stall_level: int) -> int:
+	for pair in rule("stall_level_caps", []):
+		if int(pair[1]) >= stall_level:
+			return int(pair[0]) if int(pair[0]) > level else 0
+	return 0
+
+
+## Takes a stall down one level, for free; the stall that went into that merge
+## is gone. A way out when coins run short: a level 1 fruit or vegetable stall
+## taps for energy only.
+func drop_stall_level(uid: int) -> bool:
+	var s := stall(uid)
+	if s.is_empty() or int(s["level"]) <= 1:
+		return false
+	s["level"] = int(s["level"]) - 1
+	s["stock"] = mini(int(s["stock"]), stall_stock_cap())
+	_layout_dirty = true
+	sound.emit("drop")
+	_changed()
+	return true
+
+
 func renovate(id: String) -> bool:
 	var step := next_renovation(id)
 	if not restaurant_open(id) or step.is_empty():
 		return false
 	var price := int(step.get("coins", 0))
-	if coins < price:
-		_refuse("You need %d coins for this step." % price)
+	if renovation_money() < price:
+		_refuse("Renovation only uses coins above the %d kept for your stalls. You need %d more." % [stall_reserve(), price - renovation_money()])
 		return false
 	coins -= price
 	sound.emit("spend")
@@ -2780,7 +2870,7 @@ func merge_stalls(uid_a: int, uid_b: int) -> void:
 	var a := stall(uid_a)
 	var b := stall(uid_b)
 	if a.is_empty() or b.is_empty() or uid_a == uid_b or a["kind"] != b["kind"] \
-			or int(a["level"]) != int(b["level"]) or int(a["level"]) >= GameData.max_stall_level():
+			or int(a["level"]) != int(b["level"]) or int(a["level"]) >= stall_level_cap():
 		return
 	stalls.erase(a)
 	b["placed"] = bool(a.get("placed", true)) or bool(b.get("placed", true))
@@ -2796,7 +2886,7 @@ func merge_stalls(uid_a: int, uid_b: int) -> void:
 ## Two stalls that can merge: [uid, uid] for a kind and level, or [] if none.
 func stall_pair(kind: String, stall_level: int) -> Array:
 	var same: Array = stalls.filter(func(s): return s["kind"] == kind and int(s["level"]) == stall_level)
-	if same.size() < 2 or stall_level >= GameData.max_stall_level():
+	if same.size() < 2 or stall_level >= stall_level_cap():
 		return []
 	return [int(same[0]["uid"]), int(same[1]["uid"])]
 

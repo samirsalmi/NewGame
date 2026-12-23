@@ -2180,6 +2180,11 @@ func _store_row(what: Array, detail: Array, price: int, buy: Callable, bolts := 
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(spacer)
 	var on_press := func():
+		if not bolts and GameState.spend_leaves_short(price):
+			_confirm_spend(price, func():
+				buy.call()
+				_show_shop())
+			return
 		buy.call()
 		var scroll := _panel_scroll()
 		var at := scroll.scroll_vertical if scroll else 0
@@ -2315,12 +2320,25 @@ func _workshop_stalls(body: VBoxContainer) -> void:
 			var pair := GameState.stall_pair(kind, lv)
 			var hint: Array = []
 			var button: Control = null
+			var buttons := HBoxContainer.new()
+			buttons.add_theme_constant_override("separation", 10)
 			if not pair.is_empty():
 				hint = ["stalllevel:%s:%d" % [kind, lv], "+", "stalllevel:%s:%d" % [kind, lv], "=", "stalllevel:%s:%d" % [kind, lv + 1]]
-				button = _merge_button(func():
+				buttons.add_child(_merge_button(func():
 					GameState.merge_stalls(pair[0], pair[1])
-					_rebuild_workshop())
-			body.add_child(_workshop_row(["stalllevel:%s:%d" % [kind, lv]], "Level %d  x%d" % [lv, levels[lv]], hint, button))
+					_rebuild_workshop()))
+			elif levels[lv] >= 2 and GameState.stall_level_opens(lv + 1) > 0:
+				# The next stall level opens later in the game
+				hint = ["stalllevel:%s:%d" % [kind, lv + 1], "lock", "level:%d" % GameState.stall_level_opens(lv + 1)]
+			if lv > 1:
+				var one: Dictionary = owned.filter(func(st): return int(st["level"]) == lv)[0]
+				var down := _merge_button(func():
+					GameState.drop_stall_level(int(one["uid"]))
+					_rebuild_workshop(), "Level down")
+				UiKit.style_button(down, "blue", 30, 24)
+				buttons.add_child(down)
+			body.add_child(_workshop_row(["stalllevel:%s:%d" % [kind, lv]], "Level %d  x%d" % [lv, levels[lv]], hint,
+					buttons if buttons.get_child_count() > 0 else null))
 
 
 func _workshop_machines(body: VBoxContainer) -> void:
@@ -2390,6 +2408,36 @@ func _speedup_button(kind: String, have: int, text: String, on_press: Callable) 
 	else:
 		button.pressed.connect(func(): _show_shop())
 	return button
+
+
+## Asks before a coin purchase that would leave fewer coins than 20 stall
+## taps: "This leaves you 30 coins, about 8 stall taps. Spend anyway?"
+func _confirm_spend(price: int, on_yes: Callable) -> void:
+	var left := GameState.coins - price
+	var per_tap := maxi(1, GameState.tap_reserve() / maxi(1, int(GameState.rule("spend_warning_taps", 20))))
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 24)
+	var words := _label("This leaves you %d coins, about %d stall taps. Spend anyway?" % [left, left / per_tap], 32, SOFT)
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(words)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 20)
+	var yes := Button.new()
+	yes.text = "Spend %d" % price
+	UiKit.style_button(yes, "red", 32, 30)
+	yes.pressed.connect(func():
+		_close_panel()
+		on_yes.call())
+	buttons.add_child(yes)
+	var no := Button.new()
+	no.text = "Keep my coins"
+	UiKit.style_button(no, "green", 32, 30)
+	no.pressed.connect(func(): _close_panel())
+	buttons.add_child(no)
+	body.add_child(buttons)
+	_open_panel("Keep coins for stalls?", body)
 
 
 ## A green merge button.

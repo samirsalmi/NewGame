@@ -157,7 +157,7 @@ func _build_bar() -> void:
 
 func _refresh_bar() -> void:
 	if _coins_label:
-		_coins_label.text = str(GameState.coins)
+		_coins_label.text = str(GameState.renovation_money())   # what renovation can spend
 	if _progress_label:
 		var total := GameState.restaurant_steps(restaurant).size()
 		_progress_label.text = "%d/%d" % [mini(GameState.steps_done(restaurant), total), total]
@@ -239,9 +239,13 @@ func open_task() -> void:
 	coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	buy.add_child(coin)
 	buy.resized.connect(func(): coin.position = Vector2(20, (buy.size.y - UiKit.BUTTON_LIP - coin.size.y) / 2.0))
-	buy.disabled = GameState.coins < price
+	buy.disabled = GameState.renovation_money() < price
 	buy.pressed.connect(buy_task)
 	column.add_child(buy)
+	# Renovation only spends the coins above what is kept for the stalls
+	var note := UiKit.label("Renovation money: %d (coins above %d)" % [GameState.renovation_money(), GameState.stall_reserve()], 26, Color("6b4a2e"))
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(note)
 	dim.add_child(card)
 	card.resized.connect(func(): card.position = (size - card.size) / 2.0)
 	card.position = (size - card.get_combined_minimum_size()) / 2.0
@@ -315,7 +319,7 @@ func _process(delta: float) -> void:
 		if _anim > POP_TIME + SETTLE_TIME:
 			_anim = -1.0
 	queue_redraw()
-	if _coins_label and _coins_label.text != str(GameState.coins):
+	if _coins_label and _coins_label.text != str(GameState.renovation_money()):
 		_refresh_bar()
 
 

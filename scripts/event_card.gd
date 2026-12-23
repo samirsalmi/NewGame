@@ -165,10 +165,13 @@ func refresh() -> void:
 				var step := GameState.next_renovation(current)
 				_progress = float(done) / float(maxi(1, steps.size()))
 				line = "%s  %d/%d" % [str(GameState.restaurant_data(current).get("short_name", GameState.restaurant_data(current).get("name", ""))), done, steps.size()]
-				if GameState.coins >= int(step.get("coins", 0)):
+				if GameState.renovation_money() >= int(step.get("coins", 0)):
 					badge = "!"
 			elif next_level > GameState.level:
 				lock_level = next_level
+			elif not GameState.renovation_unlocked and not GameState.restaurant_steps(GameState.restaurant_ids()[0]).is_empty():
+				# Past its level: renovation opens once the player saves the coins
+				line = "Save %d coins" % GameState.renovation_unlock_coins()
 			else:
 				line = "Coming soon"
 	_locked = lock_level > 0

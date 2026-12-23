@@ -138,7 +138,9 @@ func _test_data() -> void:
 	# rougher numbers were 13, 17 and 24 for the last three).
 	var tap_coins := {"fruit_stall": 2, "vegetable_stall": 2, "butcher": 4, "dairy": 6, "grocer": 8, "fishmonger": 10, "cafe": 12}
 	for kind in GD.shops:
-		check(GD.shop_tap_price(kind) == int(tap_coins[kind]), "%s taps cost %d coins, got %d" % [kind, tap_coins[kind], GD.shop_tap_price(kind)])
+		var want: int = 0 if kind in ["fruit_stall", "vegetable_stall"] else int(tap_coins[kind])
+		check(GD.shop_tap_price(kind) == want, "%s taps cost %d coins at level 1, got %d" % [kind, want, GD.shop_tap_price(kind)])
+		check(GD.shop_tap_price(kind, 2) == int(round(tap_coins[kind] * 1.15)), "%s taps cost %d coins at level 2" % [kind, int(round(tap_coins[kind] * 1.15))])
 	for kind in GD.shops:
 		for lv in range(1, 6):
 			for side in [false, true]:
@@ -318,7 +320,7 @@ func _test_stalls() -> void:
 	check(GS.energy == 100 and GS.coins == 1000 and int(fruit["stock"]) == cap - 1, "the free tap costs nothing but one item of stock")
 	var veg: Dictionary = GS.stalls_of("vegetable_stall")[0]
 	GS.stall_tap(veg["uid"])
-	check(GS.energy == 99 and GS.coins == 998, "a tap costs 1 energy and 2 coins at the vegetable stall (the free tap is shared)")
+	check(GS.energy == 99 and GS.coins == 1000, "a tap at a level 1 vegetable stall costs 1 energy and no coins (the free tap is shared)")
 	GS.energy = 999
 	for k in cap - 1:
 		GS.stall_tap(fruit["uid"])
@@ -1076,8 +1078,48 @@ func _test_helper_focus() -> void:
 	check(GS.energy_cap() == 400, "and 400 at level 41")
 	check(GS.batch_size(60) == 8 and GS.batch_size(9) == 4, "a level has at most 8 orders, one more every 8 levels")
 	# Dearer stall taps: a quarter more per stall level.
-	check(GD.shop_tap_price("fruit_stall", 1) == 2 and GD.shop_tap_price("fruit_stall", 5) == 3
-			and GD.shop_tap_price("cafe", 5) == 19, "taps cost 2 coins at a level 1 fruit stall, 3 at level 5, 19 at a level 5 cafe")
+	check(GD.shop_tap_price("fruit_stall", 1) == 0 and GD.shop_tap_price("fruit_stall", 2) == 2 and GD.shop_tap_price("fruit_stall", 5) == 3
+			and GD.shop_tap_price("cafe", 1) == 12 and GD.shop_tap_price("cafe", 5) == 19,
+			"level 1 fruit taps are free, 2 coins at level 2, 3 at level 5; cafe taps 12 at level 1, 19 at level 5")
+	# Stall levels are capped by the player's level, and a stall can drop a level.
+	fresh(10)
+	check(GS.stall_level_cap() == 3, "at level 10 stalls go up to level 3")
+	GS.level = 25
+	check(GS.stall_level_cap() == 4, "at level 25 up to level 4")
+	GS.level = 45
+	check(GS.stall_level_cap() == 5, "at level 45 up to level 5")
+	GS.level = 10
+	GS.stalls_of("fruit_stall")[0]["level"] = 3
+	GS._add_stall("fruit_stall", 3)
+	check(GS.stall_pair("fruit_stall", 3).is_empty(), "two level 3 stalls can't merge before level 25")
+	var top: Dictionary = GS.stalls_of("fruit_stall")[0]
+	var count_before: int = GS.stalls_of("fruit_stall").size()
+	check(GS.drop_stall_level(int(top["uid"])) and int(top["level"]) == 2 and GS.stalls_of("fruit_stall").size() == count_before,
+			"a stall drops a level for free, and no stall comes back")
+	# Renovation opens at level 15 once 10,000 coins are saved, and only spends
+	# what is above the stall reserve.
+	fresh(16)
+	GS.coins = 9000
+	GS._changed()
+	check(not GS.restaurant_open("algiers_cafe"), "the cafe stays closed until 10,000 coins are saved")
+	GS.coins = 10000
+	GS._changed()
+	check(GS.renovation_unlocked and GS.restaurant_open("algiers_cafe"), "with 10,000 coins at level 16 renovation opens")
+	check(GS.stall_reserve() == 2800 and GS.renovation_money() == 7200, "it keeps 2,000 + 50 a level for the stalls (%d)" % GS.stall_reserve())
+	GS.coins = 2850
+	check(not GS.renovate("algiers_cafe") and GS.coins == 2850, "a 100-coin step can't use the stall money")
+	GS.coins = 3000
+	check(GS.renovate("algiers_cafe") and GS.coins == 2900, "with coins above the reserve it can")
+	GS.coins = 500
+	GS._changed()
+	check(GS.renovation_unlocked, "once open, renovation stays open")
+	# The warning before spending stall money
+	GS._add_stall("butcher", 1)
+	for st in GS.stalls:
+		st["placed"] = true
+	GS.coins = 100
+	check(GS.tap_reserve() == 80 and GS.spend_leaves_short(90) and not GS.spend_leaves_short(10) and not GS.spend_leaves_short(200),
+			"with a butcher (4 coins a tap) 20 taps are 80 coins: spending 90 of 100 warns, 10 doesn't")
 	# Small restock crates: one each level-up, a quarter of a stall each.
 	fresh(6)
 	GS._add_xp(GS.xp_needed())
@@ -1613,20 +1655,21 @@ func _test_farm_production() -> void:
 
 func _test_renovations() -> void:
 	section("world renovations")
-	fresh(2)
-	check(not GS.restaurant_open("algiers_cafe"), "the café is closed at level 2")
-	GS.level = 3
-	check(GS.restaurant_open("algiers_cafe") and not GS.restaurant_open("paris_bistro"), "at level 3 the café opens, not the bistro")
+	fresh(14)
+	GS.renovation_unlocked = true
+	check(not GS.restaurant_open("algiers_cafe"), "the café is closed at level 14")
+	GS.level = 15
+	check(GS.restaurant_open("algiers_cafe") and not GS.restaurant_open("paris_bistro"), "at level 15 the café opens, not the bistro")
 	var steps: Array = GS.restaurant_steps("algiers_cafe")
 	check(steps.size() == 14, "the café has 14 steps")
 	var layout: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/renovation_algiers_cafe.json"))
 	check(layout is Dictionary and layout["steps"].size() == 14, "every café step has the spot it changes")
 	for k in 15:
 		check(ResourceLoader.exists("res://assets/world/algiers_cafe/state_%02d.jpg" % k), "café picture %d is there" % k)
-	GS.coins = 50
-	check(not GS.renovate("algiers_cafe") and GS.steps_done("algiers_cafe") == 0, "a step costs coins")
-	GS.coins = 100
-	check(GS.renovate("algiers_cafe") and GS.coins == 0 and GS.steps_done("algiers_cafe") == 1, "the first step costs 100")
+	GS.coins = GS.stall_reserve() + 50
+	check(not GS.renovate("algiers_cafe") and GS.steps_done("algiers_cafe") == 0, "a step costs coins above the stall reserve")
+	GS.coins = GS.stall_reserve() + 100
+	check(GS.renovate("algiers_cafe") and GS.coins == GS.stall_reserve() and GS.steps_done("algiers_cafe") == 1, "the first step costs 100")
 	GS.coins = 1000000
 	var bolts_before: int = GS.bolts
 	var energy_before: int = GS.energy
@@ -2234,7 +2277,8 @@ func _test_screen() -> void:
 				await get_tree().process_frame
 			check(not is_instance_valid(map) and _main._overlay == null, "the Kitchen button goes back to the kitchen")
 	GS.level = level_before
-	GS.level = 3
+	GS.level = 15
+	GS.renovation_unlocked = true
 	_main._close_panel(false)
 	_main._refresh()
 	await _show_events()
@@ -2245,7 +2289,7 @@ func _test_screen() -> void:
 		check(_has_title("World") and _main._overlay.find_child("MarketButton", true, false) == null,
 				"the renovation event opens the world, with no button to another event")
 		var open_cafe: Button = _main._overlay.find_child("Open_algiers_cafe", true, false)
-		check(open_cafe != null, "the café can be opened at level 3")
+		check(open_cafe != null, "the café can be opened at level 15 once renovation is open")
 		if open_cafe:
 			await _tap(open_cafe)
 			await get_tree().process_frame
@@ -2255,7 +2299,7 @@ func _test_screen() -> void:
 			if screen:
 				var task: Control = screen.find_child("Task0", true, false)
 				check(task != null and screen.find_child("Task1", true, false) != null, "the next task waits on the room, the one after it dim")
-				GS.coins = 1000
+				GS.coins = GS.stall_reserve() + 1000
 				if task:
 					await _tap(task)
 					await get_tree().process_frame
@@ -2264,7 +2308,7 @@ func _test_screen() -> void:
 				if buy:
 					await _tap(buy)
 					await get_tree().process_frame
-				check(GS.steps_done("algiers_cafe") == 1 and GS.coins == 900 and screen.find_child("Task1", true, false) != null,
+				check(GS.steps_done("algiers_cafe") == 1 and GS.coins == GS.stall_reserve() + 900 and screen.find_child("Task1", true, false) != null,
 						"buying it does the step and the next task comes up")
 				var back: Button = screen.find_child("BackButton", true, false)
 				if back:
@@ -2622,7 +2666,7 @@ func _test_guide_rules() -> void:
 	check(not GS.guide_practice, "with enough coins and energy the guide is a real sale")
 	GS.guide_give("fruit_stall", ["lemon"])
 	GS.stall_tap(_fruit_uid())
-	check(GS.coins == 998 and GS.energy == 99 and count_on_board("lemon") == 1, "a guide tap costs 1 energy and 2 coins")
+	check(GS.coins == 1000 and GS.energy == 99 and count_on_board("lemon") == 1, "a guide tap at the level 1 fruit stall costs 1 energy and no coins")
 	GS.board[30] = "carrot_and_apple_salad"
 	GS.serve(0, 30)
 	check(GS.coins >= 997 + GD.order_price("carrot_and_apple_salad") and (GS.xp > 0 or GS.level > 1),
@@ -2647,7 +2691,7 @@ func _test_guide_rules() -> void:
 	GS.coins = 10
 	GS.free_tap_at = GS.now() + 999.0
 	GS.stall_tap(_fruit_uid())
-	check(GS.coins == 8 and GS.energy == 9, "after the guide a tap costs 1 energy and 2 coins again")
+	check(GS.coins == 10 and GS.energy == 9, "after the guide a level 1 fruit stall tap costs 1 energy and no coins")
 	GS.save_game()
 	GS.guide_done = false
 	GS.load_game()

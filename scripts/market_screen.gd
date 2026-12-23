@@ -255,7 +255,9 @@ func open_quarter(kind: String) -> void:
 	if price >= 0:
 		up_row.add_child(UiKit.label("+1 spot", 38, INK, true))
 		up_row.add_child(_coin_button("Upgrade_" + kind, price, func():
-			if GameState.upgrade_market(kind):
+			if GameState.spend_leaves_short(price):
+				_confirm_spend(kind, price)
+			elif GameState.upgrade_market(kind):
 				_close_popup()
 				rebuild(kind)))
 	else:
@@ -288,6 +290,37 @@ func ask_store_stall(uid: int) -> void:
 	keep.name = "KeepIt"
 	keep.text = "Keep it"
 	UiKit.style_button(keep, "blue", 32, 30)
+	keep.pressed.connect(_close_popup)
+	buttons.add_child(keep)
+	column.add_child(buttons)
+
+
+## Asks before an upgrade that would leave fewer coins than 20 stall taps.
+func _confirm_spend(kind: String, price: int) -> void:
+	var left := GameState.coins - price
+	var per_tap := maxi(1, GameState.tap_reserve() / maxi(1, int(GameState.rule("spend_warning_taps", 20))))
+	var column := _window("SpendWindow", "Keep coins for stalls?")
+	var words := UiKit.label("This leaves you %d coins, about %d stall taps. Spend anyway?" % [left, left / per_tap], 34, INK)
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	words.custom_minimum_size = Vector2(700, 0)
+	column.add_child(words)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 20)
+	var spend := Button.new()
+	spend.name = "SpendIt"
+	spend.text = "Spend %d" % price
+	UiKit.style_button(spend, "red", 32, 30)
+	spend.pressed.connect(func():
+		GameState.upgrade_market(kind)
+		_close_popup()
+		rebuild(kind))
+	buttons.add_child(spend)
+	var keep := Button.new()
+	keep.name = "KeepCoins"
+	keep.text = "Keep my coins"
+	UiKit.style_button(keep, "green", 32, 30)
 	keep.pressed.connect(_close_popup)
 	buttons.add_child(keep)
 	column.add_child(buttons)

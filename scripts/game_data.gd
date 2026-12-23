@@ -256,6 +256,8 @@ func side_share() -> float:
 func shop_tap_price(kind: String, stall_level := 1) -> int:
 	if not bool(rule("taps_cost_coins", true)):
 		return 0   # stall taps cost energy only
+	if stall_level <= 1 and kind in rule("free_tap_stalls", []):
+		return 0   # level 1 fruit and vegetable stalls never cost coins
 	var fixed: Dictionary = rule("tap_coins", {})
 	if fixed.has(kind):
 		# A few coins a tap, more at stalls that open later, and a quarter more
