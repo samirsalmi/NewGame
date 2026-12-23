@@ -2377,7 +2377,7 @@ func _test_screen() -> void:
 	_close_all_panels()
 	var stall_tile = _main._stall_dock.current_tile()
 	var menu_button: BaseButton = stall_tile.find_child("StallMenu", true, false) if stall_tile else null
-	check(menu_button != null, "each stall has a wooden i to open its menu")
+	check(menu_button != null, "each stall's paper tag opens its menu")
 	if menu_button:
 		var menu_coins := GameState.coins
 		var board_before: Array = GameState.board.duplicate()

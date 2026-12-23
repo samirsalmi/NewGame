@@ -104,6 +104,7 @@ func _place() -> void:
 			d.size = Vector2(80, 80) * k
 		_discs[0].position = Vector2(46.0 * k, mid) - _discs[0].size / 2.0
 		_discs[1].position = Vector2(size.x - 46.0 * k, mid) - _discs[1].size / 2.0
+		_discs[1].visible = false   # only the left "!" stays (Mr.Salmi, Dec 23)
 	if _hand:
 		_hand.visible = _id == ""
 		_hand.position = Vector2(size.x - 190.0, band.position.y + 30)

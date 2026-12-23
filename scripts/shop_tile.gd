@@ -84,7 +84,7 @@ func setup(stall_uid: int) -> void:
 	name_label.clip_text = true
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(name_label)
-	if kind in SHARED_ART:
+	if false:   # the paper tag already says what it sells (Mr.Salmi, Dec 23)
 		var chain_badge := _chain_badge()
 		_picture.add_child(chain_badge)
 		_picture.resized.connect(func(): chain_badge.position = _picture.size - chain_badge.size + Vector2(6, 4))
@@ -107,13 +107,12 @@ func setup(stall_uid: int) -> void:
 	# (restock, upgrade, what it sells), so it doesn't need a long press
 	var menu := TextureButton.new()
 	menu.name = "StallMenu"
-	var disc := "res://assets/ui/workshop/disc_info.png"
-	if ResourceLoader.exists(disc):
-		menu.texture_normal = load(disc)
+	# No wooden "i" any more (Mr.Salmi, Dec 23): the paper tag itself opens the menu,
+	# so this button is an unseen area laid over the tag
 	menu.ignore_texture_size = true
 	menu.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	menu.custom_minimum_size = Vector2(60, 60)
-	menu.size = Vector2(60, 60)
+	menu.custom_minimum_size = Vector2(100, 70)
+	menu.size = Vector2(100, 70)
 	menu.mouse_filter = Control.MOUSE_FILTER_STOP
 	menu.pressed.connect(func(): info_requested.emit(uid))
 	menu.button_down.connect(func():
@@ -121,7 +120,7 @@ func setup(stall_uid: int) -> void:
 		menu.scale = Vector2(0.88, 0.88))
 	menu.button_up.connect(func(): menu.scale = Vector2.ONE)
 	_picture.add_child(menu)
-	_picture.resized.connect(func(): menu.position = Vector2(-8, _picture.size.y - menu.size.y + 4))
+	_picture.resized.connect(func(): menu.position = Vector2(_picture.size.x - 96, 90 - 56))
 	var tag_art := "res://assets/ui/ref/stall_tag.png"
 	if ResourceLoader.exists(tag_art):
 		# A paper tag hanging from the awning saying what the stall sells
@@ -132,7 +131,7 @@ func setup(stall_uid: int) -> void:
 		paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		paper.size = Vector2(46, 92)
 		paper.rotation = -1.3
-		var word := UiKit.label(str({"fruit_stall": "Fruit", "vegetable_stall": "Produce", "butcher": "Meat"}.get(kind, "")), 17, Color("5a3214"))
+		var word := UiKit.label(str({"fruit_stall": "Fruit", "vegetable_stall": "Produce", "butcher": "Meat", "dairy": "Dairy", "grocer": "Grocer", "fishmonger": "Fish", "cafe": "Café"}.get(kind, "Shop")), 17, Color("5a3214"))
 		word.add_theme_font_override("font", UiKit.FONT_BOLD)
 		word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		word.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
