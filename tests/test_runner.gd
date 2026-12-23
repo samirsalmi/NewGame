@@ -2643,7 +2643,7 @@ func _inside_scroll(node: Node) -> bool:
 func _has_title(text: String) -> bool:
 	if _main._overlay == null:
 		return false
-	return _main._overlay.find_children("*", "Label", true, false).any(func(l): return l.text == text and l.get_theme_font_size("font_size") >= 46)
+	return _main._overlay.find_children("*", "Label", true, false).any(func(l): return l.text == text and (l.uppercase or l.get_theme_font_size("font_size") >= 46))
 
 
 func _panel_title() -> String:

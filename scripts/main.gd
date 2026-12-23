@@ -1249,12 +1249,12 @@ func _open_panel(title: String, body: Control) -> void:
 	var heading := UiKit.label(title, 46, Color.WHITE, true)
 	heading.add_theme_color_override("font_outline_color", Color("7a1a14"))
 	heading.add_theme_color_override("font_shadow_color", Color(0.3, 0.05, 0.02, 0.5))
-	if title == "Workshop":
-		# A carved plaque with the title in capitals (Mr.Salmi's restyle)
+	if true:
+		# Every window's title on the carved plaque, in capitals (Mr.Salmi's restyle)
 		ribbon.add_theme_stylebox_override("panel", WSkin.plaque())
-		heading.text = title.to_upper()
+		heading.uppercase = true   # shown in capitals, the text stays as written
 		heading.add_theme_font_override("font", WSkin.TITLE_FONT)
-		heading.add_theme_font_size_override("font_size", 50)
+		heading.add_theme_font_size_override("font_size", 50 if title.length() <= 14 else (42 if title.length() <= 22 else 34))
 		heading.add_theme_color_override("font_color", Color("fff3dc"))
 		heading.add_theme_color_override("font_outline_color", Color("5a3214"))
 		heading.add_theme_constant_override("outline_size", 8)
@@ -1396,17 +1396,7 @@ func _card(content: Control, padding := 20) -> PanelContainer:
 ## A box pressed into the panel: darker than the cream around it, with a
 ## shaded top edge and a light lip at the bottom.
 func _indent_style() -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("ecd3a3")
-	style.set_corner_radius_all(24)
-	style.border_width_top = 5
-	style.border_width_left = 3
-	style.border_width_right = 3
-	style.border_width_bottom = 2
-	style.border_color = Color("c3965b")
-	style.border_blend = true
-	style.anti_aliasing = true
-	return style
+	return WSkin.row_style(false)   # white rounded cards everywhere (Mr.Salmi's restyle)
 
 
 ## A small sunken slot for an item picture in a panel.
@@ -2203,10 +2193,8 @@ func _show_store() -> void:
 	_show_shop()
 
 
-func _section_title(text: String) -> Label:
-	var label := _title(text, 34, SOFT, false)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	return label
+func _section_title(text: String) -> Control:
+	return WSkin.heading(text)   # capitals between leaf lines (Mr.Salmi's restyle)
 
 
 ## A shop card: the picture, its name, how many you have, and the price

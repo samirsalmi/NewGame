@@ -115,7 +115,7 @@ static func find(name: String) -> Texture2D:
 
 
 ## A cream section with a heading between leaf ornaments, holding white cards.
-static func section(heading: String, children: Array) -> Control:
+static func section(words: String, children: Array) -> Control:
 	var panel := PanelContainer.new()
 	var st: StyleBox
 	if ResourceLoader.exists(DIR + "section_panel.png"):
@@ -134,7 +134,7 @@ static func section(heading: String, children: Array) -> Control:
 	panel.add_theme_stylebox_override("panel", st)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 16)
-	col.add_child(_heading(heading))
+	col.add_child(heading(words))
 	for child in children:
 		if child is PanelContainer:
 			col.add_child(child)
@@ -148,7 +148,7 @@ static func section(heading: String, children: Array) -> Control:
 
 
 ## A section heading: capitals between a line and a leaf on each side.
-static func _heading(text: String) -> Control:
+static func heading(text: String) -> Control:
 	var label := title(text.to_upper(), 36, INK)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

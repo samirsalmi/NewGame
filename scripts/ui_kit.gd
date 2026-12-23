@@ -21,8 +21,8 @@ const GOLD_TEXT := Color("1f3a56")
 ## Order card borders, by seat
 const CARD_COLOURS := ["teal", "lavender", "blue"]
 
-const FONT := preload("res://assets/fonts/Nunito-ExtraBold.ttf")   # text
-const FONT_BOLD := preload("res://assets/fonts/Nunito-Black.ttf")  # titles, numbers, buttons
+const FONT := preload("res://assets/fonts/Fredoka-SemiBold.tres")   # text (Mr.Salmi's restyle, Dec 23)
+const FONT_BOLD := preload("res://assets/fonts/LilitaOne-Regular.ttf")  # titles, numbers, buttons
 
 ## Bright colours for confetti and sparkles.
 const FESTIVE := [Color("e8574f"), Color("f2a93b"), Color("f4d35e"), Color("7cc46b"),
@@ -88,12 +88,21 @@ static func margins(b: StyleBox, horizontal: float, vertical: float) -> StyleBox
 static func style_button(button: Button, colour := "green", font_size := 0, horizontal := 26.0) -> void:
 	var normal := art_box("button_" + colour, horizontal, 8)
 	normal.content_margin_bottom = 8 + BUTTON_LIP
-	var hover: StyleBoxTexture = normal.duplicate()
-	hover.modulate_color = Color(1.06, 1.06, 1.06)
 	var pressed := art_box("button_%s_pressed" % colour, horizontal, 8 + BUTTON_LIP - 3)
 	pressed.content_margin_bottom = 11
 	var disabled: StyleBoxTexture = normal.duplicate()
 	disabled.modulate_color = Color(0.72, 0.66, 0.66)
+	if colour in RESTYLE_BUTTONS:
+		# Mr.Salmi's glossy pills; blue is the grey pill tinted sky blue
+		var art: String = RESTYLE_BUTTONS[colour]
+		normal = _pill_box("btn_" + art, horizontal, 8, 8 + BUTTON_LIP)
+		pressed = _pill_box("btn_%s_pressed" % art, horizontal, 8 + BUTTON_LIP - 3, 11)
+		disabled = _pill_box("btn_grey", horizontal, 8, 8 + BUTTON_LIP)
+		if colour == "blue":
+			normal.modulate_color = Color(0.62, 0.86, 1.25)
+			pressed.modulate_color = Color(0.62, 0.86, 1.25)
+	var hover: StyleBoxTexture = normal.duplicate()
+	hover.modulate_color = normal.modulate_color * Color(1.06, 1.06, 1.06)
 	button.add_theme_stylebox_override("normal", normal)
 	button.add_theme_stylebox_override("hover", hover)
 	button.add_theme_stylebox_override("pressed", pressed)
@@ -103,11 +112,29 @@ static func style_button(button: Button, colour := "green", font_size := 0, hori
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		button.add_theme_color_override(state, Color.WHITE)
 	button.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.8))
-	button.add_theme_color_override("font_outline_color", Color(0, 0.1, 0.2, 0.35))
-	button.add_theme_constant_override("outline_size", 6)
+	var edges := {"green": Color("1e5a12"), "red": Color("7a1a14"), "blue": Color("1d4f80")}
+	button.add_theme_color_override("font_outline_color", edges.get(colour, Color(0, 0.1, 0.2, 0.35)))
+	button.add_theme_constant_override("outline_size", 7 if colour in edges else 6)
 	button.add_theme_font_override("font", FONT_BOLD)
 	if font_size > 0:
 		button.add_theme_font_size_override("font_size", font_size)
+
+
+const RESTYLE_BUTTONS := {"green": "green", "red": "red", "blue": "grey"}
+
+
+static func _pill_box(name: String, horizontal: float, top: float, bottom: float) -> StyleBoxTexture:
+	var b := StyleBoxTexture.new()
+	b.texture = load("res://assets/ui/workshop/%s.png" % name)
+	b.texture_margin_left = 38
+	b.texture_margin_right = 38
+	b.texture_margin_top = 20
+	b.texture_margin_bottom = 27
+	b.content_margin_left = horizontal
+	b.content_margin_right = horizontal
+	b.content_margin_top = top
+	b.content_margin_bottom = bottom
+	return b
 
 
 ## A label in the game's style. `outlined` gives white title-font text with a
