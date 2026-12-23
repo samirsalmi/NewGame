@@ -108,6 +108,27 @@ func setup(stall_uid: int) -> void:
 	menu.button_up.connect(func(): menu.scale = Vector2.ONE)
 	_picture.add_child(menu)
 	_picture.resized.connect(func(): menu.position = Vector2(-8, _picture.size.y - menu.size.y + 4))
+	var tag_art := "res://assets/ui/ref/stall_tag.png"
+	if ResourceLoader.exists(tag_art):
+		# A paper tag hanging from the awning saying what the stall sells
+		var paper := TextureRect.new()
+		paper.texture = load(tag_art)
+		paper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		paper.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		paper.size = Vector2(46, 92)
+		paper.rotation = -1.3
+		var word := UiKit.label(str({"fruit_stall": "Fruit", "vegetable_stall": "Produce", "butcher": "Meat"}.get(kind, "")), 17, Color("5a3214"))
+		word.add_theme_font_override("font", UiKit.FONT_BOLD)
+		word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		word.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		word.size = Vector2(66, 30)
+		word.rotation = 1.3 - 0.18
+		word.position = Vector2(28, 30)
+		paper.add_child(word)
+		if word.text != "":
+			_picture.add_child(paper)
+			_picture.resized.connect(func(): paper.position = Vector2(_picture.size.x - 92, 90))
 	_badge = Juice.Badge.new(46.0)
 	_picture.add_child(_badge)
 	_picture.resized.connect(func(): _badge.place(Vector2(_picture.size.x / 2.0, -16)))
@@ -202,6 +223,19 @@ func cancel_press() -> void:
 func _pill_style(colour: String) -> StyleBox:
 	var b := UiKit.art_box("button_" + colour, 14, 2)
 	b.content_margin_bottom = 2 + UiKit.BUTTON_LIP
+	if colour == "blue" and ResourceLoader.exists("res://assets/ui/ref/energy_pill_blue.png"):
+		# Mr.Salmi's sky-blue pill with its gold rim (the bolt on it is the pill's own)
+		var p := StyleBoxTexture.new()
+		p.texture = load("res://assets/ui/ref/energy_pill_blue.png")
+		p.texture_margin_left = 54
+		p.texture_margin_right = 54
+		p.texture_margin_top = 30
+		p.texture_margin_bottom = 30
+		p.content_margin_left = 22
+		p.content_margin_right = 20
+		p.content_margin_top = 6
+		p.content_margin_bottom = 10
+		return p
 	return b
 
 

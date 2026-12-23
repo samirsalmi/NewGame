@@ -77,6 +77,7 @@ var _toast: PanelContainer
 var _toast_label: Label
 var _toast_tween: Tween
 var _overlay: Control
+var _backdrop: Control
 var _fx: Control                # flying coins, floating text, confetti
 var _panel_queue: Array = []   # Callables that build the next panel to show
 var _nav_stack: Array = []     # panels to go back to (Callables), newest last
@@ -122,6 +123,7 @@ func _ready() -> void:
 	var backdrop := BackdropScript.new()
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(backdrop)
+	_backdrop = backdrop
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -790,6 +792,10 @@ func _build_dock() -> Control:
 	_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right.add_child(_grid)
 	right.add_child(_build_side_buttons())
+	dock.resized.connect(func():
+		if _backdrop and is_instance_valid(_backdrop):
+			_backdrop.wall_top = dock.get_global_rect().position.y - 60.0
+			_backdrop.queue_redraw())
 	if ResourceLoader.exists(REF + "shelf.png"):
 		# The stations stand on Mr.Salmi's carved wooden shelf
 		var holder := Control.new()

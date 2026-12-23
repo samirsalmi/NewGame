@@ -142,7 +142,36 @@ func _process(delta: float) -> void:
 			Juice.glint(_icon)
 
 
+var _star: TextureRect   # Mr.Salmi's blue star with the item's step on its chain
+
+
+func _make_star() -> void:
+	var art := "res://assets/ui/ref/item_star_badge.png"
+	if not ResourceLoader.exists(art):
+		return
+	_star = TextureRect.new()
+	_star.texture = load(art)
+	_star.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_star.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_star.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_star.size = Vector2(40, 40)
+	_star.position = Vector2(2, 2)
+	_star.z_index = 2
+	var n := UiKit.label("1", 19, Color.WHITE)
+	n.add_theme_font_override("font", UiKit.FONT_BOLD)
+	n.add_theme_color_override("font_outline_color", Color("1d4f80"))
+	n.add_theme_constant_override("outline_size", 5)
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	n.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	n.offset_top = 2
+	_star.add_child(n)
+	add_child(_star)
+
+
 func refresh(wanted: Dictionary, helpful := {}) -> void:
+	if _star == null:
+		_make_star()
 	var open := GameState.is_open(index)
 	_item_id = GameState.board[index] if open else ""
 	var dark := (index % GameState.columns() + index / GameState.columns()) % 2 == 1
@@ -154,6 +183,10 @@ func refresh(wanted: Dictionary, helpful := {}) -> void:
 	_label.visible = false
 	_tick.visible = _item_id != "" and wanted.has(_item_id)
 	_helpful = _item_id != "" and not _tick.visible and helpful.has(_item_id)
+	if _star:
+		var tier := GameData.tier(_item_id) if _item_id != "" else 0
+		_star.visible = tier > 0
+		_star.get_child(0).text = str(tier)
 	if _item_id != "":
 		_icon.texture = GameData.texture(_item_id)
 		if not GameData.has_art(_item_id):
