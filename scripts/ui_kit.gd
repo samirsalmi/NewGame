@@ -92,7 +92,7 @@ static func style_button(button: Button, colour := "green", font_size := 0, hori
 	pressed.content_margin_bottom = 11
 	var disabled: StyleBoxTexture = normal.duplicate()
 	disabled.modulate_color = Color(0.72, 0.66, 0.66)
-	if colour in ["green", "blue"] and ResourceLoader.exists("res://assets/ui/ref/pill_%s.png" % colour):
+	if colour in ["green", "blue", "red"] and ResourceLoader.exists("res://assets/ui/ref/pill_%s.png" % colour):
 		# The reference's gold-rimmed pills (Mr.Salmi, Dec 23)
 		normal = _ref_pill("pill_" + colour, horizontal, 8, 8 + BUTTON_LIP, 1.0)
 		pressed = _ref_pill("pill_" + colour, horizontal, 8 + BUTTON_LIP - 3, 11, 0.9)
@@ -123,6 +123,11 @@ static func style_button(button: Button, colour := "green", font_size := 0, hori
 	button.add_theme_font_override("font", FONT_BOLD)
 	if font_size > 0:
 		button.add_theme_font_size_override("font_size", font_size)
+	if colour in ["green", "blue", "red"] and ResourceLoader.exists("res://assets/ui/ref/pill_%s.png" % colour):
+		# Like the workshop's tabs: never thinner than the pill art, so it keeps its shape
+		button.custom_minimum_size.y = maxf(button.custom_minimum_size.y, 92.0)
+		button.custom_minimum_size.x = maxf(button.custom_minimum_size.x, 180.0)
+		button.add_theme_font_size_override("font_size", maxi(font_size if font_size > 0 else 32, 32))
 
 
 const RESTYLE_BUTTONS := {"green": "green", "red": "red", "blue": "grey"}

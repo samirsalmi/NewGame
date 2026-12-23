@@ -95,12 +95,18 @@ func _place() -> void:
 	_picture.size = Vector2(band.size.y + 14, band.size.y + 14)
 	_text.visible = _id == ""
 	if not _discs.is_empty():
-		var mid := band.position.y + band.size.y / 2.0
-		_discs[0].position = Vector2(band.position.x + 22, mid) - _discs[0].size / 2.0
-		_discs[1].position = Vector2(band.end.x - 22, mid) - _discs[1].size / 2.0
+		# The "!" sits on the bar's own round wooden ends, so there is one style only
+		var h := band.size.y + 34.0
+		var k := h / 112.0
+		var mid := band.position.y + band.size.y / 2.0 + 2.0
+		for d in _discs:
+			d.texture = null
+			d.size = Vector2(80, 80) * k
+		_discs[0].position = Vector2(46.0 * k, mid) - _discs[0].size / 2.0
+		_discs[1].position = Vector2(size.x - 46.0 * k, mid) - _discs[1].size / 2.0
 	if _hand:
 		_hand.visible = _id == ""
-		_hand.position = Vector2(band.end.x - 128, band.position.y + 34)
+		_hand.position = Vector2(size.x - 190.0, band.position.y + 30)
 	_text.position = Vector2(band.position.x + 72, band.position.y)
 	_text.size = Vector2(band.size.x - 144, band.size.y)
 	if _hint:
@@ -181,7 +187,7 @@ func _draw() -> void:
 		var t: Texture2D = load(art)
 		var h := band.size.y + (34.0 if art == ref_bar else 70.0)
 		var k := h / float(t.get_height())
-		var cap := 70.0 if art == ref_bar else 250.0
+		var cap := 135.0 if art == ref_bar else 250.0
 		var top := band.position.y + band.size.y / 2.0 - h / 2.0 + 2.0
 		var left := 0.0
 		var right := size.x

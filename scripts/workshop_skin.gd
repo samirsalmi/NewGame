@@ -55,7 +55,7 @@ static func button(b: Button, colour := "green", font_size := 34, h := 30.0) -> 
 	if colour == "blue":
 		normal.modulate_color = BLUE_TINT
 		pressed.modulate_color = BLUE_TINT
-	var pill: String = {"green": "pill_green", "blue": "pill_blue", "wood": "pill_brown"}.get(colour, "")
+	var pill: String = {"green": "pill_green", "blue": "pill_blue", "wood": "pill_brown", "red": "pill_red"}.get(colour, "")
 	if pill != "" and ResourceLoader.exists(REF + pill + ".png"):
 		# The reference's gold-rimmed pills
 		normal = _ref_pill(pill, h, 1.0)
@@ -378,13 +378,15 @@ static func plaque() -> StyleBox:
 		# The reference ribbon plaque with leaves
 		var p := StyleBoxTexture.new()
 		p.texture = load(REF + "plaque_blank.png")
-		p.texture_margin_left = 230
-		p.texture_margin_right = 230
-		p.texture_margin_top = 70
-		p.texture_margin_bottom = 120
-		p.content_margin_left = 200
-		p.content_margin_right = 200
-		p.content_margin_top = 44
+		# Stretched only across the middle of the plank, never up or down, so the
+		# ribbon ends and the plank's edges keep their shape
+		p.texture_margin_left = 130
+		p.texture_margin_right = 130
+		p.texture_margin_top = 0
+		p.texture_margin_bottom = 0
+		p.content_margin_left = 150
+		p.content_margin_right = 150
+		p.content_margin_top = 24
 		p.content_margin_bottom = 96
 		return p
 	if ResourceLoader.exists(DIR + "workshop_plaque.png"):

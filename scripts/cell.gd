@@ -170,8 +170,7 @@ func _make_star() -> void:
 
 
 func refresh(wanted: Dictionary, helpful := {}) -> void:
-	if _star == null:
-		_make_star()
+	pass   # (blue star badges removed at Mr.Salmi's request)
 	var open := GameState.is_open(index)
 	_item_id = GameState.board[index] if open else ""
 	var dark := (index % GameState.columns() + index / GameState.columns()) % 2 == 1

@@ -42,7 +42,18 @@ func setup(stall_uid: int) -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	add_theme_stylebox_override("panel", UiKit.art_box("panel", 12, 10))
 	var card_art := "res://assets/ui/workshop/station_card.png"
-	if ResourceLoader.exists(card_art):
+	var thin := StyleBoxFlat.new()   # the reference's light card: cream, a thin warm-brown edge
+	thin.bg_color = Color("fffaf0")
+	thin.set_corner_radius_all(18)
+	thin.set_border_width_all(3)
+	thin.border_color = Color("c9a06a")
+	thin.shadow_color = Color(0.3, 0.15, 0.0, 0.25)
+	thin.shadow_size = 5
+	thin.shadow_offset = Vector2(0, 3)
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		thin.set_content_margin(side, 10)
+	add_theme_stylebox_override("panel", thin)
+	if false:
 		# The same wooden card as the stations beside it (Mr.Salmi's restyle)
 		var card := StyleBoxTexture.new()
 		card.texture = load(card_art)

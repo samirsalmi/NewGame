@@ -77,7 +77,7 @@ func _init() -> void:
 	triangle.position = Vector2(15, 12)
 	_play.add_child(triangle)
 	add_child(_play)
-	_name_label = UiKit.label("", 23, BROWN)
+	_name_label = UiKit.label("", 20, BROWN)
 	_name_label.add_theme_font_override("font", UiKit.FONT_BOLD)
 	_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -94,7 +94,7 @@ func _init() -> void:
 
 func _place() -> void:
 	var side := minf(size.x, size.y - 40.0)
-	_picture.size = Vector2(side, side) * 0.92
+	_picture.size = Vector2(side, side) * 0.82
 	# Centred in the space above the ingredients, so a tall slot looks full
 	_picture.position = Vector2((size.x - _picture.size.x) / 2.0, maxf(4.0, (size.y - 56.0 - _picture.size.y) / 2.0))
 	_result.size = Vector2(side, side) * 0.66
@@ -104,8 +104,8 @@ func _place() -> void:
 	_lay_contents()
 	_level.position = Vector2(-4, -4)
 	_play.position = Vector2(size.x - _play.size.x + 4, -6)
-	_name_label.size = Vector2(size.x - 8, 54)
-	_name_label.position = Vector2(4, size.y - 62)
+	_name_label.size = Vector2(size.x - 12, 54)
+	_name_label.position = Vector2(6, size.y - 60)
 	_time_label.size = Vector2(size.x, 34)
 	_time_label.position = Vector2(0, size.y - 40)
 	queue_redraw()
@@ -215,7 +215,10 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var r := Rect2(Vector2(2, 2), size - Vector2(4, 4))
 	if uid < 0:
-		# An empty slot: a soft frame with a faint dashed edge
+		# An empty slot shows nothing (the reference has no empty slots), only a soft
+		# frame while something is dragged over it
+		if not _hovering:
+			return
 		draw_style_box(UiKit.box(Color(1, 1, 1, 0.16 if not _hovering else 0.35), 18), r)
 		var dash := Color(1, 1, 1, 0.5)
 		var corners := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
@@ -227,7 +230,18 @@ func _draw() -> void:
 				if s % 2 == 0:
 					draw_line(a.lerp(b, float(s) / steps), a.lerp(b, float(s + 1) / steps), dash, 2.0, true)
 		return
-	if _card_art:
+	if true:
+		# The reference's light card, gold-edged while hovered
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color("fffaf0")
+		st.set_corner_radius_all(16)
+		st.set_border_width_all(3 if not _hovering else 5)
+		st.border_color = Color("c9a06a") if not _hovering else UiKit.SUN
+		st.shadow_color = Color(0.3, 0.15, 0.0, 0.25)
+		st.shadow_size = 4
+		st.shadow_offset = Vector2(0, 3)
+		draw_style_box(st, r)
+	elif _card_art:
 		# Mr.Salmi's wooden station card; the glowing one while hovered or done
 		var st := StyleBoxTexture.new()
 		st.texture = _card_glow if (_hovering or _state == "done") and _card_glow else _card_art

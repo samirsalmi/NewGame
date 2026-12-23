@@ -244,7 +244,10 @@ func _make_box() -> PanelContainer:
 	var box := PanelContainer.new()
 	box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_theme_stylebox_override("panel", UiKit.art_box("slot", 6, 6))
+	var bare := StyleBoxEmpty.new()   # the reference shows the dish on the card itself, with no box
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		bare.set_content_margin(side, 6)
+	box.add_theme_stylebox_override("panel", bare)
 	var icon := UiKit.picture(null, ICON)
 	icon.material = Juice.shine_material()
 	box.add_child(icon)
@@ -269,7 +272,7 @@ func _draw_figure() -> void:
 	var area := _figure.size
 	if _figure_texture:
 		var tex_size := _figure_texture.get_size()
-		var scale_by := minf(area.y / tex_size.y, area.x / tex_size.x * 1.15) * 1.12   # a bigger portrait, as in the reference
+		var scale_by := minf(area.y / tex_size.y, area.x / tex_size.x * 1.15) * 0.86   # sized as in the reference
 		var drawn := tex_size * scale_by
 		# Bottom-aligned, so the person stands on the card's bottom edge
 		_figure.draw_texture_rect(_figure_texture, Rect2(Vector2((area.x - drawn.x) / 2.0, area.y - drawn.y), drawn), false)

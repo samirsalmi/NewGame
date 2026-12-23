@@ -246,7 +246,7 @@ func _build_top_bar() -> Control:
 		fill.expand_margin_left = -6
 		_xp_bar.add_theme_stylebox_override("background", track)
 		_xp_bar.add_theme_stylebox_override("fill", fill)
-	_xp_text = UiKit.label("", 22, Color.WHITE, true)
+	_xp_text = UiKit.label("", 21, Color.WHITE, true)
 	_xp_text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_xp_text.offset_left = 80   # centred in the part the badge doesn't cover
 	_xp_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -692,41 +692,21 @@ func _build_board() -> Control:
 	var frame := PanelContainer.new()
 	# A light honey-wood frame, warm cream lines between the tiles (Mr.Salmi's restyle)
 	var frame_style := StyleBoxFlat.new()
-	frame_style.bg_color = Color("ead6ad")
-	frame_style.set_corner_radius_all(26)
-	frame_style.set_border_width_all(9)
-	frame_style.border_color = Color("c8925a")
-	frame_style.shadow_color = Color(0.3, 0.15, 0.0, 0.35)
-	frame_style.shadow_size = 10
-	frame_style.shadow_offset = Vector2(0, 5)
+	frame_style.bg_color = Color("d9b57f")      # the thin warm lines between tiles
+	frame_style.set_corner_radius_all(20)
+	frame_style.set_border_width_all(4)
+	frame_style.border_color = Color("e9cf9f")   # a thin light rim, as in the reference
+	frame_style.shadow_color = Color(0.3, 0.15, 0.0, 0.28)
+	frame_style.shadow_size = 8
+	frame_style.shadow_offset = Vector2(0, 4)
 	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-		frame_style.set_content_margin(side, 14)
+		frame_style.set_content_margin(side, 8)
 	frame.add_theme_stylebox_override("panel", frame_style)
-	if ResourceLoader.exists(REF + "board_frame_wood.png"):
-		var wood := StyleBoxTexture.new()
-		wood.texture = load(REF + "board_frame_wood.png")
-		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-			wood.set_texture_margin(side, 34)
-			wood.set_content_margin(side, 18)
-		wood.draw_center = false
-		var both := frame_style.duplicate()
-		both.set_border_width_all(0)
-		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-			both.set_content_margin(side, 14)
-		frame.add_theme_stylebox_override("panel", both)
-		var edge := Panel.new()
-		edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		edge.add_theme_stylebox_override("panel", wood)
-		edge.z_index = 1
-		frame.add_child(edge)
-		frame.resized.connect(func():
-			edge.position = Vector2(-22, -22)
-			edge.size = frame.size + Vector2(44, 44))
 	centre.add_child(frame)
 	var grid := GridContainer.new()
 	grid.columns = GameState.columns()
-	grid.add_theme_constant_override("h_separation", 5)
-	grid.add_theme_constant_override("v_separation", 5)
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 4)
 	frame.add_child(grid)
 	for i in GameState.cell_count():
 		var cell := CellScript.new()
@@ -742,18 +722,6 @@ func _build_board() -> Control:
 		deco.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		deco.z_index = 2
 		frame.add_child(deco)
-		for k in 4:
-			var sprig := TextureRect.new()
-			sprig.texture = load("res://assets/ui/workshop/board_flower_%d.png" % k)
-			sprig.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			sprig.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			sprig.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			sprig.size = Vector2(118, 118)
-			deco.add_child(sprig)
-			var right := k % 2 == 1
-			var bottom := k >= 2
-			deco.resized.connect(func():
-				sprig.position = Vector2(deco.size.x - 92.0 if right else -26.0, deco.size.y - 92.0 if bottom else -26.0))
 		# and smaller sprigs part way down each side, as in the reference
 		for k in 4:
 			var small := TextureRect.new()
@@ -761,7 +729,7 @@ func _build_board() -> Control:
 			small.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			small.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			small.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			small.size = Vector2(70, 70)
+			small.size = Vector2(54, 54)
 			deco.add_child(small)
 			var on_right := k % 2 == 1
 			var at: float = [0.3, 0.3, 0.62, 0.62][k]
@@ -832,6 +800,18 @@ func _build_side_buttons() -> Control:
 			glow.draw_circle(glow.size / 2.0, 26.0 + k * 8.0, Color(1.0, 0.85, 0.3, a / (k + 1.5))))
 	organize.add_child(glow)
 	_organize_glow = glow
+	if ResourceLoader.exists(REF + "dock_glow.png"):
+		# The reference's gold glow around the basket button
+		var ring := TextureRect.new()
+		ring.texture = load(REF + "dock_glow.png")
+		ring.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ring.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ring.show_behind_parent = true
+		organize.add_child(ring)
+		organize.resized.connect(func():
+			ring.size = organize.size * 1.22
+			ring.position = (organize.size - ring.size) / 2.0)
 	column.add_child(organize)
 	column.add_child(_shop_button)   # reorder first, then the shop
 	_workshop_button = _square_button("button_workshop", func(): _show_workshop())
@@ -852,7 +832,7 @@ func _build_side_buttons() -> Control:
 	column.add_child(_fun_button)
 	_bin = CompostBinScript.new()
 	_bin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_bin.add_theme_stylebox_override("panel", _square_style())
+	_bin.add_theme_stylebox_override("panel", _ref_square_style() if ResourceLoader.exists(REF + "dock_square.png") else _square_style())
 	column.add_child(_bin)
 	_refresh_rewards_button()
 	GameState.changed.connect(_refresh_rewards_button)
@@ -887,17 +867,18 @@ func _refresh_rewards_button() -> void:
 
 ## A big square button under the stations, with its picture in the middle.
 const REF_DOCK := {"organize_basket": "dock_basket", "button_market": "dock_market",
-		"button_workshop": "dock_tools", "fun/task_board": "dock_trophy"}
+		"button_workshop": "dock_tools"}
 
 
 func _square_button(art: String, on_press: Callable) -> Button:
 	if REF_DOCK.has(art) and ResourceLoader.exists(REF + REF_DOCK[art] + ".png"):
 		return _ref_square_button(REF + REF_DOCK[art] + ".png", on_press)
 	var button := Button.new()
+	var framed := ResourceLoader.exists(REF + "dock_square.png")
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.custom_minimum_size = Vector2(0, SQUARE_BUTTON)
 	for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
-		button.add_theme_stylebox_override(state, _square_style(state == "pressed" or state == "hover_pressed"))
+		button.add_theme_stylebox_override(state, _ref_square_style(state == "pressed" or state == "hover_pressed") if framed else _square_style(state == "pressed" or state == "hover_pressed"))
 	var pic := Juice.picture(art, Vector2(SQUARE_BUTTON - 24, SQUARE_BUTTON - 24))
 	if art.begins_with("fun/"):
 		pic.texture = load("res://assets/ui/%s.png" % art)
@@ -932,6 +913,19 @@ func _ref_square_button(path: String, on_press: Callable) -> Button:
 		button.create_tween().tween_property(button, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK)
 		on_press.call())
 	return button
+
+
+## The reference's framed square (dark honey wood, cream inside), for a square
+## whose picture is drawn on top: the tasks board and the compost bin.
+func _ref_square_style(pressed := false) -> StyleBoxTexture:
+	var b := StyleBoxTexture.new()
+	b.texture = load(REF + "dock_square.png")
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		b.set_texture_margin(side, 44)
+		b.set_content_margin(side, 16)
+	if pressed:
+		b.modulate_color = Color(0.92, 0.88, 0.82)
+	return b
 
 
 ## The shop's square under the stations: the striped shop awning.
@@ -1475,7 +1469,7 @@ static func pass_presses(node: Node) -> void:
 func _fit_panel(holder: Variant, panel: Variant, scroll: Variant, body: Variant, ribbon: Variant, close: Variant, clips: Array) -> void:
 	if not is_instance_valid(holder) or not holder.is_inside_tree():
 		return
-	var room := int(size.y) - 420    # keeps the frame clear of the screen's edges
+	var room := int(size.y) - 640    # keeps the frame and its title plaque clear of the screen's edges
 	scroll.custom_minimum_size.y = clampi(int(body.get_combined_minimum_size().y) + 10, 120, maxi(400, room))
 	panel.reset_size()
 	var panel_size: Vector2 = panel.get_combined_minimum_size()
@@ -1485,6 +1479,20 @@ func _fit_panel(holder: Variant, panel: Variant, scroll: Variant, body: Variant,
 	ribbon_size.x = clampf(maxf(ribbon_size.x, 460.0), 0.0, panel_size.x - 2.0 * CLOSE_SIDE)
 	ribbon.size = ribbon_size
 	ribbon.position = Vector2((panel_size.x - ribbon_size.x) / 2.0, -ribbon_size.y / 2.0 + 18)
+	if ribbon.get_theme_stylebox("panel") is StyleBoxTexture and (ribbon.get_theme_stylebox("panel") as StyleBoxTexture).texture_margin_top == 0:
+		# The carved plaque: the title shrinks until it fits on the plank, the plaque
+		# keeps its own height, and it sits over the window's top edge
+		var heading: Label = ribbon.get_child(0)
+		var title_room := panel_size.x - 2.0 * CLOSE_SIDE - 300.0
+		var font_size := heading.get_theme_font_size("font_size")
+		while font_size > 26 and heading.get_theme_font("font").get_string_size(heading.text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > title_room:
+			font_size -= 2
+		heading.add_theme_font_size_override("font_size", font_size)
+		var text_w := heading.get_theme_font("font").get_string_size(heading.text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		ribbon_size = Vector2(maxf(text_w + 340.0, 560.0), 182.0)
+		ribbon.size = ribbon_size
+		heading.custom_minimum_size.y = 182.0 - 24.0 - 96.0
+		ribbon.position = Vector2((panel_size.x - ribbon_size.x) / 2.0, -96.0)
 	close.position = Vector2(panel_size.x - CLOSE_SIDE + 22, -30)
 	for k in clips.size():
 		var clip: Control = clips[k]
