@@ -95,7 +95,7 @@ func _ready() -> void:
 		ref.content_margin_bottom = 42   # the coin pill sits inside the frame, clear of its bottom edge
 		_card.add_theme_stylebox_override("panel", ref)
 	_body.add_child(_card)
-	if ResourceLoader.exists("res://assets/ui/workshop/bunting.png"):
+	if false:   # the coloured bunting is gone (Mr.Salmi, Dec 23)
 		var flags := TextureRect.new()
 		flags.texture = load("res://assets/ui/workshop/bunting.png")
 		flags.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -159,6 +159,16 @@ func _ready() -> void:
 	tag.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	order.add_child(tag)
+	# A flat beige pill, no inset (Mr.Salmi, Dec 23)
+	tag.texture = null
+	var flat := Panel.new()
+	flat.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flat.show_behind_parent = true
+	flat.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	flat.offset_top = 4
+	flat.offset_bottom = -4
+	flat.add_theme_stylebox_override("panel", UiKit.box(Color("efdcb6"), 26))
+	tag.add_child(flat)
 	var knob := Vector2(51, 50) * (TAG_SIZE.y / 104.0)
 	var coin := GlyphScript.new("coin", TAG_SIZE.y * 0.78)
 	coin.position = knob - coin.size / 2.0
