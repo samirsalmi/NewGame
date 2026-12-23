@@ -1758,17 +1758,24 @@ func _show_shop_info(uid: int) -> void:
 	body.add_theme_constant_override("separation", 16)
 	var costs := VBoxContainer.new()
 	costs.add_theme_constant_override("separation", 14)
-	var tap_cost: Array = ["energy:1"] if GameData.shop_tap_price(kind) == 0 else ["coin:%d" % GameData.shop_tap_price(kind), "energy:1"]
+	var tap_price := GameData.shop_tap_price(kind, stall_level)
+	var tap_cost: Array = ["energy:1"] if tap_price == 0 else ["coin:%d" % tap_price, "energy:1"]
 	costs.add_child(Picto.row(["stalllevel:%s:%d" % [kind, stall_level], "tap", "="] + tap_cost, 76.0, BROWN))
 	costs.add_child(Picto.row(["t:%d/%d" % [int(s["stock"]), GameState.stall_stock_cap()], "clock", "t:%ds" % int(GameState.stall_refill_seconds(s)), ">", "t:+1"], 64.0, BROWN))
 	costs.add_child(Picto.row(["clock", "t:%dh" % int(GameState.rule("free_tap_hours", 4)), ">", "tap", "=", "coin:0"], 64.0, BROWN))
 	body.add_child(_card(costs))
 	if int(s["stock"]) < GameState.stall_stock_cap():
-		var refill := _speedup_button("restock", GameState.restocks, "Refill now", func():
+		var refills := HBoxContainer.new()
+		refills.alignment = BoxContainer.ALIGNMENT_CENTER
+		refills.add_theme_constant_override("separation", 24)
+		if GameState.small_restocks > 0:
+			refills.add_child(_speedup_button("small_restock", GameState.small_restocks, "+%d" % GameState.small_restock_amount(), func():
+				if GameState.use_small_restock(uid):
+					_show_shop_info(uid)))
+		refills.add_child(_speedup_button("restock", GameState.restocks, "Refill now", func():
 			if GameState.use_restock(uid):
-				_show_shop_info(uid))
-		refill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		body.add_child(refill)
+				_show_shop_info(uid)))
+		body.add_child(refills)
 	for side in [false, true]:
 		var chain: String = shop["side_chain" if side else "main_chain"]
 		var share := GameData.side_share() if side else 1.0 - GameData.side_share()

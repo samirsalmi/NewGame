@@ -253,12 +253,15 @@ func side_share() -> float:
 ## Coins per stall tap: the average value of what a level 1 stall of this kind
 ## drops, rounded up (3 coins at the fruit and vegetable stalls). Higher stall
 ## levels never change it.
-func shop_tap_price(kind: String) -> int:
+func shop_tap_price(kind: String, stall_level := 1) -> int:
 	if not bool(rule("taps_cost_coins", true)):
 		return 0   # stall taps cost energy only
 	var fixed: Dictionary = rule("tap_coins", {})
 	if fixed.has(kind):
-		return int(fixed[kind])   # a few coins a tap, more at stalls that open later
+		# A few coins a tap, more at stalls that open later, and a quarter more
+		# for each stall level above 1 (a higher stall drops better food)
+		var step := float(rule("tap_coins_level_step", 0.0))
+		return int(round(float(fixed[kind]) * (1.0 + step * (stall_level - 1))))
 	var shop: Dictionary = shops[kind]
 	var total := 0.0
 	for side in [false, true]:

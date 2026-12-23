@@ -52,27 +52,27 @@
     {
       "main_tiers": 2,
       "side_tiers": 1,
-      "refill": 30
+      "refill": 60
     },
     {
       "main_tiers": 3,
       "side_tiers": 2,
-      "refill": 30
+      "refill": 50
     },
     {
       "main_tiers": 3,
       "side_tiers": 2,
-      "refill": 20
+      "refill": 40
     },
     {
       "main_tiers": 99,
       "side_tiers": 2,
-      "refill": 20
+      "refill": 35
     },
     {
       "main_tiers": 99,
       "side_tiers": 2,
-      "refill": 12
+      "refill": 30
     }
   ],
   "drop_weights": [
@@ -161,17 +161,17 @@
     "end_level": 40
   },
   "fillable_customer_share": 0.5,
-  "empty_stall_order_weight": 0.15,
+  "empty_stall_order_weight": 0.05,
   "round_energy_per_point": 2,
   "round_energy_max": 40,
   "tap_coins": {
-    "fruit_stall": 1,
-    "vegetable_stall": 1,
-    "butcher": 2,
-    "dairy": 3,
-    "grocer": 4,
-    "fishmonger": 5,
-    "cafe": 6
+    "fruit_stall": 2,
+    "vegetable_stall": 2,
+    "butcher": 4,
+    "dairy": 6,
+    "grocer": 8,
+    "fishmonger": 10,
+    "cafe": 12
   },
   "xp_growth_per_level": 0.08,
   "order_tier_step_levels": 20,
@@ -281,7 +281,7 @@
   "restaurants": [
     {
       "id": "algiers_cafe",
-      "name": "Algiers café",
+      "name": "Algiers caf\u00e9",
       "unlock_level": 3,
       "outside": "world/outside_algiers_cafe",
       "scene": "world/algiers_cafe",
@@ -857,5 +857,39 @@
   "farm_path_max": 300,
   "farm_path_speed": 0.85,
   "farm_field_per_tile": 0.25,
-  "farm_order_pay": 2.5
+  "farm_order_pay": 2.5,
+  "tap_coins_level_step": 0.25,
+  "farm_boost_max": 0.6,
+  "small_restock_share": 0.25,
+  "tap_help": {
+    "note": "How often a stall tap leans toward what this level's orders still need, by player level: short = that stall's stock won't cover it, calm = it will",
+    "short": [
+      [
+        1,
+        0.5
+      ],
+      [
+        30,
+        0.3
+      ],
+      [
+        60,
+        0.15
+      ]
+    ],
+    "calm": [
+      [
+        1,
+        0.1
+      ],
+      [
+        30,
+        0.1
+      ],
+      [
+        31,
+        0.05
+      ]
+    ]
+  }
 }

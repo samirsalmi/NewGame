@@ -120,7 +120,8 @@ func refresh() -> void:
 		return
 	var sold_out := int(s["stock"]) <= 0 and not GameState.guide_drops.has(kind)
 	var free := GameState.free_tap_ready() and not sold_out
-	var paid := GameData.shop_tap_price(kind) > 0
+	var tap_price := GameData.shop_tap_price(kind, int(s["level"]))
+	var paid := tap_price > 0
 	_coin.visible = not free and not sold_out and paid
 	_energy.visible = not free and not sold_out
 	_energy_cost.visible = not free and not sold_out
@@ -128,7 +129,7 @@ func refresh() -> void:
 	_free_mark.visible = free
 	_price.visible = not free and (sold_out or paid)
 	_price_pill.add_theme_stylebox_override("panel", _wait_style if sold_out else (_free_style if free else _paid_style))
-	_price.text = GameState.time_text(GameState.stall_wait(s)) if sold_out else str(GameData.shop_tap_price(kind))
+	_price.text = GameState.time_text(GameState.stall_wait(s)) if sold_out else str(tap_price)
 	_badge.set_text("!" if free else "")
 	_stock.text = "%d/%d" % [int(s["stock"]), GameState.stall_stock_cap()]
 	_level.get_child(0).text = str(int(s["level"]))

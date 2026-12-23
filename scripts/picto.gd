@@ -31,7 +31,7 @@ const INK := Color("4a2c1a")
 const SYMBOLS := {"+": "plus", "=": "equals", ">": "arrow", "up": "up", "down": "down", "back": "back",
 		"no": "no", "check": "check", "lock": "lock", "tap": "tap", "clock": "clock", "grid": "grid",
 		"star": "star", "play": "play", "coin": "coin", "energy": "energy", "bolt": "bolt",
-		"timer": "timer", "restock": "restock"}
+		"timer": "timer", "restock": "restock", "small_restock": "small_restock"}
 const PICTURES := {"bin": "compost_full", "book": "recipe_book", "menu": "button_menu", "market": "button_market", "workshop": "button_workshop",
 		"tile": "tile_stone", "station_art:cutting_board": "station_board"}
 const STALL_ART := "shop_stall"
@@ -83,7 +83,7 @@ static func make(token: String, side := 72.0, colour := INK, outlined := false) 
 			return unknown(side)
 		"coin", "energy", "bolt":
 			return _with_number(GlyphScript.new(kind, side * 0.7), rest, side, colour, outlined)
-		"timer", "restock":
+		"timer", "restock", "small_restock":
 			return _with_number(GlyphScript.new(kind, side * 0.8), rest, side, colour, outlined)
 		"t":
 			return _number(rest, side, colour, outlined)

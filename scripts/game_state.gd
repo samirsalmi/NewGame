@@ -82,6 +82,7 @@ var compost_fill := 0            # the compost bin's bar, 0 .. compost_capacity(
 var compost_bags := 0            # bags of compost at the farm, to speed up crops
 var timers := 0                  # kitchen timers: each finishes a station's cooking at once
 var restocks := 0                # restock crates: each fills a stall's stock at once
+var small_restocks := 0          # small restock crates (one per level-up): each fills a quarter of a stall
 var guide_done := false          # the first-sale guide was finished or skipped
 # The guided start's later lessons that are done or skipped (id -> true):
 # "rewards" (the level 2 gifts), "own_order" (a sale on their own, with idle
@@ -190,6 +191,7 @@ func new_game() -> void:
 	compost_bags = 0
 	timers = 0
 	restocks = 0
+	small_restocks = 0
 	recent_asks = []
 	guide_done = false
 	lessons = {}
@@ -225,7 +227,7 @@ func save_game() -> void:
 		"seats": seats, "free_tap_at": free_tap_at,
 		"packs_bought": packs_bought, "packs_day": packs_day,
 		"compost_fill": compost_fill, "compost_bags": compost_bags,
-		"timers": timers, "restocks": restocks, "recent_asks": recent_asks,
+		"timers": timers, "restocks": restocks, "small_restocks": small_restocks, "recent_asks": recent_asks,
 		"guide_done": guide_done,
 		"lessons": lessons.keys(),
 		"found": found.keys(),
@@ -372,6 +374,7 @@ func load_game() -> bool:
 	compost_bags = int(data.get("compost_bags", 0))
 	timers = int(data.get("timers", 0))
 	restocks = int(data.get("restocks", 0))
+	small_restocks = int(data.get("small_restocks", 0))
 	recent_asks = data.get("recent_asks", []).filter(func(c): return GameData.chain_items.has(str(c)))
 	guide_done = bool(data.get("guide_done", true))
 	_load_lessons(data)
@@ -1288,7 +1291,7 @@ func farm_boost(kind: String) -> float:
 	if cap <= 0:
 		return 0.0
 	var full := float(land_stock(kind)) / float(cap)
-	return clampf(float(rule("farm_boost_per_plot", 0.07)) * farm_fields_for(kind) * full, 0.0, 0.9)
+	return clampf(float(rule("farm_boost_per_plot", 0.07)) * farm_fields_for(kind) * full, 0.0, float(rule("farm_boost_max", 0.9)))
 
 
 func unit_price(kind: String) -> int:
@@ -2262,10 +2265,10 @@ func stall_tap(uid: int) -> void:
 		return
 	if int(s["stock"]) <= 0:
 		_refuse(("Sold out. One comes back in %s." % time_text(stall_wait(s)))
-				+ (" Hold the stall to use a restock crate." if restocks > 0 else ""))
+				+ (" Hold the stall to use a restock crate." if restocks > 0 or small_restocks > 0 else ""))
 		return
 	var free := free_tap_ready()
-	var price := 0 if free else GameData.shop_tap_price(kind)
+	var price := 0 if free else GameData.shop_tap_price(kind, int(s["level"]))
 	var cell := nearest_empty(_drop_point())
 	if cell < 0:
 		_refuse("The board is full. Merge or serve to make room.")
@@ -2337,13 +2340,21 @@ func roll_tap(kind: String, stall_level: int) -> String:
 	# quarter for the side chain), whether or not the tap is steered
 	var shop: Dictionary = GameData.shops[kind]
 	var side := rng.randf() < GameData.side_share()
+	var need := needed_items()
+	var helping := rng.randf() < tap_help(kind, need)
+	if helping:
+		# The help may also pick the stall's other chain when only that one is needed
+		var main_needs := need.keys().any(func(id): return GameData.items[id]["chain"] == shop["main_chain"])
+		var side_needs := need.keys().any(func(id): return GameData.items[id]["chain"] == shop["side_chain"])
+		if main_needs != side_needs:
+			side = side_needs
 	var chain: String = shop["side_chain" if side else "main_chain"]
 	var odds := GameData.drop_odds(chain, stall_level, side)
 	var ids: Array = []
 	var weights: Array = []
-	if rng.randf() < helpful_chance(level):
+	if helping:
 		var top := 0
-		for id in needed_items():
+		for id in need:
 			if GameData.items[id]["chain"] == chain:
 				top = maxi(top, GameData.tier(id))
 		for t in mini(top, odds.size()):
@@ -2355,6 +2366,58 @@ func roll_tap(kind: String, stall_level: int) -> String:
 			ids.append(GameData.chain_items[chain][t])
 			weights.append(float(odds[t]))
 	return ids[rng.rand_weighted(PackedFloat32Array(weights))]
+
+
+## How often a tap at a stall of `kind` leans toward what this level's orders
+## still need. More when that stall is about to run short of it (its stock
+## won't cover the taps the missing food takes), less as the player levels up;
+## the farm doesn't change it, it only refills the stalls faster.
+func tap_help(kind: String, need: Dictionary) -> float:
+	var r: Dictionary = rule("tap_help", {})
+	if r.is_empty():
+		return helpful_chance(level)
+	var shop: Dictionary = GameData.shops[kind]
+	var taps := 0.0
+	for id in need:
+		var chain: String = GameData.items[id]["chain"]
+		if chain == shop["main_chain"] or chain == shop["side_chain"]:
+			taps += pow(2.0, GameData.tier(id) - 1) / maxf(0.1, _units_per_tap(chain, kind))
+	if taps <= 0.0:
+		return 0.0
+	var stock := 0
+	for st in placed_of(kind):
+		stock += int(st["stock"])
+	var points: Array = r.get("short" if taps > float(stock) else "calm", [[1, 0.1]])
+	return _by_level(points, level)
+
+
+## A value that follows the level along [[level, value], ...] points, straight
+## lines between them, flat past the ends.
+static func _by_level(points: Array, at_level: int) -> float:
+	if points.is_empty():
+		return 0.0
+	if at_level <= int(points[0][0]):
+		return float(points[0][1])
+	for k in range(1, points.size()):
+		if at_level <= int(points[k][0]):
+			var a: Array = points[k - 1]
+			var b: Array = points[k]
+			return lerpf(float(a[1]), float(b[1]), float(at_level - int(a[0])) / float(maxi(1, int(b[0]) - int(a[0]))))
+	return float(points[-1][1])
+
+
+## How much of a chain (in its first-tier items) one tap of a stall gives on average.
+func _units_per_tap(chain: String, kind: String) -> float:
+	var shop: Dictionary = GameData.shops[kind]
+	var side: bool = shop["side_chain"] == chain
+	var best := 1
+	for st in placed_of(kind):
+		best = maxi(best, int(st["level"]))
+	var odds := GameData.drop_odds(chain, best, side)
+	var units := 0.0
+	for t in odds.size():
+		units += float(odds[t]) * pow(2.0, t)
+	return units * (GameData.side_share() if side else 1.0 - GameData.side_share())
 
 
 func _take_stock(s: Dictionary) -> void:
@@ -2377,7 +2440,7 @@ func _guide_tap(s: Dictionary) -> void:
 	if not guide_practice:
 		# A real purchase, like any other tap (the free tap counts too).
 		var free := free_tap_ready()
-		var price := 0 if free else GameData.shop_tap_price(s["kind"])
+		var price := 0 if free else GameData.shop_tap_price(s["kind"], int(s["level"]))
 		if (energy < 1 and not free) or coins < price:
 			_refuse("You need 1 energy.")
 			return
@@ -2954,6 +3017,28 @@ func use_restock(uid: int) -> bool:
 	_changed()
 	return true
 
+
+
+## Uses a small restock crate on a stall that isn't full: a quarter of its
+## stock comes back now.
+func use_small_restock(uid: int) -> bool:
+	var s := stall(uid)
+	if s.is_empty() or int(s["stock"]) >= stall_stock_cap():
+		return false
+	if small_restocks <= 0:
+		_refuse("You have no small restock crates. You get one each level-up.")
+		return false
+	small_restocks -= 1
+	s["stock"] = mini(stall_stock_cap(), int(s["stock"]) + small_restock_amount())
+	if int(s["stock"]) >= stall_stock_cap():
+		s["clock"] = now()
+	sound.emit("bolts")
+	_changed()
+	return true
+
+
+func small_restock_amount() -> int:
+	return maxi(1, int(round(stall_stock_cap() * float(rule("small_restock_share", 0.25)))))
 
 func buy_page() -> void:
 	var price := page_price()
@@ -3917,7 +4002,10 @@ func _add_xp(amount: int) -> void:
 		var speedups := speedups_for_level(level)
 		if speedups > 0:
 			rewards.append({"kind": "timers", "n": speedups})
-			rewards.append({"kind": "restocks", "n": speedups})
+			# A small crate (a quarter of a stall) each level-up, a full one every 5th
+			rewards.append({"kind": "small_restocks", "n": 1})
+			if level % 5 == 0:
+				rewards.append({"kind": "restocks", "n": 1})
 		if gap:
 			rewards.append({"kind": "part", "id": GameData.PLANKS, "n": int(rule("gap_level_planks", 3))})
 		for kind in GameData.shop_order:
@@ -4114,7 +4202,7 @@ static func round_energy(points: int) -> int:
 
 func _valid_reward(r: Dictionary) -> bool:
 	match str(r.get("kind", "")):
-		"coins", "energy", "bolts", "energy_fill", "timers", "restocks":
+		"coins", "energy", "bolts", "energy_fill", "timers", "restocks", "small_restocks":
 			return int(r.get("n", 0)) > 0
 		"stall":
 			return GameData.shops.has(str(r.get("id", "")))
@@ -4134,6 +4222,8 @@ static func reward_tokens(r: Dictionary) -> Array:
 			return ["timer:+%d" % int(r["n"])]
 		"restocks":
 			return ["restock:+%d" % int(r["n"])]
+		"small_restocks":
+			return ["small_restock:+%d" % int(r["n"])]
 		"stall":
 			return ["stall:" + str(r["id"]), "t:+1"]
 		"part":
@@ -4160,6 +4250,8 @@ func claim_reward(index: int) -> void:
 			timers += int(r["n"])
 		"restocks":
 			restocks += int(r["n"])
+		"small_restocks":
+			small_restocks += int(r["n"])
 		"stall":
 			if not owns_stall_kind(str(r["id"])):
 				_add_stall(str(r["id"]), 1)
@@ -4184,7 +4276,7 @@ func claim_all_rewards() -> void:
 ## The waiting rewards with the same kind added together (20 + 40 coins is
 ## one 60-coin reward), coins, energy and bolts first.
 func merged_rewards() -> Array:
-	var order := ["coins", "energy", "bolts", "energy_fill", "timers", "restocks"]
+	var order := ["coins", "energy", "bolts", "energy_fill", "timers", "restocks", "small_restocks"]
 	var sums := {}
 	var extra: Array = []
 	for r in rewards:

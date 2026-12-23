@@ -183,12 +183,13 @@ func _draw() -> void:
 					c + Vector2(0, s * 0.09), c + Vector2(-s * 0.05, s * 0.27), c + Vector2(s * 0.12, 0.0),
 					c + Vector2(0, 0.0)])
 			draw_colored_polygon(bolt, Color("e2453f"))
-		"restock":
-			# The restock crate: a wooden crate with a green arrow up
+		"restock", "small_restock":
+			# The restock crate: a wooden crate with a green arrow up (a small
+			# crate: a lighter crate with a blue arrow)
 			var ink := Color("4a2c1a")
 			var box := Rect2(c + Vector2(-s * 0.42, -s * 0.1), Vector2(s * 0.84, s * 0.52))
 			draw_rect(box.grow(s * 0.035), ink)
-			draw_rect(box, Color("c98a4b"))
+			draw_rect(box, Color("c98a4b") if kind == "restock" else Color("e3b57a"))
 			for k in 3:
 				var y := box.position.y + box.size.y * (0.33 * k + 0.16)
 				draw_line(Vector2(box.position.x, y), Vector2(box.end.x, y), Color("8a5a2b"), s * 0.03, true)
@@ -198,7 +199,7 @@ func _draw() -> void:
 					c + Vector2(-s * 0.1, -s * 0.22), c + Vector2(-s * 0.24, -s * 0.22)])
 			var outline := arrow.duplicate()
 			outline.append(arrow[0])
-			draw_colored_polygon(arrow, Color("4caf50"))
+			draw_colored_polygon(arrow, Color("4caf50") if kind == "restock" else Color("3d8fd6"))
 			draw_polyline(outline, ink, s * 0.035, true)
 		"grid":
 			# A full board: three rows of tiles, every one taken

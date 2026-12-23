@@ -136,7 +136,7 @@ func _test_data() -> void:
 			"the new vegetable chain")
 	# The average value of a level 1 stall's drops, rounded up (the plan's
 	# rougher numbers were 13, 17 and 24 for the last three).
-	var tap_coins := {"fruit_stall": 1, "vegetable_stall": 1, "butcher": 2, "dairy": 3, "grocer": 4, "fishmonger": 5, "cafe": 6}
+	var tap_coins := {"fruit_stall": 2, "vegetable_stall": 2, "butcher": 4, "dairy": 6, "grocer": 8, "fishmonger": 10, "cafe": 12}
 	for kind in GD.shops:
 		check(GD.shop_tap_price(kind) == int(tap_coins[kind]), "%s taps cost %d coins, got %d" % [kind, tap_coins[kind], GD.shop_tap_price(kind)])
 	for kind in GD.shops:
@@ -153,7 +153,7 @@ func _test_data() -> void:
 	check(int(round(l2[0] * 100)) == 54 and int(round(l2[1] * 100)) == 32 and int(round(l2[2] * 100)) == 14, "level 2 splits 54, 32, 14")
 	check(GD.stall_top_tier("fruit", 4, false) == 6 and GD.stall_top_tier("fruit", 5, false) == 6, "the top two tiers never drop")
 	check(GD.stall_top_tier("nuts", 1, true) == 1 and GD.stall_top_tier("nuts", 2, true) == 2, "the side chain drops tier 1, then 1 and 2")
-	check(GD.stall_refill_seconds(1) == 30.0 and GD.stall_refill_seconds(5) == 12.0, "refills every 30 s at level 1, 12 s at level 5")
+	check(GD.stall_refill_seconds(1) == 60.0 and GD.stall_refill_seconds(5) == 30.0, "refills every 60 s at level 1, 30 s at level 5 (the farm makes it faster)")
 	check(GD.bolts_for_level(10) == 10 and GD.bolts_for_level(80) == 45, "10 bolts at level 10 and 45 at level 80")
 	check(GD.recipe_seconds("lemon_slaw", 1) == 45 and GD.recipe_seconds("lemon_slaw", 5) == 18, "a machine level divides the time by its speed")
 	check(GD.part_makes("planks") == "stall_frame" and GD.part_makes("stall_frame") == "stall"
@@ -318,7 +318,7 @@ func _test_stalls() -> void:
 	check(GS.energy == 100 and GS.coins == 1000 and int(fruit["stock"]) == cap - 1, "the free tap costs nothing but one item of stock")
 	var veg: Dictionary = GS.stalls_of("vegetable_stall")[0]
 	GS.stall_tap(veg["uid"])
-	check(GS.energy == 99 and GS.coins == 999, "a tap costs 1 energy and 1 coin at the vegetable stall (the free tap is shared)")
+	check(GS.energy == 99 and GS.coins == 998, "a tap costs 1 energy and 2 coins at the vegetable stall (the free tap is shared)")
 	GS.energy = 999
 	for k in cap - 1:
 		GS.stall_tap(fruit["uid"])
@@ -327,13 +327,13 @@ func _test_stalls() -> void:
 	var empty_before: int = GS.board.count("")
 	GS.stall_tap(fruit["uid"])
 	check(GS.board.count("") == empty_before, "a sold-out stall drops nothing")
+	fruit["clock"] = GS.now() - 125.0
+	GS.catch_up()
+	check(int(fruit["stock"]) == 2, "two items come back after 125 seconds at level 1")
+	fruit["level"] = 5
 	fruit["clock"] = GS.now() - 65.0
 	GS.catch_up()
-	check(int(fruit["stock"]) == 2, "two items come back after 65 seconds at level 1")
-	fruit["level"] = 5
-	fruit["clock"] = GS.now() - 25.0
-	GS.catch_up()
-	check(int(fruit["stock"]) == 4, "a level 5 stall refills every 12 seconds")
+	check(int(fruit["stock"]) == 4, "a level 5 stall refills every 30 seconds")
 	fruit["clock"] = GS.now() - 9999.0
 	GS.catch_up()
 	check(int(fruit["stock"]) == cap, "stock stops at 50")
@@ -1027,8 +1027,9 @@ func _test_helper_focus() -> void:
 			got_timers += int(r["n"])
 		if r["kind"] == "restocks":
 			got_restocks += int(r["n"])
-	check(got_timers == 2 and got_restocks == 2, "reaching level 10 puts 2 timers and 2 crates in the rewards")
+	check(got_timers == 2 and got_restocks == 1, "reaching level 10 puts 2 timers and a full restock crate in the rewards")
 	GS.claim_all_rewards()
+	GS.restocks += 1
 	check(GS.timers == 2 and GS.restocks == 2, "claimed, they're the player's")
 	var cook: Dictionary = GS.machines_of("salad_bowl")[0]
 	cook["recipe"] = "carrot_and_apple_salad"
@@ -1074,6 +1075,43 @@ func _test_helper_focus() -> void:
 	GS.level = 41
 	check(GS.energy_cap() == 400, "and 400 at level 41")
 	check(GS.batch_size(60) == 8 and GS.batch_size(9) == 4, "a level has at most 8 orders, one more every 8 levels")
+	# Dearer stall taps: a quarter more per stall level.
+	check(GD.shop_tap_price("fruit_stall", 1) == 2 and GD.shop_tap_price("fruit_stall", 5) == 4
+			and GD.shop_tap_price("cafe", 5) == 24, "taps cost 2 coins at a level 1 fruit stall, 4 at level 5, 24 at a level 5 cafe")
+	# Small restock crates: one each level-up, a quarter of a stall each.
+	fresh(6)
+	GS._add_xp(GS.xp_needed())
+	var smalls := 0
+	var fulls := 0
+	for r in GS.rewards:
+		if r["kind"] == "small_restocks":
+			smalls += int(r["n"])
+		if r["kind"] == "restocks":
+			fulls += int(r["n"])
+	check(smalls == 1 and fulls == 0, "level 7 gives one small restock crate and no full one")
+	GS.claim_all_rewards()
+	var st: Dictionary = GS.stalls[0]
+	st["stock"] = 0
+	check(GS.use_small_restock(int(st["uid"])) and int(st["stock"]) == GS.small_restock_amount() and GS.small_restocks == 0,
+			"a small crate fills a quarter of a stall (%d)" % GS.small_restock_amount())
+	fresh(9)
+	GS._add_xp(GS.xp_needed())
+	check(GS.rewards.any(func(r): return r["kind"] == "restocks"), "level 10 also gives a full restock crate")
+	# The hidden help: more when a stall is about to run short, less at higher levels.
+	fresh(1)
+	var need := {"apple": true, "banana": true}
+	for s2 in GS.placed_of("fruit_stall"):
+		s2["stock"] = 0
+	var short_1: float = GS.tap_help("fruit_stall", need)
+	for s2 in GS.placed_of("fruit_stall"):
+		s2["stock"] = 50
+	var calm_1: float = GS.tap_help("fruit_stall", need)
+	check(is_equal_approx(short_1, 0.5) and is_equal_approx(calm_1, 0.1), "help at level 1: 50%% when the stall is short, 10%% when not (%s, %s)" % [short_1, calm_1])
+	GS.level = 60
+	for s2 in GS.placed_of("fruit_stall"):
+		s2["stock"] = 0
+	check(is_equal_approx(GS.tap_help("fruit_stall", need), 0.15), "and 15% when short at level 60")
+	check(GS.tap_help("vegetable_stall", need) == 0.0, "no help at a stall nothing needed comes from")
 	# One level 2 and two level 1 stations make exactly one level 3.
 	fresh(1)
 	GS.machines.clear()
@@ -2584,7 +2622,7 @@ func _test_guide_rules() -> void:
 	check(not GS.guide_practice, "with enough coins and energy the guide is a real sale")
 	GS.guide_give("fruit_stall", ["lemon"])
 	GS.stall_tap(_fruit_uid())
-	check(GS.coins == 999 and GS.energy == 99 and count_on_board("lemon") == 1, "a guide tap costs 1 energy and 1 coin")
+	check(GS.coins == 998 and GS.energy == 99 and count_on_board("lemon") == 1, "a guide tap costs 1 energy and 2 coins")
 	GS.board[30] = "carrot_and_apple_salad"
 	GS.serve(0, 30)
 	check(GS.coins >= 997 + GD.order_price("carrot_and_apple_salad") and (GS.xp > 0 or GS.level > 1),
@@ -2609,7 +2647,7 @@ func _test_guide_rules() -> void:
 	GS.coins = 10
 	GS.free_tap_at = GS.now() + 999.0
 	GS.stall_tap(_fruit_uid())
-	check(GS.coins == 9 and GS.energy == 9, "after the guide a tap costs 1 energy and 1 coin again")
+	check(GS.coins == 8 and GS.energy == 9, "after the guide a tap costs 1 energy and 2 coins again")
 	GS.save_game()
 	GS.guide_done = false
 	GS.load_game()
