@@ -3,12 +3,17 @@ extends Control
 ##
 ## Once the guide is done, a small "Your turn" card asks the player to make an
 ## order on their own (the "own_order" lesson, finished by their next sale).
-## Until level 3, whenever nobody has touched the screen for a while, a
-## bouncing arrow or a sliding fingertip shows one useful next move: serve a
-## customer whose order is on the board, collect or start a station, put an
-## item into the station its recipe needs, merge two items into one an order
-## needs, or tap (or swipe to) the stall that sells it. Nothing is dimmed and
-## every tap goes through; the hint goes away on the next touch.
+## Until level 3, whenever the player has made no progress toward an order for a
+## while (no merge, no item into or out of a station, nothing served, no stall
+## tap that brought something an order needs), a bouncing arrow or a sliding
+## fingertip shows one useful next move: serve a customer whose order is on the
+## board, start or collect a station, put an item into the station its recipe
+## needs, merge toward an item an order needs (down the chain if need be), or
+## tap (or swipe to) the stall that sells it. On a full board it makes room
+## first: merge a pair or drop an unneeded item in the compost bin, and never
+## asks for something that needs a free cell. Nothing is dimmed and every tap
+## goes through; a touch hides the hint, which comes back a few seconds after
+## the last touch if there is still no progress.
 ## "No hints" on the card turns this off for good.
 ##
 ## Once the farm opens (level 3), a "The farm is open!" card offers to go there,
@@ -21,11 +26,16 @@ const BROWN := Color("4a2c1a")
 const HONEY := Color("c98a4b")
 const SOFT := Color("8a6a4f")
 const GOLD := Color("ffcf3a")
-const IDLE_SECONDS := 10.0
+const IDLE_SECONDS := 10.0       # seconds with no progress before a hint
+const TOUCH_QUIET := 4.0         # a hidden hint stays away this long after a touch
 const LAST_LEVEL := 2            # hints run at levels 1 and 2
 
 var main: Control
-var idle := 0.0
+var idle := 0.0                  # seconds since the last progress toward an order
+var quiet := 0.0                 # seconds left before a hint may show after a touch
+var _last_state := ""            # what the stations hold and do, to see progress
+var _last_need := -1             # how many items the orders still need
+var _check_in := 0.0
 var hint := {}                   # {"kind": "tap"|"drag"|"swipe", "from": Control or int, "to": ...}
 var _time := 0.0
 var _card: PanelContainer
@@ -41,6 +51,9 @@ func _init() -> void:
 
 func _ready() -> void:
 	GameState.served.connect(_on_served)
+	GameState.served.connect(func(_s, _c, _x): progress())
+	GameState.served_part.connect(func(_s): progress())
+	GameState.merged.connect(func(_i): progress())
 
 
 ## Whether hints may show now.
@@ -55,12 +68,35 @@ func _screen_free() -> bool:
 			and main.screen_free_for_hints()
 
 
+## The player moved an order forward: the wait for a hint starts again.
+func progress() -> void:
+	idle = 0.0
+	_clear_hint()
+
+
+## Stations filled, started or emptied, or fewer items still needed (a stall
+## tap that brought one): progress the signals don't cover.
+func _check_progress(delta: float) -> void:
+	_check_in -= delta
+	if _check_in > 0.0:
+		return
+	_check_in = 0.25   # a few looks a second is plenty
+	var state := ""
+	for m in GameState.machines:
+		state += "%d:%s:%s:%s;" % [int(m["uid"]), str(m["contents"]), str(m["recipe"]), GameState.machine_done(m)]
+	var need := GameState.needed_items().size()
+	if (_last_state != "" and state != _last_state) or (_last_need >= 0 and need < _last_need):
+		progress()
+	_last_state = state
+	_last_need = need
+
+
+## A touch hides the hint but isn't progress: it comes back a little after the
+## last touch if nothing moved forward.
 func _input(event: InputEvent) -> void:
 	if (event is InputEventMouseButton or event is InputEventScreenTouch) and event.pressed:
-		idle = 0.0
-		if not hint.is_empty():
-			hint = {}
-			queue_redraw()
+		quiet = TOUCH_QUIET
+		_clear_hint()
 
 
 func _process(delta: float) -> void:
@@ -88,11 +124,13 @@ func _process(delta: float) -> void:
 	if not GameState.lesson_done("own_order") and not _card_shown:
 		_show_turn_card()
 		return
+	_check_progress(delta)
 	idle += delta
-	if hint.is_empty() and idle >= IDLE_SECONDS:
+	quiet = maxf(0.0, quiet - delta)
+	if hint.is_empty() and idle >= IDLE_SECONDS and quiet <= 0.0:
 		hint = pick_hint()
 		if hint.is_empty():
-			idle = IDLE_SECONDS * 0.5   # look again in a few seconds
+			quiet = TOUCH_QUIET   # look again in a few seconds
 	if not hint.is_empty():
 		queue_redraw()
 
@@ -113,13 +151,15 @@ func _on_served(_seat: int, _coins: int, _xp: int) -> void:
 
 ## The most useful next move, or {} when there is none.
 func pick_hint() -> Dictionary:
+	var room := GameState.empty_cells() > 0
 	# A customer whose whole order is on the board: tap their card to sell
 	for seat in GameState.seats.size():
 		if GameState.seat_ready(seat) and seat < main._cards.size() and _on_screen(main._cards[seat]):
 			return {"kind": "tap", "from": main._cards[seat]}
-	# A station that finished, or one holding a whole recipe
+	# A station holding a whole recipe: start it. One that finished: collect it,
+	# when the board has a free cell for what it made.
 	for m in GameState.machines:
-		if GameState.machine_done(m) or not GameState.machine_ready_recipe(m).is_empty():
+		if not GameState.machine_ready_recipe(m).is_empty() or (room and GameState.machine_done(m)):
 			var tile := _tile(m)
 			if tile:
 				return {"kind": "tap", "from": tile}
@@ -127,6 +167,8 @@ func pick_hint() -> Dictionary:
 	var steps := GameState.order_steps()
 	var wanted := GameState.wanted_ids()
 	for index in GameState.board.size():
+		if not GameState.is_open(index):
+			continue
 		var id: String = GameState.board[index]
 		if id == "" or wanted.has(id) or not steps.has(id):
 			continue
@@ -138,18 +180,14 @@ func pick_hint() -> Dictionary:
 			var tile := _tile(m)
 			if tile:
 				return {"kind": "drag", "from": index, "to": tile}
-	# Two of an item whose next tier an order needs: merge them
+	# A merge toward an item an order needs, before buying more
 	var need := GameState.needed_items()
 	for id in need:
-		var below := GameData.prev_item(id)
-		if below == "":
-			continue
-		var cells: Array = []
-		for index in GameState.board.size():
-			if GameState.board[index] == below:
-				cells.append(index)
-		if cells.size() >= 2:
-			return {"kind": "drag", "from": cells[0], "to": cells[1]}
+		var pair := merge_toward(id)
+		if not pair.is_empty():
+			return {"kind": "drag", "from": pair[0], "to": pair[1]}
+	if not room:
+		return _make_room(steps, wanted, need)
 	# Otherwise the stall that sells something an order needs
 	# (the one showing if it sells any of it, or else a swipe to another).
 	var dock: Control = main._stall_dock
@@ -164,6 +202,62 @@ func pick_hint() -> Dictionary:
 	if not sellers.is_empty():
 		return {"kind": "swipe", "from": dock}
 	return {}
+
+
+## Two cells to merge on the way to `id`: two of the item one tier down, or if
+## there's only one of those, a merge further down that makes a second one.
+## [] when merging can't get there (buy instead).
+func merge_toward(id: String, depth := 0) -> Array:
+	var below := GameData.prev_item(id)
+	if below == "" or depth > 8:
+		return []
+	var cells := _cells_with(below)
+	if cells.size() >= 2:
+		return [cells[0], cells[1]]
+	return merge_toward(below, depth + 1)
+
+
+## A full board: merge any pair, or drop something no order needs in the compost bin.
+func _make_room(steps: Dictionary, wanted: Dictionary, need: Dictionary) -> Dictionary:
+	var seen := {}
+	for index in GameState.open_cells:
+		var id: String = GameState.board[index]
+		if id == "" or not GameData.can_merge(id) or seen.has(id):
+			continue
+		seen[id] = true
+		var cells := _cells_with(id)
+		if cells.size() >= 2:
+			return {"kind": "drag", "from": cells[0], "to": cells[1]}
+	var bin: Control = main._bin
+	if bin == null or not _on_screen(bin):
+		return {}
+	# The lowest-value item that no order wants, goes into, or merges toward
+	var best := -1
+	for index in GameState.open_cells:
+		var id: String = GameState.board[index]
+		if id == "" or wanted.has(id) or steps.has(id) or _leads_to_need(id, need):
+			continue
+		if best < 0 or GameData.value(id) < GameData.value(GameState.board[best]):
+			best = index
+	return {"kind": "drag", "from": best, "to": bin} if best >= 0 else {}
+
+
+## Whether merging `id` up its chain reaches an item an order needs.
+func _leads_to_need(id: String, need: Dictionary) -> bool:
+	var up := GameData.next_item(id)
+	while up != "":
+		if need.has(up):
+			return true
+		up = GameData.next_item(up)
+	return false
+
+
+func _cells_with(id: String) -> Array:
+	var cells: Array = []
+	for index in GameState.open_cells:
+		if GameState.board[index] == id:
+			cells.append(index)
+	return cells
 
 
 ## A station of the recipe's kind that `id` can go into now: idle, and what's

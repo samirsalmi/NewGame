@@ -2913,15 +2913,68 @@ func _test_hints() -> void:
 		await get_tree().process_frame
 	check(hints.find_child("YourTurn", true, false) == null and not GS.lesson_done("own_order"),
 			"Okay closes the card and the lesson waits for a sale")
-	# Nothing on the board: the hint points at a stall
+	# Nothing on the board: after 10 seconds with no progress, the hint points at a stall
 	hints.idle = 11.0
+	hints.quiet = 0.0
 	await get_tree().process_frame
 	await get_tree().process_frame
 	check(not hints.hint.is_empty() and ["tap", "swipe"].has(hints.hint["kind"]) and hints.hint["from"] == _main._stall_dock,
-			"after a while with no touch, a hint points at the stall: %s" % [hints.hint])
+			"after a while with no progress, a hint points at the stall: %s" % [hints.hint])
 	await _mouse(_point(_main._cells[40]), true)
 	await _mouse(_point(_main._cells[40]), false)
-	check(hints.hint.is_empty() and hints.idle < 1.0, "a touch hides the hint and starts the wait again")
+	check(hints.hint.is_empty() and hints.idle >= 10.0 and hints.quiet > 0.0,
+			"a touch hides the hint but isn't progress: it comes back a few seconds later")
+	hints.quiet = 0.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(not hints.hint.is_empty(), "with still no progress, the hint shows again")
+	GS.board[30] = "onion"
+	GS.board[31] = "onion"
+	GS.move_item(30, 31)
+	await get_tree().process_frame
+	check(hints.hint.is_empty() and hints.idle < 1.0, "a merge is progress: the hint goes and the wait starts again")
+	GS.board[31] = ""
+	# Toward an apple with one lemon and two watermelons: merge the watermelons, don't buy
+	set_batch(["apple"])
+	GS.board[10] = "lemon"
+	GS.board[12] = "watermelon"
+	GS.board[14] = "watermelon"
+	GS._changed()
+	var toward: Dictionary = hints.pick_hint()
+	check(toward.get("kind", "") == "drag" and toward.get("from") == 12 and toward.get("to") == 14,
+			"short of an apple, the hint merges two watermelons into a second lemon: %s" % [toward])
+	GS.board[10] = ""
+	GS.board[12] = ""
+	GS.board[14] = ""
+	# A full board with a finished station: never "collect", make room instead
+	var bowl: Dictionary = GS.machines_of("salad_bowl")[0]
+	bowl["contents"] = ["carrot_and_apple_sticks", "lemon"]
+	bowl["recipe"] = "carrot_and_apple_salad"
+	bowl["end"] = GS.now() - 1.0
+	var fill := ["parsley", "onion"]
+	for i in GS.open_cells:
+		GS.board[i] = fill[i % 2]
+	GS._changed()
+	var full: Dictionary = hints.pick_hint()
+	check(full.get("kind", "") == "drag" and full.get("from") is int and full.get("to") is int \
+			and GS.board[full["from"]] == GS.board[full["to"]],
+			"on a full board the hint merges a pair instead of collecting: %s" % [full])
+	var tops := []
+	for chain in GD.chain_items:
+		tops.append(GD.chain_items[chain][-1])
+	for i in GS.open_cells:
+		GS.board[i] = tops[i % tops.size()] if i < tops.size() else ["mango", "raspberries"][i % 2]
+	# no pairs that can merge: top-tier items only
+	for i in GS.open_cells:
+		GS.board[i] = tops[i % tops.size()]
+	GS._changed()
+	full = hints.pick_hint()
+	check(full.get("kind", "") == "drag" and full.get("to") == _main._bin,
+			"with nothing to merge, the hint drops an unneeded item in the compost bin: %s" % [full])
+	bowl["contents"] = []
+	bowl["recipe"] = ""
+	GS.board.fill("")
+	GS._changed()
 	# A customer whose order is on the board: the hint points at their card
 	GS.seats[0] = {"order": "apple", "look": 0}
 	GS.board[5] = "apple"
