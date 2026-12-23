@@ -1076,8 +1076,8 @@ func _test_helper_focus() -> void:
 	check(GS.energy_cap() == 400, "and 400 at level 41")
 	check(GS.batch_size(60) == 8 and GS.batch_size(9) == 4, "a level has at most 8 orders, one more every 8 levels")
 	# Dearer stall taps: a quarter more per stall level.
-	check(GD.shop_tap_price("fruit_stall", 1) == 2 and GD.shop_tap_price("fruit_stall", 5) == 4
-			and GD.shop_tap_price("cafe", 5) == 24, "taps cost 2 coins at a level 1 fruit stall, 4 at level 5, 24 at a level 5 cafe")
+	check(GD.shop_tap_price("fruit_stall", 1) == 2 and GD.shop_tap_price("fruit_stall", 5) == 3
+			and GD.shop_tap_price("cafe", 5) == 19, "taps cost 2 coins at a level 1 fruit stall, 3 at level 5, 19 at a level 5 cafe")
 	# Small restock crates: one each level-up, a quarter of a stall each.
 	fresh(6)
 	GS._add_xp(GS.xp_needed())

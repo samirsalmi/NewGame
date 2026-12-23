@@ -858,7 +858,7 @@
   "farm_path_speed": 0.85,
   "farm_field_per_tile": 0.25,
   "farm_order_pay": 2.5,
-  "tap_coins_level_step": 0.25,
+  "tap_coins_level_step": 0.15,
   "farm_boost_max": 0.6,
   "small_restock_share": 0.25,
   "tap_help": {
