@@ -813,9 +813,11 @@ func _build_side_buttons() -> Control:
 		var a := 0.22 + 0.12 * sin(Time.get_ticks_msec() / 400.0)
 		for k in 4:
 			glow.draw_circle(glow.size / 2.0, 26.0 + k * 8.0, Color(1.0, 0.85, 0.3, a / (k + 1.5))))
-	organize.add_child(glow)
-	_organize_glow = glow
-	if ResourceLoader.exists(REF + "dock_glow.png"):
+	# No gold around the reorder button (Mr.Salmi, Dec 23)
+	if false:
+		organize.add_child(glow)
+		_organize_glow = glow
+	if false:
 		# The reference's gold glow around the basket button
 		var ring := TextureRect.new()
 		ring.texture = load(REF + "dock_glow.png")
