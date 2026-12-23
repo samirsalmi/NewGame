@@ -46,39 +46,26 @@ static func box(name: String, margins: Array, h := 20.0, v := 12.0) -> StyleBoxT
 	return b
 
 
-## A glossy button: green, red, wood, or grey (grey is also how any is drawn when it's off).
+## Every button in the game: Mr.Salmi's wooden pill (Dec 23), whatever colour is asked for.
+## A button that's off is drawn faded.
 static func button(b: Button, colour := "green", font_size := 34, h := 30.0) -> void:
-	var art := "grey" if colour == "blue" else colour
-	var normal := box("ws_button_" + art, [62, 34, 62, 44], h, 10)
-	normal.content_margin_bottom = 20
-	var pressed := box("ws_button_%s_pressed" % art, [62, 32, 62, 40], h, 14)
-	if colour == "blue":
-		normal.modulate_color = BLUE_TINT
-		pressed.modulate_color = BLUE_TINT
-	var pill: String = {"green": "pill_green", "blue": "pill_blue", "wood": "pill_brown", "red": "pill_red"}.get(colour, "")
-	if pill != "" and ResourceLoader.exists(REF + pill + ".png"):
-		# The reference's gold-rimmed pills
-		normal = _ref_pill(pill, h, 1.0)
-		pressed = _ref_pill(pill, h, 0.9)
-	pressed.content_margin_bottom = 14
+	var normal := _ref_pill("pill_brown", h, 1.0)
+	var pressed := _ref_pill("pill_brown", h, 0.88)
+	pressed.content_margin_bottom = 12
 	var hover: StyleBoxTexture = normal.duplicate()
 	hover.modulate_color = Color(1.06, 1.06, 1.06)
-	var off := box("ws_button_grey", [62, 34, 62, 44], h, 10)
-	off.content_margin_bottom = 20
-	if pill != "" and ResourceLoader.exists(REF + pill + ".png"):
-		off = _ref_pill(pill, h, 0.86)
-		off.modulate_color = Color(0.86, 0.86, 0.86, 0.9)
+	var off := _ref_pill("pill_brown", h, 1.0)
+	off.modulate_color = Color(0.82, 0.8, 0.78, 0.8)
 	b.add_theme_stylebox_override("normal", normal)
 	b.add_theme_stylebox_override("hover", hover)
 	b.add_theme_stylebox_override("pressed", pressed)
 	b.add_theme_stylebox_override("hover_pressed", pressed)
 	b.add_theme_stylebox_override("disabled", off)
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	var edge := {"blue": Color("1d4f80"), "green": Color("1e5a12"), "red": Color("7a1a14"), "wood": Color("4a2a10"), "grey": Color("3d3d3d")}
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		b.add_theme_color_override(state, Color.WHITE)
-	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.85))
-	b.add_theme_color_override("font_outline_color", edge.get(colour, Color("3d3d3d")))
+	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.8))
+	b.add_theme_color_override("font_outline_color", Color("5a3010"))
 	b.add_theme_constant_override("outline_size", 8)
 	b.add_theme_font_override("font", TITLE_FONT)
 	b.add_theme_font_size_override("font_size", font_size)
@@ -100,27 +87,14 @@ static func _ref_pill(name: String, h: float, shade: float) -> StyleBoxTexture:
 	return p
 
 
-## A tab, each in its own colour with its icon: green Stalls, blue Stations,
-## wooden Inventory. The open one is bright; the others are a little faded.
+## A tab: the wooden button with its icon and word. The open one is bright;
+## the others are a little faded.
 static func tab(b: Button, id: String, on: bool) -> void:
-	var colour: String = {"stalls": "green", "machines": "blue", "inventory": "wood"}.get(id, "green")
-	button(b, colour, 38, 30)
-	b.custom_minimum_size = Vector2(250, 100)
-	var art := REF + "tab_%s.png" % {"stalls": "stalls", "machines": "stations", "inventory": "inventory"}.get(id, id)
-	if ResourceLoader.exists(art):
-		# The reference tab, its word and icon drawn in; the label stays for reading, unseen
-		var face := StyleBoxTexture.new()
-		face.texture = load(art)
-		for s in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-			b.add_theme_stylebox_override(s, face)
-		for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
-			b.add_theme_color_override(c, Color(1, 1, 1, 0))
-		b.add_theme_constant_override("outline_size", 0)
-		b.custom_minimum_size = Vector2(250, 94)
-	else:
-		add_icon(b, {"stalls": "leaf", "machines": "tools", "inventory": "crate"}.get(id, ""), 52.0)
+	button(b, "wood", 36, 26)
+	b.custom_minimum_size = Vector2(250, 102)
+	add_icon(b, {"stalls": "leaf", "machines": "tools", "inventory": "crate"}.get(id, ""), 50.0)
 	if not on:
-		b.modulate = Color(0.86, 0.86, 0.86, 0.92)
+		b.modulate = Color(0.8, 0.8, 0.8, 0.9)
 
 
 ## Puts a small icon at the left end of a button, inside its edge.

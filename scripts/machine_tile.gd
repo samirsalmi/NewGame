@@ -218,7 +218,8 @@ func _draw() -> void:
 		free.texture = FREE_ART
 		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
 			free.set_texture_margin(side, 34)
-		free.modulate_color = Color(1, 1, 1, 0.85 if not _hovering else 1.0)
+		free.modulate_color = Color(1, 1, 1, 0.6 if not _hovering else 0.95)
+		r = r.grow_individual(-r.size.x * 0.16, -r.size.y * 0.2, -r.size.x * 0.16, -r.size.y * 0.2)   # small and quiet
 		draw_style_box(free, r)
 		var plus_side := minf(r.size.x, r.size.y) * 0.3
 		draw_texture_rect(PLUS_ART, Rect2(r.get_center() - Vector2(plus_side, plus_side) / 2.0, Vector2(plus_side, plus_side)), false)
@@ -233,7 +234,7 @@ func _draw() -> void:
 	if _state == "done" or _hovering:
 		var glow_pulse := 0.5 + 0.5 * sin(_time * 4.0)
 		under.shadow_color = Color(1.0, 0.82, 0.25, 0.55 + 0.3 * glow_pulse)
-		under.shadow_size = 18
+		under.shadow_size = 10
 		under.shadow_offset = Vector2.ZERO
 	draw_style_box(under, r.grow(-4))
 	# Mr.Salmi's station card: cream parchment in a thin honey-wood frame
@@ -255,8 +256,8 @@ func _draw() -> void:
 		# Finished: the whole tile blinks with a gold edge until the dish is
 		# taken out to the board (the order card waits until then).
 		var pulse := 0.5 + 0.5 * sin(_time * 5.0)
-		draw_style_box(UiKit.box(Color(1, 0.85, 0.25, 0.18 + 0.22 * pulse), 18, 0, 6,
-				Color(1, 0.78, 0.1, 0.55 + 0.45 * pulse)), r)
+		draw_style_box(UiKit.box(Color(1, 0.85, 0.25, 0.12 + 0.14 * pulse), 16, 0, 3,
+				Color(1, 0.78, 0.1, 0.55 + 0.45 * pulse)), r.grow(-2))
 		draw_circle(_result.position + _result.size / 2.0, _result.size.x * 0.55, Color(1, 0.9, 0.4, 0.35 + 0.3 * pulse))
 		# Little gold twinkles round the edge
 		var spots := [Vector2(0.08, 0.12), Vector2(0.9, 0.2), Vector2(0.14, 0.78), Vector2(0.86, 0.86), Vector2(0.5, 0.04)]

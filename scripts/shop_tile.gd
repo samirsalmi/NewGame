@@ -219,36 +219,19 @@ func cancel_press() -> void:
 	scale = Vector2.ONE
 
 
-func _pill_style(colour: String) -> StyleBox:
-	var b := UiKit.art_box("button_" + colour, 14, 2)
-	b.content_margin_bottom = 2 + UiKit.BUTTON_LIP
-	if colour in ["red", "green"] and ResourceLoader.exists("res://assets/ui/ref/pill_%s_small.png" % colour):
-		# The same gold-rimmed pill as every other button, drawn at this pill's small size
-		var rp := StyleBoxTexture.new()
-		rp.texture = load("res://assets/ui/ref/pill_%s_small.png" % colour)
-		rp.texture_margin_left = 28
-		rp.texture_margin_right = 28
-		rp.texture_margin_top = 20
-		rp.texture_margin_bottom = 22
-		rp.content_margin_left = 22
-		rp.content_margin_right = 20
-		rp.content_margin_top = 6
-		rp.content_margin_bottom = 10
-		return rp
-	if colour == "blue" and ResourceLoader.exists("res://assets/ui/ref/energy_pill_blue.png"):
-		# Mr.Salmi's sky-blue pill with its gold rim (the bolt on it is the pill's own)
-		var p := StyleBoxTexture.new()
-		p.texture = load("res://assets/ui/ref/energy_pill_blue.png")
-		p.texture_margin_left = 54
-		p.texture_margin_right = 54
-		p.texture_margin_top = 30
-		p.texture_margin_bottom = 30
-		p.content_margin_left = 22
-		p.content_margin_right = 20
-		p.content_margin_top = 6
-		p.content_margin_bottom = 10
-		return p
-	return b
+func _pill_style(_colour: String) -> StyleBox:
+	# The same wooden pill as every other button, drawn at this pill's small size
+	var rp := StyleBoxTexture.new()
+	rp.texture = load("res://assets/ui/ref/pill_brown_small.png")
+	rp.texture_margin_left = 28
+	rp.texture_margin_right = 28
+	rp.texture_margin_top = 20
+	rp.texture_margin_bottom = 22
+	rp.content_margin_left = 22
+	rp.content_margin_right = 20
+	rp.content_margin_top = 6
+	rp.content_margin_bottom = 10
+	return rp
 
 
 func _process(delta: float) -> void:

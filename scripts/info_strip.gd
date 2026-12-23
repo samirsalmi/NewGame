@@ -102,7 +102,7 @@ func _place() -> void:
 			d.size = Vector2(80, 80) * k
 		# Mr.Salmi's round wooden "!" badge on the left end; its own "!" replaces the label
 		_discs[0].texture = BADGE_ART
-		_discs[0].size = Vector2(92, 92) * k
+		_discs[0].size = Vector2(72, 72) * k   # sits inside the bar's round end
 		for child in _discs[0].get_children():
 			child.visible = false
 		_discs[0].position = Vector2(46.0 * k, mid) - _discs[0].size / 2.0
