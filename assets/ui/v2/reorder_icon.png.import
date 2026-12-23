@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cxdwq20offw2a"
-path="res://.godot/imported/station_board.png-5f27bac2f6b542867cf30fa0f9e44db5.ctex"
+uid="uid://diejvvs8vuo1h"
+path="res://.godot/imported/reorder_icon.png-bd0a96034418824c4656d5a179b421d0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/ref/station_board.png"
-dest_files=["res://.godot/imported/station_board.png-5f27bac2f6b542867cf30fa0f9e44db5.ctex"]
+source_file="res://assets/ui/v2/reorder_icon.png"
+dest_files=["res://.godot/imported/reorder_icon.png-bd0a96034418824c4656d5a179b421d0.ctex"]
 
 [params]
 

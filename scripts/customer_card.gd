@@ -95,30 +95,6 @@ func _ready() -> void:
 		ref.content_margin_bottom = 42   # the coin pill sits inside the frame, clear of its bottom edge
 		_card.add_theme_stylebox_override("panel", ref)
 	_body.add_child(_card)
-	if false:   # the coloured bunting is gone (Mr.Salmi, Dec 23)
-		var flags := TextureRect.new()
-		flags.texture = load("res://assets/ui/workshop/bunting.png")
-		flags.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		flags.stretch_mode = TextureRect.STRETCH_SCALE
-		flags.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_body.add_child(flags)
-		flags.anchor_left = 0.5
-		flags.anchor_right = 0.97
-		flags.offset_top = CARD_TOP + 8.0
-		flags.offset_bottom = CARD_TOP + 62.0
-	if ResourceLoader.exists("res://assets/ui/workshop/order_star.png") and not ResourceLoader.exists("res://assets/ui/ref/order_card_ref.png"):
-		var star := TextureRect.new()
-		star.texture = load("res://assets/ui/workshop/order_star.png")
-		star.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		star.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		star.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_body.add_child(star)
-		star.anchor_left = 0.5
-		star.anchor_right = 0.5
-		star.offset_left = 4.0
-		star.offset_right = 72.0
-		star.offset_top = CARD_TOP - 8.0
-		star.offset_bottom = CARD_TOP + 58.0
 
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE

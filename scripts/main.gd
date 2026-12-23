@@ -87,7 +87,6 @@ var _pending_panel := Callable()
 var _navigating := false
 var _level_panel_marker := Callable()   # the level panel waiting in the queue, if any
 var _clock := 0.0
-var _organize_glow: Control
 var _guide: Control             # the first-sale guide, while it runs
 var _hints: Control             # the "Your turn" card and idle hints for the first levels
 var _market_fresh: Array = []   # stalls placed since the market was last open: they drop in
@@ -195,8 +194,6 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _row_fling != 0.0:
 		_row_glide(delta)
-	if _organize_glow:
-		_organize_glow.queue_redraw()
 	_clock += delta
 	if _clock >= 1.0:
 		_clock = 0.0
@@ -815,33 +812,9 @@ func _build_side_buttons() -> Control:
 	var column := HBoxContainer.new()
 	column.add_theme_constant_override("separation", 10)
 	_shop_button = _shop_square()
-	var organize := _square_button("organize_basket", func():
+	var organize := _square_button("res://assets/ui/v2/reorder_icon.png", func():
 		_select(-1)
 		GameState.organize())
-	var glow := Control.new()   # a soft gold glow that breathes behind the basket
-	glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	glow.show_behind_parent = true
-	glow.draw.connect(func():
-		var a := 0.22 + 0.12 * sin(Time.get_ticks_msec() / 400.0)
-		for k in 4:
-			glow.draw_circle(glow.size / 2.0, 26.0 + k * 8.0, Color(1.0, 0.85, 0.3, a / (k + 1.5))))
-	# No gold around the reorder button (Mr.Salmi, Dec 23)
-	if false:
-		organize.add_child(glow)
-		_organize_glow = glow
-	if false:
-		# The reference's gold glow around the basket button
-		var ring := TextureRect.new()
-		ring.texture = load(REF + "dock_glow.png")
-		ring.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ring.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		ring.show_behind_parent = true
-		organize.add_child(ring)
-		organize.resized.connect(func():
-			ring.size = organize.size * 1.22
-			ring.position = (organize.size - ring.size) / 2.0)
 	column.add_child(organize)
 	column.add_child(_shop_button)   # reorder first, then the shop
 	_workshop_button = _square_button("button_workshop", func(): _show_workshop())
@@ -896,7 +869,7 @@ func _refresh_rewards_button() -> void:
 
 
 ## A big square button under the stations, with its picture in the middle.
-const REF_DOCK := {"organize_basket": "dock_basket", "button_market": "dock_market",
+const REF_DOCK := {"button_market": "dock_market",
 		"button_workshop": "dock_tools"}
 
 
@@ -909,7 +882,11 @@ func _square_button(art: String, on_press: Callable) -> Button:
 	button.custom_minimum_size = Vector2(0, SQUARE_BUTTON)
 	for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		button.add_theme_stylebox_override(state, _ref_square_style(state == "pressed" or state == "hover_pressed") if framed else _square_style(state == "pressed" or state == "hover_pressed"))
-	var pic := Juice.picture(art, Vector2(SQUARE_BUTTON - 24, SQUARE_BUTTON - 24))
+	var pic: TextureRect
+	if art.begins_with("res://"):
+		pic = UiKit.picture(load(art), SQUARE_BUTTON - 24)
+	else:
+		pic = Juice.picture(art, Vector2(SQUARE_BUTTON - 24, SQUARE_BUTTON - 24))
 	if art.begins_with("fun/"):
 		pic.texture = load("res://assets/ui/%s.png" % art)
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1604,7 +1581,7 @@ func _card(content: Control, padding := 20) -> PanelContainer:
 
 ## A box pressed into the panel: darker than the cream around it, with a
 ## shaded top edge and a light lip at the bottom.
-func _indent_style() -> StyleBoxFlat:
+func _indent_style() -> StyleBox:
 	return WSkin.row_style(false)   # white rounded cards everywhere (Mr.Salmi's restyle)
 
 

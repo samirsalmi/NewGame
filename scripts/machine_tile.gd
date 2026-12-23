@@ -31,8 +31,9 @@ var _contents: Control
 var _level: Control
 var _play: Control
 var _time_label: Label
-var _card_art: Texture2D = load("res://assets/ui/workshop/station_card.png") if ResourceLoader.exists("res://assets/ui/workshop/station_card.png") else null
-var _card_glow: Texture2D = load("res://assets/ui/workshop/station_card_glow.png") if ResourceLoader.exists("res://assets/ui/workshop/station_card_glow.png") else null
+const CARD_ART := preload("res://assets/ui/v2/card_station.png")      # Mr.Salmi's station card (Dec 23)
+const FREE_ART := preload("res://assets/ui/v2/free_spot_blank.png")   # a free spot, its plus drawn on top at its own shape
+const PLUS_ART := preload("res://assets/ui/v2/plus_mark.png")
 var _name_label: Label         # the station's name, while nothing is in it (its items show instead)
 var _press_position := Vector2.ZERO
 var _pressed_at := -1.0
@@ -64,17 +65,13 @@ func _init() -> void:
 	_level = Picto.level_shield("1", 48.0)
 	_rosette(_level)
 	add_child(_level)
-	_play = Control.new()   # a round green button with a white play triangle
-	_play.size = Vector2(66, 66)
-	_play.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_play.draw.connect(func():
-		var c := _play.size / 2.0
-		_play.draw_circle(c + Vector2(0, 3), c.x, Color("2e7d1e"))
-		_play.draw_circle(c, c.x, GREEN)
-		_play.draw_arc(c, c.x, 0, TAU, 32, BROWN, 2.5, true))
-	var triangle := GlyphScript.new("play", 42.0, Color.WHITE)
-	triangle.position = Vector2(15, 12)
-	_play.add_child(triangle)
+	var play_art := TextureRect.new()   # Mr.Salmi's round green play button
+	play_art.texture = load("res://assets/ui/v2/play_button.png")
+	play_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	play_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	play_art.size = Vector2(70, 70)
+	play_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_play = play_art
 	add_child(_play)
 	_name_label = UiKit.label("", 25, Color("5a3214"))
 	_name_label.add_theme_font_override("font", UiKit.FONT_BOLD)
@@ -105,8 +102,8 @@ func _place() -> void:
 	_lay_contents()
 	_level.position = Vector2(-4, -4)
 	_play.position = Vector2(size.x - _play.size.x + 4, -6)
-	_name_label.size = Vector2(size.x - 12, 54)
-	_name_label.position = Vector2(6, size.y - 60)
+	_name_label.size = Vector2(size.x - 12, 64)
+	_name_label.position = Vector2(6, size.y - 74)
 	_time_label.size = Vector2(size.x, 34)
 	_time_label.position = Vector2(0, size.y - 40)
 	queue_redraw()
@@ -216,48 +213,35 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var r := Rect2(Vector2(2, 2), size - Vector2(4, 4))
 	if uid < 0:
-		# An empty slot: a soft frame with a faint dashed edge, so a free spot shows
-		draw_style_box(UiKit.box(Color(1, 1, 1, 0.16 if not _hovering else 0.35), 18), r)
-		var dash := Color(1, 1, 1, 0.5)
-		var corners := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
-		for k in 4:
-			var a: Vector2 = corners[k]
-			var b: Vector2 = corners[(k + 1) % 4]
-			var steps := 6
-			for s in steps:
-				if s % 2 == 0:
-					draw_line(a.lerp(b, float(s) / steps), a.lerp(b, float(s + 1) / steps), dash, 2.0, true)
+		# A free spot: Mr.Salmi's dashed card with its plus
+		var free := StyleBoxTexture.new()
+		free.texture = FREE_ART
+		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			free.set_texture_margin(side, 34)
+		free.modulate_color = Color(1, 1, 1, 0.85 if not _hovering else 1.0)
+		draw_style_box(free, r)
+		var plus_side := minf(r.size.x, r.size.y) * 0.3
+		draw_texture_rect(PLUS_ART, Rect2(r.get_center() - Vector2(plus_side, plus_side) / 2.0, Vector2(plus_side, plus_side)), false)
 		return
-	if true:
-		# The reference's light card, gold-edged while hovered
-		var st := StyleBoxFlat.new()
-		st.bg_color = Color("fffaf0")
-		st.set_corner_radius_all(16)
-		st.set_border_width_all(6)   # a honey-wood edge: there, but thinner than the old wooden card
-		st.border_color = Color("b47c43") if not _hovering else UiKit.SUN
-		st.shadow_color = Color(0.3, 0.15, 0.0, 0.25)
-		st.shadow_size = 4
-		st.shadow_offset = Vector2(0, 3)
-		if _state == "done":
-			# A dish is ready: a warm gold glow round the card, as in the reference
-			var glow_pulse := 0.5 + 0.5 * sin(_time * 4.0)
-			st.border_color = Color("f5c242")
-			st.shadow_color = Color(1.0, 0.82, 0.25, 0.55 + 0.3 * glow_pulse)
-			st.shadow_size = 18
-			st.shadow_offset = Vector2.ZERO
-		draw_style_box(st, r)
-	elif _card_art:
-		# Mr.Salmi's wooden station card; the glowing one while hovered or done
-		var st := StyleBoxTexture.new()
-		st.texture = _card_glow if (_hovering or _state == "done") and _card_glow else _card_art
-		st.texture_margin_left = 54
-		st.texture_margin_right = 54
-		st.texture_margin_top = 54
-		st.texture_margin_bottom = 54
-		draw_style_box(st, Rect2(Vector2(-4, -4), size + Vector2(8, 8)))
-	else:
-		draw_style_box(UiKit.box(Color(1, 0.97, 0.88, 0.9 if not _hovering else 1.0), 18, 0, 3,
-				Color("c98a4b") if not _hovering else UiKit.SUN), r)
+	# A soft shadow under the card; a warm gold glow while a dish is ready or something hovers over it
+	var under := StyleBoxFlat.new()
+	under.bg_color = Color(0, 0, 0, 0)
+	under.set_corner_radius_all(16)
+	under.shadow_color = Color(0.3, 0.15, 0.0, 0.25)
+	under.shadow_size = 4
+	under.shadow_offset = Vector2(0, 3)
+	if _state == "done" or _hovering:
+		var glow_pulse := 0.5 + 0.5 * sin(_time * 4.0)
+		under.shadow_color = Color(1.0, 0.82, 0.25, 0.55 + 0.3 * glow_pulse)
+		under.shadow_size = 18
+		under.shadow_offset = Vector2.ZERO
+	draw_style_box(under, r.grow(-4))
+	# Mr.Salmi's station card: cream parchment in a thin honey-wood frame
+	var st := StyleBoxTexture.new()
+	st.texture = CARD_ART
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		st.set_texture_margin(side, 22)
+	draw_style_box(st, r)
 	if _state == "running":
 		var m := machine()
 		var total := float(GameData.recipe_seconds(m["recipe"], int(m["level"])))

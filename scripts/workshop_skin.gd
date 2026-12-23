@@ -300,7 +300,19 @@ static func stat_pill(items: Array) -> Control:
 
 ## The card behind one stall or the build card: light cream with rounded
 ## corners and a soft shadow; a gold edge and glow when it's ready.
-static func row_style(ready := false) -> StyleBoxFlat:
+static func row_style(ready := false) -> StyleBox:
+	if not ready and ResourceLoader.exists("res://assets/ui/v2/paper_card.png"):
+		# Mr.Salmi's paper texture in place of the plain white (Dec 23)
+		var paper := StyleBoxTexture.new()
+		paper.texture = load("res://assets/ui/v2/paper_card.png")
+		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			paper.set_texture_margin(side, 40)
+			paper.set_expand_margin(side, 8)   # the soft shadow baked round the card
+		paper.content_margin_left = 30
+		paper.content_margin_right = 30
+		paper.content_margin_top = 24
+		paper.content_margin_bottom = 24
+		return paper
 	var st := StyleBoxFlat.new()
 	st.bg_color = CARD_BG
 	st.set_corner_radius_all(28)

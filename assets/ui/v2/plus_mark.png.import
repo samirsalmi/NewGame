@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cnqx2hfbifwr2"
-path="res://.godot/imported/order_star.png-8057904ecc9c372be17aa81467a29c8f.ctex"
+uid="uid://n6rh3np4gkfs"
+path="res://.godot/imported/plus_mark.png-1044747eb6bc368c3833b29844989431.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/workshop/order_star.png"
-dest_files=["res://.godot/imported/order_star.png-8057904ecc9c372be17aa81467a29c8f.ctex"]
+source_file="res://assets/ui/v2/plus_mark.png"
+dest_files=["res://.godot/imported/plus_mark.png-1044747eb6bc368c3833b29844989431.ctex"]
 
 [params]
 

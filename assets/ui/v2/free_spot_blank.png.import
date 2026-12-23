@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cepy77aparm6s"
-path="res://.godot/imported/station_card_glow.png-ba82945d2a54286972c4e7a3df6ee8ff.ctex"
+uid="uid://cilqthkiymlcq"
+path="res://.godot/imported/free_spot_blank.png-9c92178afb142d09747bdee25e69cb75.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/workshop/station_card_glow.png"
-dest_files=["res://.godot/imported/station_card_glow.png-ba82945d2a54286972c4e7a3df6ee8ff.ctex"]
+source_file="res://assets/ui/v2/free_spot_blank.png"
+dest_files=["res://.godot/imported/free_spot_blank.png-9c92178afb142d09747bdee25e69cb75.ctex"]
 
 [params]
 

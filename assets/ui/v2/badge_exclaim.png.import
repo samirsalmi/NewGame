@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://rq2dh3u6726h"
-path="res://.godot/imported/disc_info.png-8f7e78f91a02cb188af48293870b8fdf.ctex"
+uid="uid://b4tllb8v4m4p3"
+path="res://.godot/imported/badge_exclaim.png-44499a921f8c7c3b878e51f1e9e95683.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/workshop/disc_info.png"
-dest_files=["res://.godot/imported/disc_info.png-8f7e78f91a02cb188af48293870b8fdf.ctex"]
+source_file="res://assets/ui/v2/badge_exclaim.png"
+dest_files=["res://.godot/imported/badge_exclaim.png-44499a921f8c7c3b878e51f1e9e95683.ctex"]
 
 [params]
 

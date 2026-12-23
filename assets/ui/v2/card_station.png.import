@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cdo6vuaptm14t"
-path="res://.godot/imported/dock_glow.png-86e5c6f4b3b6a96a11dfbb3557b65efd.ctex"
+uid="uid://b2aifhybfnxmh"
+path="res://.godot/imported/card_station.png-ff868599a4a6f6d745442b6a94215cc2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/ref/dock_glow.png"
-dest_files=["res://.godot/imported/dock_glow.png-86e5c6f4b3b6a96a11dfbb3557b65efd.ctex"]
+source_file="res://assets/ui/v2/card_station.png"
+dest_files=["res://.godot/imported/card_station.png-ff868599a4a6f6d745442b6a94215cc2.ctex"]
 
 [params]
 

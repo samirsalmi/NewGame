@@ -41,26 +41,12 @@ func setup(stall_uid: int) -> void:
 	custom_minimum_size = Vector2(236, 288)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	add_theme_stylebox_override("panel", UiKit.art_box("panel", 12, 10))
-	var card_art := "res://assets/ui/workshop/station_card.png"
-	var thin := StyleBoxFlat.new()   # the reference's light card: cream, a thin warm-brown edge
-	thin.bg_color = Color("fffaf0")
-	thin.set_corner_radius_all(18)
-	thin.set_border_width_all(6)   # a honey-wood edge: there, but thinner than the old wooden card
-	thin.border_color = Color("b47c43")
-	thin.shadow_color = Color(0.3, 0.15, 0.0, 0.25)
-	thin.shadow_size = 5
-	thin.shadow_offset = Vector2(0, 3)
+	var thin := StyleBoxTexture.new()   # Mr.Salmi's stall card: cream parchment in a thin honey-wood frame (Dec 23)
+	thin.texture = load("res://assets/ui/v2/card_stall.png")
 	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-		thin.set_content_margin(side, 10)
+		thin.set_texture_margin(side, 22)
+		thin.set_content_margin(side, 12)
 	add_theme_stylebox_override("panel", thin)
-	if false:
-		# The same wooden card as the stations beside it (Mr.Salmi's restyle)
-		var card := StyleBoxTexture.new()
-		card.texture = load(card_art)
-		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-			card.set_texture_margin(side, 54)
-			card.set_content_margin(side, 16)
-		add_theme_stylebox_override("panel", card)
 
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 2)

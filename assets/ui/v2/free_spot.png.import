@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c1yvvyt3e0p36"
-path="res://.godot/imported/station_bowl.png-75de93b2a557b58a1ac526fbb8150268.ctex"
+uid="uid://dms2fbr83paxo"
+path="res://.godot/imported/free_spot.png-d3feed5d624667549581a7eeb3ac5d0b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/ref/station_bowl.png"
-dest_files=["res://.godot/imported/station_bowl.png-75de93b2a557b58a1ac526fbb8150268.ctex"]
+source_file="res://assets/ui/v2/free_spot.png"
+dest_files=["res://.godot/imported/free_spot.png-d3feed5d624667549581a7eeb3ac5d0b.ctex"]
 
 [params]
 

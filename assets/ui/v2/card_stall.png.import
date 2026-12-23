@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://32loy8na66wk"
-path="res://.godot/imported/card_small.png-e9c57b899672f5d283fca133841bfdc0.ctex"
+uid="uid://n0cq2l2a70no"
+path="res://.godot/imported/card_stall.png-866885760579a62ab1a05c8108c57c57.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/ref/card_small.png"
-dest_files=["res://.godot/imported/card_small.png-e9c57b899672f5d283fca133841bfdc0.ctex"]
+source_file="res://assets/ui/v2/card_stall.png"
+dest_files=["res://.godot/imported/card_stall.png-866885760579a62ab1a05c8108c57c57.ctex"]
 
 [params]
 

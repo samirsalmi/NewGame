@@ -42,17 +42,15 @@ func _init() -> void:
 	add_child(_text)
 
 
+const BADGE_ART := preload("res://assets/ui/v2/badge_exclaim.png")
 var _discs: Array = []         # the wooden "!" discs at the bar's ends (Mr.Salmi's reference art)
 var _hand: TextureRect
 
 
 func _make_discs() -> void:
-	var disc_art := "res://assets/ui/ref/disc_blank.png"
-	if not ResourceLoader.exists(disc_art):
-		return
 	for k in 2:
 		var disc := TextureRect.new()
-		disc.texture = load(disc_art)
+		disc.texture = BADGE_ART
 		disc.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		disc.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -102,6 +100,11 @@ func _place() -> void:
 		for d in _discs:
 			d.texture = null
 			d.size = Vector2(80, 80) * k
+		# Mr.Salmi's round wooden "!" badge on the left end; its own "!" replaces the label
+		_discs[0].texture = BADGE_ART
+		_discs[0].size = Vector2(92, 92) * k
+		for child in _discs[0].get_children():
+			child.visible = false
 		_discs[0].position = Vector2(46.0 * k, mid) - _discs[0].size / 2.0
 		_discs[1].position = Vector2(size.x - 46.0 * k, mid) - _discs[1].size / 2.0
 		_discs[1].visible = false   # only the left "!" stays (Mr.Salmi, Dec 23)
