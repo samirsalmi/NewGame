@@ -20,6 +20,9 @@ const BROWN := Color("4a2c1a")
 const GREEN := Color("4caf3a")
 ## Dock art for a machine, when there is some, instead of its sheet picture.
 const DOCK_ART := {"cutting_board": "station_board"}
+## Mr.Salmi's station pictures from the reference sheets, where there is one
+const REF_ART := {"cutting_board": "res://assets/ui/ref/station_board.png", "salad_bowl": "res://assets/ui/ref/station_bowl.png",
+		"stove": "res://assets/ui/ref/station_stove_pot.png"}
 
 var slot := 0
 var uid := -1                  # the machine in this slot, or -1
@@ -60,6 +63,7 @@ func _init() -> void:
 	_result.material = Juice.shine_material()
 	add_child(_result)
 	_level = Picto.level_shield("1", 48.0)
+	_rosette(_level)
 	add_child(_level)
 	_play = Control.new()   # a round green button with a white play triangle
 	_play.size = Vector2(66, 66)
@@ -135,6 +139,8 @@ func refresh() -> void:
 	if state != "":
 		var kind: String = m["kind"]
 		_picture.texture = Juice.texture(DOCK_ART[kind]) if DOCK_ART.has(kind) else GameData.texture(kind)
+		if REF_ART.has(kind) and ResourceLoader.exists(REF_ART[kind]):
+			_picture.texture = load(REF_ART[kind])
 		_picture.modulate = Color(0.8, 0.8, 0.8) if state == "running" else Color.WHITE
 		_level.get_child(0).text = str(int(m["level"]))
 		if state == "done":
@@ -320,3 +326,16 @@ func _drop_data(_at_position: Vector2, data: Variant) -> void:
 		GameState.machine_drop(uid, int(data["index"]))
 	else:
 		GameState.move_machine(int(data["uid"]), slot)
+
+
+## Swaps the blue shield for Mr.Salmi's blue rosette, keeping its number.
+static func _rosette(shield: Control) -> void:
+	var art := "res://assets/ui/ref/rosette_blue.png"
+	if not ResourceLoader.exists(art) or not shield is TextureRect:
+		return
+	shield.texture = load(art)
+	shield.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	shield.size = Vector2(shield.size.x * 1.1, shield.size.y * 1.15)
+	var number: Label = shield.get_child(0)
+	number.offset_bottom = -shield.size.y * 0.3
+	number.add_theme_color_override("font_outline_color", Color("1d4f80"))

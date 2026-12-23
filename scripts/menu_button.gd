@@ -18,7 +18,8 @@ func _init() -> void:
 func _draw() -> void:
 	# The generated honey-wood button, keeping its shape; it sinks while pressed.
 	if _art == null:
-		_art = load("res://assets/ui/juice/button_menu.png")
+		var ref := "res://assets/ui/ref/menu_button.png"
+		_art = load(ref) if ResourceLoader.exists(ref) else load("res://assets/ui/juice/button_menu.png")
 	var tex_size := _art.get_size()
 	var fit := minf(size.x / tex_size.x, size.y / tex_size.y)
 	var drawn := tex_size * fit

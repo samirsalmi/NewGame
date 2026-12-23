@@ -81,6 +81,19 @@ func _ready() -> void:
 		frame.content_margin_top = 20
 		frame.content_margin_bottom = 20
 		_card.add_theme_stylebox_override("panel", frame)
+	if ResourceLoader.exists("res://assets/ui/ref/order_card_ref.png"):
+		# The reference card: carved crest with the star built in
+		var ref := StyleBoxTexture.new()
+		ref.texture = load("res://assets/ui/ref/order_card_ref.png")
+		ref.texture_margin_left = 70
+		ref.texture_margin_right = 70
+		ref.texture_margin_top = 92
+		ref.texture_margin_bottom = 52
+		ref.content_margin_left = 22
+		ref.content_margin_right = 22
+		ref.content_margin_top = 26
+		ref.content_margin_bottom = 20
+		_card.add_theme_stylebox_override("panel", ref)
 	_body.add_child(_card)
 	if ResourceLoader.exists("res://assets/ui/workshop/bunting.png"):
 		var flags := TextureRect.new()
@@ -93,7 +106,7 @@ func _ready() -> void:
 		flags.anchor_right = 0.97
 		flags.offset_top = CARD_TOP + 8.0
 		flags.offset_bottom = CARD_TOP + 62.0
-	if ResourceLoader.exists("res://assets/ui/workshop/order_star.png"):
+	if ResourceLoader.exists("res://assets/ui/workshop/order_star.png") and not ResourceLoader.exists("res://assets/ui/ref/order_card_ref.png"):
 		var star := TextureRect.new()
 		star.texture = load("res://assets/ui/workshop/order_star.png")
 		star.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

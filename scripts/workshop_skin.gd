@@ -16,6 +16,7 @@ const CARD_BG := Color("fffcf5")
 const BLUE_TINT := Color(0.62, 0.86, 1.25)   # turns the grey button art a calm sky blue
 
 static var _text_font: FontVariation
+const REGULAR_FONT := preload("res://assets/fonts/Fredoka-Regular.tres")
 
 
 static func text_font() -> FontVariation:
@@ -54,11 +55,19 @@ static func button(b: Button, colour := "green", font_size := 34, h := 30.0) -> 
 	if colour == "blue":
 		normal.modulate_color = BLUE_TINT
 		pressed.modulate_color = BLUE_TINT
+	var pill: String = {"green": "pill_green", "blue": "pill_blue", "wood": "pill_brown"}.get(colour, "")
+	if pill != "" and ResourceLoader.exists(REF + pill + ".png"):
+		# The reference's gold-rimmed pills
+		normal = _ref_pill(pill, h, 1.0)
+		pressed = _ref_pill(pill, h, 0.9)
 	pressed.content_margin_bottom = 14
 	var hover: StyleBoxTexture = normal.duplicate()
 	hover.modulate_color = Color(1.06, 1.06, 1.06)
 	var off := box("ws_button_grey", [62, 34, 62, 44], h, 10)
 	off.content_margin_bottom = 20
+	if pill != "" and ResourceLoader.exists(REF + pill + ".png"):
+		off = _ref_pill(pill, h, 0.7)
+		off.modulate_color = Color(0.72, 0.72, 0.72)
 	b.add_theme_stylebox_override("normal", normal)
 	b.add_theme_stylebox_override("hover", hover)
 	b.add_theme_stylebox_override("pressed", pressed)
@@ -76,13 +85,40 @@ static func button(b: Button, colour := "green", font_size := 34, h := 30.0) -> 
 	b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, 96)
 
 
+static func _ref_pill(name: String, h: float, shade: float) -> StyleBoxTexture:
+	var p := StyleBoxTexture.new()
+	p.texture = load(REF + name + ".png")
+	p.texture_margin_left = 56
+	p.texture_margin_right = 56
+	p.texture_margin_top = 40
+	p.texture_margin_bottom = 46
+	p.content_margin_left = h
+	p.content_margin_right = h
+	p.content_margin_top = 10
+	p.content_margin_bottom = 16
+	p.modulate_color = Color(shade, shade, shade)
+	return p
+
+
 ## A tab, each in its own colour with its icon: green Stalls, blue Stations,
 ## wooden Inventory. The open one is bright; the others are a little faded.
 static func tab(b: Button, id: String, on: bool) -> void:
 	var colour: String = {"stalls": "green", "machines": "blue", "inventory": "wood"}.get(id, "green")
-	button(b, colour, 32, 28)
-	b.custom_minimum_size = Vector2(220, 88)
-	add_icon(b, {"stalls": "leaf", "machines": "tools", "inventory": "crate"}.get(id, ""), 44.0)
+	button(b, colour, 38, 30)
+	b.custom_minimum_size = Vector2(250, 100)
+	var art := REF + "tab_%s.png" % {"stalls": "stalls", "machines": "stations", "inventory": "inventory"}.get(id, id)
+	if ResourceLoader.exists(art):
+		# The reference tab, its word and icon drawn in; the label stays for reading, unseen
+		var face := StyleBoxTexture.new()
+		face.texture = load(art)
+		for s in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+			b.add_theme_stylebox_override(s, face)
+		for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+			b.add_theme_color_override(c, Color(1, 1, 1, 0))
+		b.add_theme_constant_override("outline_size", 0)
+		b.custom_minimum_size = Vector2(250, 94)
+	else:
+		add_icon(b, {"stalls": "leaf", "machines": "tools", "inventory": "crate"}.get(id, ""), 52.0)
 	if not on:
 		b.modulate = Color(0.86, 0.86, 0.86, 0.92)
 
@@ -107,7 +143,15 @@ static func add_icon(b: Button, name: String, side := 48.0) -> void:
 
 ## A texture by name: the workshop's own pieces first, then the game's icons,
 ## or null when there is none yet (a piece still to be drawn).
+const REF := "res://assets/ui/ref/"
+## The reference sheets' piece for each of the workshop's icon names
+const REF_NAMES := {"lock": "lock_grey", "timer": "icon_timer", "stopwatch": "icon_timer", "coin": "icon_coin_ws",
+		"star": "icon_star_ws", "down_arrow": "icon_down", "arrow": "icon_arrow", "plus": "icon_plus"}
+
+
 static func find(name: String) -> Texture2D:
+	if REF_NAMES.has(name) and ResourceLoader.exists(REF + REF_NAMES[name] + ".png"):
+		return load(REF + REF_NAMES[name] + ".png") as Texture2D
 	for path in [DIR + name + ".png", "res://assets/ui/icon_%s.png" % name, "res://assets/ui/juice/icon_%s.png" % name]:
 		if ResourceLoader.exists(path):
 			return load(path) as Texture2D
@@ -149,7 +193,7 @@ static func section(words: String, children: Array) -> Control:
 
 ## A section heading: capitals between a line and a leaf on each side.
 static func heading(text: String) -> Control:
-	var label := title(text.to_upper(), 36, INK)
+	var label := title(text.to_upper(), 44, INK)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	if ResourceLoader.exists(DIR + "section_line_left.png"):
@@ -205,7 +249,7 @@ static func tag(words: String) -> Control:
 	st.content_margin_bottom = 6
 	p.add_theme_stylebox_override("panel", st)
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var l := text(words, 26)
+	var l := text(words, 33, Color("8a7a6a"), true)
 	l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	p.add_child(l)
 	return p
@@ -247,7 +291,7 @@ static func stat_pill(items: Array) -> Control:
 			var g := GlyphScript.new(name, 34.0, SOFT_INK)
 			g.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			row.add_child(g)
-		var l := text(str(items[k][1]), 26)
+		var l := text(str(items[k][1]), 34, Color("6b5a4a"), true)
 		l.autowrap_mode = TextServer.AUTOWRAP_OFF
 		row.add_child(l)
 	p.add_child(row)
@@ -289,11 +333,11 @@ static func title(text: String, size := 34, colour := INK) -> Label:
 	return l
 
 
-static func text(words: String, size := 28, colour := SOFT_INK) -> Label:
+static func text(words: String, size := 28, colour := SOFT_INK, regular := false) -> Label:
 	var l := Label.new()
 	l.text = words
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_font_override("font", text_font())
+	l.add_theme_font_override("font", REGULAR_FONT if regular else text_font())
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", colour)
 	return l
@@ -330,6 +374,19 @@ static func level_badge(lv: int, side := 56.0) -> Control:
 ## The workshop's title plaque: the user's art when it's there, a honey-wood
 ## plate with a gold rim until then.
 static func plaque() -> StyleBox:
+	if ResourceLoader.exists(REF + "plaque_blank.png"):
+		# The reference ribbon plaque with leaves
+		var p := StyleBoxTexture.new()
+		p.texture = load(REF + "plaque_blank.png")
+		p.texture_margin_left = 230
+		p.texture_margin_right = 230
+		p.texture_margin_top = 70
+		p.texture_margin_bottom = 120
+		p.content_margin_left = 200
+		p.content_margin_right = 200
+		p.content_margin_top = 44
+		p.content_margin_bottom = 96
+		return p
 	if ResourceLoader.exists(DIR + "workshop_plaque.png"):
 		var b := box("workshop_plaque", [190, 70, 190, 70], 190, 0)
 		b.content_margin_top = 62

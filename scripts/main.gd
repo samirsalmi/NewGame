@@ -32,6 +32,7 @@ const INK := Color("1f3a56")
 const BROWN := Color("4a2c1a")       # the dark brown outline and text of the glossy look
 const HONEY := Color("c98a4b")
 const CREAM := Color("fff4dc")
+const REF := "res://assets/ui/ref/"   # pieces cut from Mr.Salmi's reference sheets (Dec 23)
 const PILL_HEIGHT := 104.0           # the pill art's own height
 const PILL_KNOB := Vector2(51, 50)   # centre of the round knob at the pill art's left end
 const PILL_ICON := 80.0
@@ -225,6 +226,24 @@ func _build_top_bar() -> Control:
 	_xp_bar.offset_right = -12
 	_xp_bar.offset_top = -22
 	_xp_bar.offset_bottom = 22
+	if ResourceLoader.exists(REF + "xp_track.png"):
+		var track := StyleBoxTexture.new()
+		track.texture = load(REF + "xp_track.png")
+		track.texture_margin_left = 40
+		track.texture_margin_right = 40
+		track.texture_margin_top = 30
+		track.texture_margin_bottom = 30
+		var fill := StyleBoxTexture.new()
+		fill.texture = load(REF + "xp_fill.png")
+		fill.texture_margin_left = 26
+		fill.texture_margin_right = 26
+		fill.texture_margin_top = 20
+		fill.texture_margin_bottom = 20
+		fill.expand_margin_top = -7
+		fill.expand_margin_bottom = -7
+		fill.expand_margin_left = -6
+		_xp_bar.add_theme_stylebox_override("background", track)
+		_xp_bar.add_theme_stylebox_override("fill", fill)
 	_xp_text = UiKit.label("", 22, Color.WHITE, true)
 	_xp_text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_xp_text.offset_left = 80   # centred in the part the badge doesn't cover
@@ -317,7 +336,14 @@ func _resource_pill(kind: String, with_plus := true) -> Button:
 	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for state in ["normal", "hover", "pressed", "hover_pressed"]:
 		var face := Juice.box("pill", 0, 0)
-		face.content_margin_left = 96
+		if ResourceLoader.exists(REF + "res_pill.png"):
+			# Mr.Salmi's cream pill with a wooden socket for the icon
+			face.texture = load(REF + "res_pill.png")
+			face.texture_margin_left = 104
+			face.texture_margin_right = 50
+			face.texture_margin_top = 30
+			face.texture_margin_bottom = 30
+		face.content_margin_left = 110 if ResourceLoader.exists(REF + "res_pill.png") else 96
 		face.content_margin_right = 46 if with_plus else 26
 		face.content_margin_top = 4
 		face.content_margin_bottom = 10
@@ -330,9 +356,20 @@ func _resource_pill(kind: String, with_plus := true) -> Button:
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		pill.add_theme_color_override(state, BROWN)
 	pill.add_theme_constant_override("outline_size", 0)
-	var icon := GlyphScript.new(kind, PILL_ICON)
-	icon.position = PILL_KNOB - icon.size / 2.0
-	pill.add_child(icon)
+	var icon_art: String = {"coin": "icon_coin_star", "energy": "icon_bolt", "bolt": "icon_gem_coin"}.get(kind, "")
+	if ResourceLoader.exists(REF + icon_art + ".png"):
+		var art := TextureRect.new()
+		art.texture = load(REF + icon_art + ".png")
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		art.size = Vector2(PILL_ICON, PILL_ICON) * 1.02
+		art.position = PILL_KNOB - art.size / 2.0
+		pill.add_child(art)
+	else:
+		var icon := GlyphScript.new(kind, PILL_ICON)
+		icon.position = PILL_KNOB - icon.size / 2.0
+		pill.add_child(icon)
 	var plus := Control.new()
 	plus.size = Vector2(40, 40)
 	plus.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -345,6 +382,16 @@ func _resource_pill(kind: String, with_plus := true) -> Button:
 		plus.draw_line(c - Vector2(10, 0), c + Vector2(10, 0), Color.WHITE, 6.0, true)
 		plus.draw_line(c - Vector2(0, 10), c + Vector2(0, 10), Color.WHITE, 6.0, true))
 	plus.visible = with_plus
+	if ResourceLoader.exists(REF + "plus_button.png"):
+		plus.draw.disconnect(plus.draw.get_connections()[0]["callable"])
+		var plus_art := TextureRect.new()
+		plus_art.texture = load(REF + "plus_button.png")
+		plus_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		plus_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		plus_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		plus_art.position = Vector2(-4, -4)
+		plus_art.size = Vector2(48, 48)
+		plus.add_child(plus_art)
 	pill.add_child(plus)
 	pill.resized.connect(func():
 		plus.position = Vector2(pill.size.x - 46, PILL_KNOB.y - 20))
@@ -653,6 +700,26 @@ func _build_board() -> Control:
 	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
 		frame_style.set_content_margin(side, 14)
 	frame.add_theme_stylebox_override("panel", frame_style)
+	if ResourceLoader.exists(REF + "board_frame_wood.png"):
+		var wood := StyleBoxTexture.new()
+		wood.texture = load(REF + "board_frame_wood.png")
+		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			wood.set_texture_margin(side, 34)
+			wood.set_content_margin(side, 18)
+		wood.draw_center = false
+		var both := frame_style.duplicate()
+		both.set_border_width_all(0)
+		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			both.set_content_margin(side, 14)
+		frame.add_theme_stylebox_override("panel", both)
+		var edge := Panel.new()
+		edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		edge.add_theme_stylebox_override("panel", wood)
+		edge.z_index = 1
+		frame.add_child(edge)
+		frame.resized.connect(func():
+			edge.position = Vector2(-22, -22)
+			edge.size = frame.size + Vector2(44, 44))
 	centre.add_child(frame)
 	var grid := GridContainer.new()
 	grid.columns = GameState.columns()
@@ -723,6 +790,22 @@ func _build_dock() -> Control:
 	_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right.add_child(_grid)
 	right.add_child(_build_side_buttons())
+	if ResourceLoader.exists(REF + "shelf.png"):
+		# The stations stand on Mr.Salmi's carved wooden shelf
+		var holder := Control.new()
+		holder.custom_minimum_size = Vector2(0, DOCK_HEIGHT)
+		var shelf := TextureRect.new()
+		shelf.texture = load(REF + "shelf.png")
+		shelf.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		shelf.stretch_mode = TextureRect.STRETCH_SCALE
+		shelf.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.add_child(shelf)
+		dock.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		holder.add_child(dock)
+		holder.resized.connect(func():
+			shelf.position = Vector2(_stall_dock.size.x - 6.0, _grid.position.y + _grid.size.y * 0.42)
+			shelf.size = Vector2(holder.size.x - _stall_dock.size.x + 12.0, _grid.size.y * 0.72))
+		return holder
 	return dock
 
 
@@ -797,7 +880,13 @@ func _refresh_rewards_button() -> void:
 
 
 ## A big square button under the stations, with its picture in the middle.
+const REF_DOCK := {"organize_basket": "dock_basket", "button_market": "dock_market",
+		"button_workshop": "dock_tools", "fun/task_board": "dock_trophy"}
+
+
 func _square_button(art: String, on_press: Callable) -> Button:
+	if REF_DOCK.has(art) and ResourceLoader.exists(REF + REF_DOCK[art] + ".png"):
+		return _ref_square_button(REF + REF_DOCK[art] + ".png", on_press)
 	var button := Button.new()
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.custom_minimum_size = Vector2(0, SQUARE_BUTTON)
@@ -809,6 +898,28 @@ func _square_button(art: String, on_press: Callable) -> Button:
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(pic)
 	button.resized.connect(func(): pic.position = (button.size - pic.size) / 2.0)
+	button.pressed.connect(func():
+		button.pivot_offset = button.size / 2.0
+		button.scale = Vector2(0.9, 0.9)
+		button.create_tween().tween_property(button, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK)
+		on_press.call())
+	return button
+
+
+## A square under the stations drawn whole from Mr.Salmi's framed icon art.
+func _ref_square_button(path: String, on_press: Callable) -> Button:
+	var button := Button.new()
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.custom_minimum_size = Vector2(0, SQUARE_BUTTON)
+	for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	var pic := TextureRect.new()
+	pic.texture = load(path)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	button.add_child(pic)
 	button.pressed.connect(func():
 		button.pivot_offset = button.size / 2.0
 		button.scale = Vector2(0.9, 0.9)
@@ -935,12 +1046,33 @@ func _select(index: int) -> void:
 		_info.show_item("")
 
 
+## 1816 as "1,816", as in the reference top bar.
+static func _grouped(n: int) -> String:
+	var digits := str(absi(n))
+	var out := ""
+	while digits.length() > 3:
+		out = "," + digits.substr(digits.length() - 3) + out
+		digits = digits.substr(0, digits.length() - 3)
+	return ("-" if n < 0 else "") + digits + out
+
+
 func _refresh_top_bar() -> void:
 	_level_number.text = str(GameState.level)
 	# Two digits fit the shield's face at full size; three get a little smaller
 	_level_number.add_theme_font_size_override("font_size", 42 if GameState.level < 100 else 34)
 	_level_number.visible = not GameState.at_max_level()   # the max-level crest shows without a number
 	_refresh_level_badge()
+	if ResourceLoader.exists(REF + "level_shield_wood.png"):
+		# Mr.Salmi's wooden shield with leaves, the same at every level
+		_level_badge.texture = load(REF + "level_shield_wood.png")
+		_level_badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_level_badge.size = BADGE_SIZE * 1.55
+		_level_badge.position = (BADGE_SIZE - _level_badge.size) / 2.0 + Vector2(0, 2)
+		for child in _badge_holder.get_children():
+			if child is TextureRect and child != _level_badge:
+				child.visible = false   # the shield art has its own leaves
+		_level_number.visible = true
+		_level_number.add_theme_color_override("font_outline_color", Color("5a3214"))
 	if GameState.at_max_level():
 		_xp_text.text = "MAX"
 		_xp_bar.max_value = 1
@@ -950,7 +1082,7 @@ func _refresh_top_bar() -> void:
 		_xp_bar.max_value = GameState.xp_needed()
 	if not GameState.at_max_level():
 		_xp_bar.value = GameState.xp
-	_coins_button.text = str(GameState.coins)
+	_coins_button.text = _grouped(GameState.coins)
 	var text := str(GameState.energy)
 	if GameState.energy < GameState.energy_cap():
 		var wait := GameState.seconds_to_next_energy()
@@ -1241,6 +1373,11 @@ func _open_panel(title: String, body: Control) -> void:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(PANEL_WIDTH, 0)
 	var frame := Juice.box("panel_frame", 100, 50)
+	if ResourceLoader.exists(REF + "window_frame.png"):
+		# Mr.Salmi's wooden window with gold corners and leaves
+		frame.texture = load(REF + "window_frame.png")
+		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			frame.set_texture_margin(side, 124)
 	frame.content_margin_left = 100    # inside the cream, clear of the wood
 	frame.content_margin_right = 100
 	frame.content_margin_top = 112       # room under the title ribbon
@@ -1251,7 +1388,7 @@ func _open_panel(title: String, body: Control) -> void:
 	holder.add_child(panel)
 	# Red clips on the middle of each side, when the panel is tall enough
 	var clips: Array = []
-	for flip in [false, true]:
+	for flip in ([] if ResourceLoader.exists(REF + "window_frame.png") else [false, true]):   # the reference frame has no clips
 		var clip := Juice.picture("panel_clip", CLIP_SIZE)
 		clip.flip_h = flip
 		holder.add_child(clip)
@@ -1287,7 +1424,7 @@ func _open_panel(title: String, body: Control) -> void:
 	holder.add_child(ribbon)
 
 	var close := TextureButton.new()
-	close.texture_normal = Juice.texture("button_close")
+	close.texture_normal = load(REF + "close_red.png") if ResourceLoader.exists(REF + "close_red.png") else Juice.texture("button_close")
 	close.ignore_texture_size = true
 	close.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
 	close.size = Vector2(CLOSE_SIDE, CLOSE_SIDE)
@@ -2371,17 +2508,19 @@ func _workshop_stalls(body: VBoxContainer) -> void:
 	for piece in ["planks", "+", "planks", ">", "frame", "+", "frame", ">", "stall"]:
 		if piece == ">":
 			# A drawn arrow: the web build has no arrow character in its fonts
-			var arrow := GlyphScript.new("arrow", 40.0, WSkin.INK)
+			var arrow: Control = WSkin.icon("arrow", 40.0) if WSkin.find("arrow") else GlyphScript.new("arrow", 40.0, WSkin.INK)
 			arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			recipe.add_child(arrow)
+		elif piece == "+" and WSkin.find("plus"):
+			recipe.add_child(WSkin.icon("plus", 40.0))
 		elif piece == "+":
 			var sign := WSkin.title("+", 40, WSkin.INK)
 			sign.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			recipe.add_child(sign)
 		else:
-			recipe.add_child(WSkin.icon(piece, 66.0))
+			recipe.add_child(WSkin.icon(piece, 84.0))
 	build_box.add_child(recipe)
-	var have := WSkin.text("Own: %d Planks • %d Frames" % [planks, frames], 28)
+	var have := WSkin.text("Own: %d Planks • %d Frames" % [planks, frames], 35, Color("8a7a6a"), true)
 	have.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	build_box.add_child(have)
 	var build_buttons := HBoxContainer.new()
@@ -2457,21 +2596,22 @@ func _stall_card(kind: String) -> Control:
 	row.add_theme_constant_override("separation", 14)
 	# The stall with its best level on a medal
 	var pic := Control.new()
-	pic.custom_minimum_size = Vector2(104, 96)
+	pic.custom_minimum_size = Vector2(128, 116)
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pic.add_child(Picto.make("stall:" + kind, 92.0, BROWN))
-	var medal := _level_ribbon(top_lv, 52.0)
-	medal.position = Vector2(58, 42)
+	pic.add_child(Picto.make("stall:" + kind, 112.0, BROWN))
+	var medal := _level_ribbon(top_lv, 60.0)
+	medal.position = Vector2(70, 52)
 	pic.add_child(medal)
 	row.add_child(pic)
 	var name_box := VBoxContainer.new()
 	name_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	name_box.add_theme_constant_override("separation", 2)
-	var title := WSkin.title(str(GameData.shops[kind]["name"]).capitalize(), 36)
+	var title := WSkin.title(str(GameData.shops[kind]["name"]).capitalize(), 48, Color("4a2c1a"))
+	title.add_theme_font_override("font", WSkin.text_font())
 	name_box.add_child(title)
-	if keys.size() > 1 or levels[top_lv] > 1:
-		# More than one stall of this kind: how many at each level
+	if false:
+		# (the reference shows no count line under the name)
 		var counts: Array = []
 		for lv in keys:
 			counts.append("Lv. %d x%d" % [lv, levels[lv]])
@@ -2484,7 +2624,8 @@ func _stall_card(kind: String) -> Control:
 			_rebuild_workshop(), "Upgrade", "green", "upgrade")
 		button.name = "Upgrade_" + kind
 		row.add_child(button)
-		var to := WSkin.title("Lv. %d" % (upgrade_lv + 1), 32)
+		var to := WSkin.title("Lv. %d" % (upgrade_lv + 1), 40, Color("4a2c1a"))
+		to.add_theme_font_override("font", WSkin.text_font())
 		to.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row.add_child(to)
 	elif locked_lv > 0:
@@ -2507,7 +2648,7 @@ func _stall_card(kind: String) -> Control:
 		var down := Button.new()
 		down.name = "LevelDown_" + kind
 		down.text = "Downgrade to Lv. %d" % (top_lv - 1)
-		var down_arrow := GlyphScript.new("down", 30.0, WSkin.SOFT_INK)
+		var down_arrow: Control = WSkin.icon("down_arrow", 30.0) if WSkin.find("down_arrow") else GlyphScript.new("down", 30.0, WSkin.SOFT_INK)
 		down_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		down.add_child(down_arrow)
 		down.add_theme_constant_override("h_separation", 0)
@@ -2517,10 +2658,11 @@ func _stall_card(kind: String) -> Control:
 			down.add_theme_stylebox_override(st, flat)
 		down.resized.connect(func(): down_arrow.position = Vector2(4, (down.size.y - 30.0) / 2.0))
 		down.flat = true
-		down.add_theme_font_override("font", WSkin.text_font())
-		down.add_theme_font_size_override("font_size", 27)
+		down.add_theme_font_override("font", WSkin.REGULAR_FONT)
+		down.add_theme_font_size_override("font_size", 34)
+		down.add_theme_constant_override("outline_size", 0)
 		for st in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-			down.add_theme_color_override(st, WSkin.SOFT_INK)
+			down.add_theme_color_override(st, Color("8a7a6a"))
 		down.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		down.pressed.connect(func(): _confirm_level_down(int(one["uid"])))
 		box.add_child(down)
@@ -2694,7 +2836,8 @@ func _merge_button(on_press: Callable, text := "Merge") -> Button:
 func _ws_button(on_press: Callable, text: String, colour := "green", icon := "") -> Button:
 	var button := Button.new()
 	button.text = text
-	WSkin.button(button, colour, 34, 34)
+	WSkin.button(button, colour, 42, 36)
+	button.custom_minimum_size.y = 110
 	if icon != "":
 		WSkin.add_icon(button, icon)
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER

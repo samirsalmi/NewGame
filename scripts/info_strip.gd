@@ -42,7 +42,44 @@ func _init() -> void:
 	add_child(_text)
 
 
+var _discs: Array = []         # the wooden "!" discs at the bar's ends (Mr.Salmi's reference art)
+var _hand: TextureRect
+
+
+func _make_discs() -> void:
+	var disc_art := "res://assets/ui/ref/disc_blank.png"
+	if not ResourceLoader.exists(disc_art):
+		return
+	for k in 2:
+		var disc := TextureRect.new()
+		disc.texture = load(disc_art)
+		disc.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		disc.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		disc.size = Vector2(92, 92)
+		var mark := UiKit.label("!", 52, Color("fff3dc"))
+		mark.add_theme_font_override("font", UiKit.FONT_BOLD)
+		mark.add_theme_color_override("font_outline_color", Color("6e3d17"))
+		mark.add_theme_constant_override("outline_size", 8)
+		mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		mark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		disc.add_child(mark)
+		add_child(disc)
+		_discs.append(disc)
+	var hand_art := "res://assets/ui/ref/hand_point.png"
+	if ResourceLoader.exists(hand_art):
+		_hand = TextureRect.new()
+		_hand.texture = load(hand_art)
+		_hand.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_hand.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_hand.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_hand.size = Vector2(64, 70)
+		add_child(_hand)
+
+
 func _ready() -> void:
+	_make_discs()
 	resized.connect(_place)
 	show_item("")
 
@@ -57,6 +94,13 @@ func _place() -> void:
 	_picture.position = Vector2(band.position.x + 58, band.position.y - 8)
 	_picture.size = Vector2(band.size.y + 14, band.size.y + 14)
 	_text.visible = _id == ""
+	if not _discs.is_empty():
+		var mid := band.position.y + band.size.y / 2.0
+		_discs[0].position = Vector2(band.position.x + 22, mid) - _discs[0].size / 2.0
+		_discs[1].position = Vector2(band.end.x - 22, mid) - _discs[1].size / 2.0
+	if _hand:
+		_hand.visible = _id == ""
+		_hand.position = Vector2(band.end.x - 128, band.position.y + 34)
 	_text.position = Vector2(band.position.x + 72, band.position.y)
 	_text.size = Vector2(band.size.x - 144, band.size.y)
 	if _hint:
@@ -103,6 +147,9 @@ func show_item(id: String) -> void:
 ## user's tip_bar art from assets/ui/workshop/ when it's there.
 static func _bar_style() -> StyleBox:
 	var art := "res://assets/ui/workshop/tip_bar.png"
+	var ref_bar := "res://assets/ui/ref/tip_bar_ref.png"
+	if ResourceLoader.exists(ref_bar):
+		art = ref_bar
 	if ResourceLoader.exists(art):
 		var b := StyleBoxTexture.new()
 		b.texture = load(art)
@@ -125,13 +172,16 @@ static func _bar_style() -> StyleBox:
 func _draw() -> void:
 	var band := _band()
 	var art := "res://assets/ui/workshop/tip_bar.png"
+	var ref_bar := "res://assets/ui/ref/tip_bar_ref.png"
+	if ResourceLoader.exists(ref_bar):
+		art = ref_bar
 	if ResourceLoader.exists(art):
 		# The user's scroll banner, drawn in three parts so its rolled ends
 		# and leaves keep their shape while the middle stretches
 		var t: Texture2D = load(art)
-		var h := band.size.y + 70.0
+		var h := band.size.y + (34.0 if art == ref_bar else 70.0)
 		var k := h / float(t.get_height())
-		var cap := 250.0
+		var cap := 70.0 if art == ref_bar else 250.0
 		var top := band.position.y + band.size.y / 2.0 - h / 2.0 + 2.0
 		var left := 0.0
 		var right := size.x
@@ -141,13 +191,14 @@ func _draw() -> void:
 	else:
 		draw_style_box(_ribbon, Rect2(Vector2(band.position.x - 30, band.position.y - 4), Vector2(band.size.x + 60, band.size.y + 8)))
 	# a "!" on a round wooden disc at each end of the bar (decoration only)
-	for c in [Vector2(band.position.x + 22, band.position.y + band.size.y / 2.0),
-			Vector2(band.end.x - 22, band.position.y + band.size.y / 2.0)]:
-		draw_circle(c + Vector2(0, 4), 40, Color(0, 0, 0, 0.2))
-		draw_circle(c, 40, Color("c8925a"))
-		draw_circle(c, 33, Color("e3b47a"))
-		draw_arc(c, 40, 0, TAU, 40, Color("6e3d17"), 3.0, true)
-		draw_string(UiKit.FONT_BOLD, c + Vector2(-7, 16), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 46, Color.WHITE)
+	if _discs.is_empty():
+		for c in [Vector2(band.position.x + 22, band.position.y + band.size.y / 2.0),
+				Vector2(band.end.x - 22, band.position.y + band.size.y / 2.0)]:
+			draw_circle(c + Vector2(0, 4), 40, Color(0, 0, 0, 0.2))
+			draw_circle(c, 40, Color("c8925a"))
+			draw_circle(c, 33, Color("e3b47a"))
+			draw_arc(c, 40, 0, TAU, 40, Color("6e3d17"), 3.0, true)
+			draw_string(UiKit.FONT_BOLD, c + Vector2(-7, 16), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 46, Color.WHITE)
 
 
 func _gui_input(event: InputEvent) -> void:

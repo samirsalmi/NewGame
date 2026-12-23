@@ -3184,7 +3184,7 @@ func _find_button(node: Node, text: String) -> Button:
 
 func _find_close(node: Node) -> Control:
 	for child in node.get_children():
-		if child is TextureButton and child.texture_normal and child.texture_normal.resource_path.ends_with("button_close.png"):
+		if child is TextureButton and child.texture_normal and (child.texture_normal.resource_path.ends_with("button_close.png") or child.texture_normal.resource_path.ends_with("close_red.png")):
 			return child
 		var found := _find_close(child)
 		if found:

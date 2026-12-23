@@ -33,9 +33,14 @@ func _init() -> void:
 	# Warm stone and honey-wood tiles in a checker, and green garden ones with a padlock when locked.
 	_style_light = Juice.box("tile_stone")
 	_style_dark = Juice.box("tile_wood")
+	if ResourceLoader.exists("res://assets/ui/ref/tile_sand.png"):
+		_style_light.texture = load("res://assets/ui/ref/tile_sand.png")   # Mr.Salmi's sand tile
 	_style_locked = Juice.box("tile_grass")
 	_style_locked.modulate_color = Color(0.9, 0.95, 0.88)
-	if ResourceLoader.exists("res://assets/ui/workshop/tile_grass_leafy.png"):
+	if ResourceLoader.exists("res://assets/ui/ref/tile_grass_ref.png"):
+		_style_locked.texture = load("res://assets/ui/ref/tile_grass_ref.png")
+		_style_locked.modulate_color = Color.WHITE
+	elif ResourceLoader.exists("res://assets/ui/workshop/tile_grass_leafy.png"):
 		# Mr.Salmi's leafy garden tile
 		_style_locked.texture = load("res://assets/ui/workshop/tile_grass_leafy.png")
 		_style_locked.modulate_color = Color(0.86, 0.9, 0.74)   # the softer, deeper green of the reference

@@ -57,6 +57,8 @@ func setup(stall_uid: int) -> void:
 	add_child(stack)
 	_picture = TextureRect.new()
 	_picture.texture = GameData.texture(kind)
+	if kind == "vegetable_stall" and ResourceLoader.exists("res://assets/ui/ref/stall_vegetable_green.png"):
+		_picture.texture = load("res://assets/ui/ref/stall_vegetable_green.png")   # the green awning from the reference
 	_picture.custom_minimum_size = Vector2(200, 168)
 	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -73,6 +75,7 @@ func setup(stall_uid: int) -> void:
 		_picture.add_child(chain_badge)
 		_picture.resized.connect(func(): chain_badge.position = _picture.size - chain_badge.size + Vector2(6, 4))
 	_level = Picto.level_shield("1", 62.0)
+	load("res://scripts/machine_tile.gd")._rosette(_level)
 	_picture.add_child(_level)
 	_level.position = Vector2(-6, -8)
 	# How many items are left: a cream tag on the top-right corner

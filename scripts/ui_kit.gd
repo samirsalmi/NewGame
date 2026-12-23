@@ -92,7 +92,12 @@ static func style_button(button: Button, colour := "green", font_size := 0, hori
 	pressed.content_margin_bottom = 11
 	var disabled: StyleBoxTexture = normal.duplicate()
 	disabled.modulate_color = Color(0.72, 0.66, 0.66)
-	if colour in RESTYLE_BUTTONS:
+	if colour in ["green", "blue"] and ResourceLoader.exists("res://assets/ui/ref/pill_%s.png" % colour):
+		# The reference's gold-rimmed pills (Mr.Salmi, Dec 23)
+		normal = _ref_pill("pill_" + colour, horizontal, 8, 8 + BUTTON_LIP, 1.0)
+		pressed = _ref_pill("pill_" + colour, horizontal, 8 + BUTTON_LIP - 3, 11, 0.9)
+		disabled = _ref_pill("pill_" + colour, horizontal, 8, 8 + BUTTON_LIP, 0.7)
+	elif colour in RESTYLE_BUTTONS:
 		# Mr.Salmi's glossy pills; blue is the grey pill tinted sky blue
 		var art: String = RESTYLE_BUTTONS[colour]
 		normal = _pill_box("btn_" + art, horizontal, 8, 8 + BUTTON_LIP)
@@ -121,6 +126,21 @@ static func style_button(button: Button, colour := "green", font_size := 0, hori
 
 
 const RESTYLE_BUTTONS := {"green": "green", "red": "red", "blue": "grey"}
+
+
+static func _ref_pill(name: String, horizontal: float, top: float, bottom: float, shade: float) -> StyleBoxTexture:
+	var b := StyleBoxTexture.new()
+	b.texture = load("res://assets/ui/ref/%s.png" % name)
+	b.texture_margin_left = 44
+	b.texture_margin_right = 44
+	b.texture_margin_top = 30
+	b.texture_margin_bottom = 36
+	b.content_margin_left = horizontal
+	b.content_margin_right = horizontal
+	b.content_margin_top = top
+	b.content_margin_bottom = bottom
+	b.modulate_color = Color(shade, shade, shade)
+	return b
 
 
 static func _pill_box(name: String, horizontal: float, top: float, bottom: float) -> StyleBoxTexture:
