@@ -8,6 +8,7 @@ const StallDockScript := preload("res://scripts/stall_dock.gd")
 const StationGridScript := preload("res://scripts/station_grid.gd")
 const BackdropScript := preload("res://scripts/backdrop.gd")
 const GlyphScript := preload("res://scripts/glyph.gd")
+const WSkin := preload("res://scripts/workshop_skin.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Juice := preload("res://scripts/juice.gd")
 const CompostBinScript := preload("res://scripts/compost_bin.gd")
@@ -1211,6 +1212,19 @@ func _open_panel(title: String, body: Control) -> void:
 	var heading := UiKit.label(title, 46, Color.WHITE, true)
 	heading.add_theme_color_override("font_outline_color", Color("7a1a14"))
 	heading.add_theme_color_override("font_shadow_color", Color(0.3, 0.05, 0.02, 0.5))
+	if title == "Workshop":
+		# The workshop hangs its own wooden sign, hammer and saw on the left
+		var sign := WSkin.box("workshop_sign", [190, 112, 60, 44], 0, 0)
+		sign.content_margin_left = 190
+		sign.content_margin_right = 70
+		sign.content_margin_top = 116
+		sign.content_margin_bottom = 40
+		ribbon.add_theme_stylebox_override("panel", sign)
+		ribbon.set_meta("sign", true)
+		heading.add_theme_font_override("font", WSkin.TITLE_FONT)
+		heading.add_theme_font_size_override("font_size", 52)
+		heading.add_theme_color_override("font_outline_color", Color("4a2a10"))
+		heading.add_theme_constant_override("outline_size", 10)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.offset_top = -4
 	ribbon.add_child(heading)
@@ -1272,6 +1286,10 @@ func _fit_panel(holder: Variant, panel: Variant, scroll: Variant, body: Variant,
 	ribbon_size.x = clampf(maxf(ribbon_size.x, 460.0), 0.0, panel_size.x - 2.0 * CLOSE_SIDE)
 	ribbon.size = ribbon_size
 	ribbon.position = Vector2((panel_size.x - ribbon_size.x) / 2.0, -ribbon_size.y / 2.0 + 18)
+	if ribbon.has_meta("sign"):
+		ribbon_size.x = maxf(ribbon_size.x, ribbon_size.y * 640.0 / 278.0)
+		ribbon.size = ribbon_size
+		ribbon.position = Vector2((panel_size.x - ribbon_size.x) / 2.0, -ribbon_size.y * 0.62 + 40)
 	close.position = Vector2(panel_size.x - CLOSE_SIDE + 22, -30)
 	for k in clips.size():
 		var clip: Control = clips[k]
@@ -2257,7 +2275,7 @@ func _show_workshop(tab := "") -> void:
 	for t in [["stalls", "Stalls"], ["machines", "Stations"], ["inventory", "Inventory"]]:
 		var b := Button.new()
 		b.text = t[1]
-		UiKit.style_button(b, "green" if _workshop_tab == t[0] else "blue", 38, 40)
+		WSkin.tab(b, _workshop_tab == t[0])
 		var id: String = t[0]
 		b.pressed.connect(func(): _rebuild_workshop(id))
 		tabs.add_child(b)
@@ -2303,34 +2321,45 @@ func _workshop_row(picture: Array, name: String, hint: Array, button: Control = 
 
 func _workshop_stalls(body: VBoxContainer) -> void:
 	# Building a new stall: planks make a frame, two frames make a stall
-	body.add_child(_section_title("Build a new stall"))
+	body.add_child(WSkin.section("Build a new stall"))
 	var planks := GameState.part_count(GameData.PLANKS)
 	var frames := GameState.part_count(GameData.FRAME)
 	var build_box := VBoxContainer.new()
 	build_box.add_theme_constant_override("separation", 10)
-	var recipe := Picto.row([GameData.PLANKS, "+", GameData.PLANKS, ">", GameData.FRAME, "+", GameData.FRAME, ">", "stall:fruit_stall"], 70.0, BROWN)
+	var recipe := HBoxContainer.new()
 	recipe.alignment = BoxContainer.ALIGNMENT_CENTER
+	recipe.add_theme_constant_override("separation", 6)
+	for piece in ["planks", "+", "planks", ">", "frame", "+", "frame", ">", "stall"]:
+		if piece == "+" or piece == ">":
+			var sign := WSkin.title("+" if piece == "+" else "→", 40, WSkin.INK)
+			sign.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			recipe.add_child(sign)
+		else:
+			recipe.add_child(WSkin.icon(piece, 64.0))
 	build_box.add_child(recipe)
-	var have := _label("2 wood planks make a stall frame, and 2 frames make a new level 1 stall. You have %d planks and %d frames." % [planks, frames], 28, SOFT)
+	var have := WSkin.text("2 wood planks make a stall frame, and 2 frames make a new level 1 stall. You have %d planks and %d frames." % [planks, frames])
 	have.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	build_box.add_child(have)
 	var build_buttons := HBoxContainer.new()
 	build_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	build_buttons.add_theme_constant_override("separation", 20)
-	var make_frame := _merge_button(func():
+	var make_frame := _ws_button(func():
 		GameState.merge_parts(GameData.PLANKS)
-		_rebuild_workshop(), "Make a frame")
+		_rebuild_workshop(), "Make a frame", "wood")
 	make_frame.name = "MakeFrame"
 	make_frame.disabled = planks < 2
 	build_buttons.add_child(make_frame)
-	var build := _merge_button(func(): _choose_stall_kind(), "Build a stall")
+	var build := _ws_button(func(): _choose_stall_kind(), "Build a stall", "green")
 	build.name = "BuildStall"
 	build.disabled = frames < 2
 	build_buttons.add_child(build)
 	build_box.add_child(build_buttons)
-	body.add_child(_card(build_box, 18))
+	var build_card := PanelContainer.new()
+	build_card.add_theme_stylebox_override("panel", WSkin.row_style(planks >= 2 or frames >= 2))
+	build_card.add_child(build_box)
+	body.add_child(build_card)
 	# Your stalls: one row per kind, the ones ready to upgrade first
-	body.add_child(_section_title("Upgrade your stalls"))
+	body.add_child(WSkin.section("Upgrade your stalls"))
 	var ready: Array = []
 	var waiting: Array = []
 	for kind in GameData.shop_order:
@@ -2360,46 +2389,7 @@ func _stall_upgrade_level(kind: String) -> int:
 ## A big numbered ribbon for a stall level, bronze at 1 to gold at 5 (the
 ## user's ribbon art when it is in assets/ui/workshop/level_ribbon_<n>.png).
 func _level_ribbon(lv: int, side := 56.0) -> Control:
-	var path := "res://assets/ui/workshop/level_ribbon_%d.png" % lv
-	if ResourceLoader.exists(path):
-		var art := TextureRect.new()
-		art.texture = load(path)
-		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		art.custom_minimum_size = Vector2(side, side)
-		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		return art
-	var colours := [Color("b06a35"), Color("8e99a4"), Color("c9a227"), Color("e08e0b"), Color("f2c230")]
-	var edges := [Color("6e3d17"), Color("4f5a64"), Color("7d6312"), Color("8a5300"), Color("a5650f")]
-	var i := clampi(lv - 1, 0, 4)
-	var badge := Panel.new()
-	badge.custom_minimum_size = Vector2(side, side)
-	badge.size = Vector2(side, side)
-	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.add_theme_stylebox_override("panel", UiKit.box(colours[i], int(side * 0.5), 0, int(maxf(3.0, side * 0.08)), edges[i]))
-	var number := UiKit.label(str(lv), int(side * 0.56), Color.WHITE, true)
-	number.add_theme_color_override("font_outline_color", edges[i])
-	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	number.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	badge.add_child(number)
-	return badge
-
-
-## The workshop's small icons: the user's art from assets/ui/workshop/ when it
-## is there, a drawn arrow until then.
-func _workshop_icon(name: String, side := 52.0) -> Control:
-	var path := "res://assets/ui/workshop/%s.png" % name
-	if ResourceLoader.exists(path):
-		var art := TextureRect.new()
-		art.texture = load(path)
-		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		art.custom_minimum_size = Vector2(side, side)
-		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		return art
-	var glyph := GlyphScript.new("up" if name == "upgrade" else "down", side, Color.WHITE if name == "upgrade" else Color("a33b2b"))
-	return glyph
+	return WSkin.level_badge(lv, side)
 
 
 ## One stall kind in the workshop, as one row: the stall with a big ribbon of
@@ -2429,8 +2419,8 @@ func _stall_card(kind: String) -> Control:
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var stall_pic := Picto.make("stall:" + kind, 96.0, BROWN)
 	pic.add_child(stall_pic)
-	var ribbon := _level_ribbon(int(keys[-1]), 50.0)
-	ribbon.position = Vector2(66, 54)
+	var ribbon := _level_ribbon(int(keys[-1]), 58.0)
+	ribbon.position = Vector2(62, 44)
 	pic.add_child(ribbon)
 	row.add_child(pic)
 	# Name, and the stalls you have by level
@@ -2438,12 +2428,12 @@ func _stall_card(kind: String) -> Control:
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.alignment = BoxContainer.ALIGNMENT_CENTER
 	text.add_theme_constant_override("separation", 4)
-	text.add_child(_title(str(GameData.shops[kind]["name"]), 34, BROWN, false))
+	text.add_child(WSkin.title(str(GameData.shops[kind]["name"]), 36))
 	var chips := HBoxContainer.new()
 	chips.add_theme_constant_override("separation", 10)
 	for lv in keys:
-		chips.add_child(_level_ribbon(lv, 40.0))
-		var count := _label("x%d" % levels[lv], 28, SOFT)
+		chips.add_child(_level_ribbon(lv, 46.0))
+		var count := WSkin.text("x%d" % levels[lv], 28)
 		count.autowrap_mode = TextServer.AUTOWRAP_OFF
 		count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		chips.add_child(count)
@@ -2452,19 +2442,27 @@ func _stall_card(kind: String) -> Control:
 	# One button: upgrade, or why not yet
 	if upgrade_lv > 0:
 		var pair := GameState.stall_pair(kind, upgrade_lv)
-		var button := _merge_button(func():
+		var button := _ws_button(func():
 			GameState.merge_stalls(pair[0], pair[1])
-			_rebuild_workshop(), "Upgrade")
+			_rebuild_workshop(), "Upgrade to %d" % (upgrade_lv + 1), "green")
 		button.name = "Upgrade_" + kind
-		button.text = "   Upgrade to %d" % (upgrade_lv + 1)
-		var arrow := _workshop_icon("upgrade", 44.0)
-		arrow.position = Vector2(14, 18)
-		button.add_child(arrow)
+		for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+			var st: StyleBox = button.get_theme_stylebox(state)
+			st.content_margin_left += 50
+		var up := WSkin.icon("upgrade", 54.0)
+		button.add_child(up)
+		button.resized.connect(func(): up.position = Vector2(22, (button.size.y - 54.0) / 2.0 - 5))
 		row.add_child(button)
 	elif locked_lv > 0:
-		row.add_child(Picto.row(["lock", "level:%d" % GameState.stall_level_opens(locked_lv + 1)], 56.0, SOFT))
+		var lock_row := HBoxContainer.new()
+		lock_row.add_theme_constant_override("separation", 6)
+		lock_row.add_child(WSkin.icon("lock", 56.0))
+		var at := WSkin.title("Lv %d" % GameState.stall_level_opens(locked_lv + 1), 30, WSkin.SOFT_INK)
+		at.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lock_row.add_child(at)
+		row.add_child(lock_row)
 	else:
-		var need := _label("Needs 2 alike" if keys[-1] < GameData.max_stall_level() else "Top level", 26, SOFT)
+		var need := WSkin.text("Needs 2 alike" if keys[-1] < GameData.max_stall_level() else "Top level", 27)
 		need.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		need.autowrap_mode = TextServer.AUTOWRAP_OFF
 		row.add_child(need)
@@ -2473,7 +2471,7 @@ func _stall_card(kind: String) -> Control:
 	more.text = "▲" if open else "▼"
 	more.flat = true
 	more.add_theme_font_size_override("font_size", 30)
-	more.add_theme_color_override("font_color", SOFT)
+	more.add_theme_color_override("font_color", WSkin.SOFT_INK)
 	more.pressed.connect(func():
 		if _open_stalls.has(kind):
 			_open_stalls.erase(kind)
@@ -2495,7 +2493,7 @@ func _stall_card(kind: String) -> Control:
 			words = "To upgrade, you need 2 stalls of the same level. Build or buy another one."
 		else:
 			words = "Your best stall is at the top level."
-		var info := _label(words, 28, SOFT)
+		var info := WSkin.text(words, 28)
 		info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(info)
 		if keys[-1] > 1:
@@ -2504,24 +2502,23 @@ func _stall_card(kind: String) -> Control:
 			var down_row := HBoxContainer.new()
 			down_row.alignment = BoxContainer.ALIGNMENT_CENTER
 			down_row.add_theme_constant_override("separation", 8)
-			down_row.add_child(_workshop_icon("level_down", 40.0))
+			down_row.add_child(WSkin.icon("level_down", 48.0))
 			var down := Button.new()
 			down.name = "LevelDown_" + kind
 			down.text = "Take a level %d stall down to level %d" % [top_lv, top_lv - 1]
 			down.flat = true
+			down.add_theme_font_override("font", WSkin.text_font())
 			down.add_theme_font_size_override("font_size", 30)
-			down.add_theme_color_override("font_color", Color("a33b2b"))
+			for st in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+				down.add_theme_color_override(st, Color("b0362a"))
 			down.pressed.connect(func(): _confirm_level_down(int(one["uid"])))
 			down_row.add_child(down)
 			box.add_child(down_row)
-	var card := _card(box, 16)
-	if upgrade_lv > 0:
-		# Ready to upgrade: a warm golden edge
-		var glow := UiKit.box(Color("fff3d1"), 22, 8, 5, Color("f2b632"))
-		UiKit.margins(glow, 16, 13)
-		card.add_theme_stylebox_override("panel", glow)
-	else:
-		card.modulate = Color(1, 1, 1, 0.72)
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", WSkin.row_style(upgrade_lv > 0))
+	card.add_child(box)
+	if upgrade_lv == 0:
+		card.modulate = Color(1, 1, 1, 0.78)
 	return card
 
 
@@ -2534,12 +2531,24 @@ func _confirm_level_down(uid: int) -> void:
 	var lv := int(s["level"])
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 22)
-	var pics := Picto.row(["stalllevel:%s:%d" % [kind, lv], ">", "stalllevel:%s:%d" % [kind, lv - 1]], 110.0, BROWN)
+	var pics := HBoxContainer.new()
 	pics.alignment = BoxContainer.ALIGNMENT_CENTER
+	pics.add_theme_constant_override("separation", 18)
+	for step in [lv, -1, lv - 1]:
+		if step < 0:
+			pics.add_child(WSkin.icon("level_down", 84.0))
+			continue
+		var pic := Control.new()
+		pic.custom_minimum_size = Vector2(130, 120)
+		pic.add_child(Picto.make("stall:" + kind, 110.0, BROWN))
+		var badge := WSkin.level_badge(step, 62.0)
+		badge.position = Vector2(76, 58)
+		pic.add_child(badge)
+		pics.add_child(pic)
 	body.add_child(pics)
 	var free_note := " Level 1 fruit and vegetable stalls tap for free." if lv - 1 == 1 and kind in GameState.rule("free_tap_stalls", []) else ""
-	var words := _label("Your level %d %s becomes level %d. The level %d stall that went into it is gone for good, and you can't undo this. It costs no coins.%s" % [
-			lv, str(GameData.shops[kind]["name"]).to_lower(), lv - 1, lv - 1, free_note], 30, SOFT)
+	var words := WSkin.text("Your level %d %s becomes level %d. The level %d stall that went into it is gone for good, and you can't undo this. It costs no coins.%s" % [
+			lv, str(GameData.shops[kind]["name"]).to_lower(), lv - 1, lv - 1, free_note], 30)
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_child(words)
 	var buttons := HBoxContainer.new()
@@ -2548,7 +2557,7 @@ func _confirm_level_down(uid: int) -> void:
 	var yes := Button.new()
 	yes.name = "ConfirmLevelDown"
 	yes.text = "Take it down"
-	UiKit.style_button(yes, "red", 32, 30)
+	WSkin.button(yes, "red", 34, 34)
 	yes.pressed.connect(func():
 		GameState.drop_stall_level(uid)
 		_show_workshop("stalls"))
@@ -2556,7 +2565,7 @@ func _confirm_level_down(uid: int) -> void:
 	var no := Button.new()
 	no.name = "KeepLevel"
 	no.text = "Keep it"
-	UiKit.style_button(no, "green", 32, 30)
+	WSkin.button(no, "green", 34, 34)
 	no.pressed.connect(func(): _show_workshop("stalls"))
 	buttons.add_child(no)
 	body.add_child(buttons)
@@ -2668,6 +2677,16 @@ func _merge_button(on_press: Callable, text := "Merge") -> Button:
 	button.text = text
 	UiKit.style_button(button, "green", 36, 30)
 	button.custom_minimum_size = Vector2(0, 92)
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	button.pressed.connect(on_press)
+	return button
+
+
+## A workshop button in the workshop's own art and font.
+func _ws_button(on_press: Callable, text: String, colour := "green") -> Button:
+	var button := Button.new()
+	button.text = text
+	WSkin.button(button, colour, 34, 34)
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	button.pressed.connect(on_press)
 	return button
