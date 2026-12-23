@@ -71,6 +71,7 @@ var _coins_button: Button
 var _energy_button: Button
 var _bolts_button: Button
 var _workshop_tab := "stalls"
+var _open_stalls := {}           # stall kinds whose workshop row is opened to show its details
 var _toast: PanelContainer
 var _toast_label: Label
 var _toast_tween: Tween
@@ -946,6 +947,8 @@ func show_toast(text: String) -> void:
 	_toast_label.text = text
 	_toast.reset_size()
 	_toast.position.x = (size.x - _toast.size.x) / 2.0
+	# Over an open window, the message sits low, so it doesn't cover the window's top
+	_toast.position.y = 380.0 if _overlay == null else size.y - _toast.size.y - 24.0
 	if _toast_tween:
 		_toast_tween.kill()
 	_toast.modulate.a = 1.0
@@ -2326,16 +2329,82 @@ func _workshop_stalls(body: VBoxContainer) -> void:
 	build_buttons.add_child(build)
 	build_box.add_child(build_buttons)
 	body.add_child(_card(build_box, 18))
-	# Your stalls: one card per kind
+	# Your stalls: one row per kind, the ones ready to upgrade first
 	body.add_child(_section_title("Upgrade your stalls"))
+	var ready: Array = []
+	var waiting: Array = []
 	for kind in GameData.shop_order:
-		if not GameState.stalls_of(kind).is_empty():
-			body.add_child(_stall_card(kind))
+		if GameState.stalls_of(kind).is_empty():
+			continue
+		if _stall_upgrade_level(kind) > 0:
+			ready.append(kind)
+		else:
+			waiting.append(kind)
+	for kind in ready + waiting:
+		body.add_child(_stall_card(kind))
 
 
-## One stall kind in the workshop: the stalls you have by level, what upgrading
-## does (two of a level join into one of the next), and, set apart, taking one
-## down a level.
+## The lowest level of a stall kind with two stalls that can join now, or 0.
+func _stall_upgrade_level(kind: String) -> int:
+	var seen := {}
+	for st in GameState.stalls_of(kind):
+		seen[int(st["level"])] = true
+	var keys := seen.keys()
+	keys.sort()
+	for lv in keys:
+		if not GameState.stall_pair(kind, lv).is_empty():
+			return lv
+	return 0
+
+
+## A big numbered ribbon for a stall level, bronze at 1 to gold at 5 (the
+## user's ribbon art when it is in assets/ui/workshop/level_ribbon_<n>.png).
+func _level_ribbon(lv: int, side := 56.0) -> Control:
+	var path := "res://assets/ui/workshop/level_ribbon_%d.png" % lv
+	if ResourceLoader.exists(path):
+		var art := TextureRect.new()
+		art.texture = load(path)
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.custom_minimum_size = Vector2(side, side)
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		return art
+	var colours := [Color("b06a35"), Color("8e99a4"), Color("c9a227"), Color("e08e0b"), Color("f2c230")]
+	var edges := [Color("6e3d17"), Color("4f5a64"), Color("7d6312"), Color("8a5300"), Color("a5650f")]
+	var i := clampi(lv - 1, 0, 4)
+	var badge := Panel.new()
+	badge.custom_minimum_size = Vector2(side, side)
+	badge.size = Vector2(side, side)
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.add_theme_stylebox_override("panel", UiKit.box(colours[i], int(side * 0.5), 0, int(maxf(3.0, side * 0.08)), edges[i]))
+	var number := UiKit.label(str(lv), int(side * 0.56), Color.WHITE, true)
+	number.add_theme_color_override("font_outline_color", edges[i])
+	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	number.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	badge.add_child(number)
+	return badge
+
+
+## The workshop's small icons: the user's art from assets/ui/workshop/ when it
+## is there, a drawn arrow until then.
+func _workshop_icon(name: String, side := 52.0) -> Control:
+	var path := "res://assets/ui/workshop/%s.png" % name
+	if ResourceLoader.exists(path):
+		var art := TextureRect.new()
+		art.texture = load(path)
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.custom_minimum_size = Vector2(side, side)
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		return art
+	var glyph := GlyphScript.new("up" if name == "upgrade" else "down", side, Color.WHITE if name == "upgrade" else Color("a33b2b"))
+	return glyph
+
+
+## One stall kind in the workshop, as one row: the stall with a big ribbon of
+## its best level, your stalls by level, and one button. A tap on the row opens
+## what upgrading does and, set apart, taking a stall down a level.
 func _stall_card(kind: String) -> Control:
 	var owned := GameState.stalls_of(kind)
 	var levels := {}
@@ -2343,83 +2412,117 @@ func _stall_card(kind: String) -> Control:
 		levels[int(st["level"])] = levels.get(int(st["level"]), 0) + 1
 	var keys := levels.keys()
 	keys.sort()
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	# Name and what you have
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 14)
-	head.add_child(Picto.make("stall:" + kind, 96.0, BROWN))
-	var head_text := VBoxContainer.new()
-	head_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head_text.alignment = BoxContainer.ALIGNMENT_CENTER
-	head_text.add_child(_title(str(GameData.shops[kind]["name"]), 36, BROWN, false))
-	var have_tokens: Array = []
-	for lv in keys:
-		have_tokens.append_array(["stalllevel:%s:%d" % [kind, lv], "t:x%d" % levels[lv]])
-	var have := Picto.row(have_tokens, 60.0, SOFT)
-	have.alignment = BoxContainer.ALIGNMENT_BEGIN
-	head_text.add_child(have)
-	head.add_child(head_text)
-	box.add_child(head)
-	# Upgrade: the lowest level with two stalls that can join
-	var upgrade_lv := 0
+	var upgrade_lv := _stall_upgrade_level(kind)
 	var locked_lv := 0
 	for lv in keys:
-		if not GameState.stall_pair(kind, lv).is_empty():
-			upgrade_lv = lv
-			break
-		if levels[lv] >= 2 and GameState.stall_level_opens(lv + 1) > 0 and locked_lv == 0:
+		if levels[lv] >= 2 and GameState.stall_level_opens(lv + 1) > 0:
 			locked_lv = lv
-	var up := VBoxContainer.new()
-	up.add_theme_constant_override("separation", 6)
+			break
+	var open := _open_stalls.has(kind)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	# The stall with its best level on a big ribbon
+	var pic := Control.new()
+	pic.custom_minimum_size = Vector2(110, 100)
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var stall_pic := Picto.make("stall:" + kind, 96.0, BROWN)
+	pic.add_child(stall_pic)
+	var ribbon := _level_ribbon(int(keys[-1]), 50.0)
+	ribbon.position = Vector2(66, 54)
+	pic.add_child(ribbon)
+	row.add_child(pic)
+	# Name, and the stalls you have by level
+	var text := VBoxContainer.new()
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.alignment = BoxContainer.ALIGNMENT_CENTER
+	text.add_theme_constant_override("separation", 4)
+	text.add_child(_title(str(GameData.shops[kind]["name"]), 34, BROWN, false))
+	var chips := HBoxContainer.new()
+	chips.add_theme_constant_override("separation", 10)
+	for lv in keys:
+		chips.add_child(_level_ribbon(lv, 40.0))
+		var count := _label("x%d" % levels[lv], 28, SOFT)
+		count.autowrap_mode = TextServer.AUTOWRAP_OFF
+		count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		chips.add_child(count)
+	text.add_child(chips)
+	row.add_child(text)
+	# One button: upgrade, or why not yet
 	if upgrade_lv > 0:
-		var to := upgrade_lv + 1
-		var pics := Picto.row(["stalllevel:%s:%d" % [kind, upgrade_lv], "+", "stalllevel:%s:%d" % [kind, upgrade_lv], ">", "stalllevel:%s:%d" % [kind, to]], 70.0, BROWN)
-		pics.alignment = BoxContainer.ALIGNMENT_CENTER
-		up.add_child(pics)
-		var words := _label("Join 2 level %d stalls into 1 level %d stall. It refills every %d s instead of %d s and drops better food. Taps cost %d coins." % [
-				upgrade_lv, to, int(GameData.stall_refill_seconds(to)), int(GameData.stall_refill_seconds(upgrade_lv)),
-				GameData.shop_tap_price(kind, to)], 28, SOFT)
-		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		up.add_child(words)
 		var pair := GameState.stall_pair(kind, upgrade_lv)
 		var button := _merge_button(func():
 			GameState.merge_stalls(pair[0], pair[1])
-			_rebuild_workshop(), "Upgrade to level %d" % to)
+			_rebuild_workshop(), "Upgrade")
 		button.name = "Upgrade_" + kind
-		button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		up.add_child(button)
+		button.text = "   Upgrade to %d" % (upgrade_lv + 1)
+		var arrow := _workshop_icon("upgrade", 44.0)
+		arrow.position = Vector2(14, 18)
+		button.add_child(arrow)
+		row.add_child(button)
 	elif locked_lv > 0:
-		var lock := Picto.row(["stalllevel:%s:%d" % [kind, locked_lv + 1], "lock", "level:%d" % GameState.stall_level_opens(locked_lv + 1)], 64.0, SOFT)
-		lock.alignment = BoxContainer.ALIGNMENT_CENTER
-		up.add_child(lock)
-		var words := _label("Level %d stalls open at player level %d." % [locked_lv + 1, GameState.stall_level_opens(locked_lv + 1)], 28, SOFT)
-		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		up.add_child(words)
-	elif keys[-1] < GameData.max_stall_level():
-		var words := _label("To upgrade, you need 2 stalls of the same level. Build or buy another one.", 28, SOFT)
-		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		up.add_child(words)
+		row.add_child(Picto.row(["lock", "level:%d" % GameState.stall_level_opens(locked_lv + 1)], 56.0, SOFT))
 	else:
-		var words := _label("Your stalls are at the top level.", 28, SOFT)
-		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		up.add_child(words)
-	box.add_child(up)
-	# Taking one down a level, set apart and small
-	if keys[-1] > 1:
-		box.add_child(HSeparator.new())
-		var top_lv: int = keys[-1]
-		var one: Dictionary = owned.filter(func(st): return int(st["level"]) == top_lv)[0]
-		var down := Button.new()
-		down.name = "LevelDown_" + kind
-		down.text = "Take a level %d stall down to level %d" % [top_lv, top_lv - 1]
-		down.flat = true
-		down.add_theme_font_size_override("font_size", 32)
-		down.add_theme_color_override("font_color", Color("a33b2b"))
-		down.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		down.pressed.connect(func(): _confirm_level_down(int(one["uid"])))
-		box.add_child(down)
-	return _card(box, 18)
+		var need := _label("Needs 2 alike" if keys[-1] < GameData.max_stall_level() else "Top level", 26, SOFT)
+		need.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		need.autowrap_mode = TextServer.AUTOWRAP_OFF
+		row.add_child(need)
+	var more := Button.new()
+	more.name = "More_" + kind
+	more.text = "▲" if open else "▼"
+	more.flat = true
+	more.add_theme_font_size_override("font_size", 30)
+	more.add_theme_color_override("font_color", SOFT)
+	more.pressed.connect(func():
+		if _open_stalls.has(kind):
+			_open_stalls.erase(kind)
+		else:
+			_open_stalls[kind] = true
+		_rebuild_workshop())
+	row.add_child(more)
+	box.add_child(row)
+	# Details, on a tap
+	if open:
+		var words := ""
+		if upgrade_lv > 0:
+			var to := upgrade_lv + 1
+			words = "Join 2 level %d stalls into 1 level %d stall. It refills every %d s instead of %d s and drops better food. Taps cost %d coins." % [
+					upgrade_lv, to, int(GameData.stall_refill_seconds(to)), int(GameData.stall_refill_seconds(upgrade_lv)), GameData.shop_tap_price(kind, to)]
+		elif locked_lv > 0:
+			words = "Level %d stalls open at player level %d." % [locked_lv + 1, GameState.stall_level_opens(locked_lv + 1)]
+		elif keys[-1] < GameData.max_stall_level():
+			words = "To upgrade, you need 2 stalls of the same level. Build or buy another one."
+		else:
+			words = "Your best stall is at the top level."
+		var info := _label(words, 28, SOFT)
+		info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(info)
+		if keys[-1] > 1:
+			var top_lv: int = keys[-1]
+			var one: Dictionary = owned.filter(func(st): return int(st["level"]) == top_lv)[0]
+			var down_row := HBoxContainer.new()
+			down_row.alignment = BoxContainer.ALIGNMENT_CENTER
+			down_row.add_theme_constant_override("separation", 8)
+			down_row.add_child(_workshop_icon("level_down", 40.0))
+			var down := Button.new()
+			down.name = "LevelDown_" + kind
+			down.text = "Take a level %d stall down to level %d" % [top_lv, top_lv - 1]
+			down.flat = true
+			down.add_theme_font_size_override("font_size", 30)
+			down.add_theme_color_override("font_color", Color("a33b2b"))
+			down.pressed.connect(func(): _confirm_level_down(int(one["uid"])))
+			down_row.add_child(down)
+			box.add_child(down_row)
+	var card := _card(box, 16)
+	if upgrade_lv > 0:
+		# Ready to upgrade: a warm golden edge
+		var glow := UiKit.box(Color("fff3d1"), 22, 8, 5, Color("f2b632"))
+		UiKit.margins(glow, 16, 13)
+		card.add_theme_stylebox_override("panel", glow)
+	else:
+		card.modulate = Color(1, 1, 1, 0.72)
+	return card
 
 
 ## Asks before taking a stall down a level, saying what is lost.

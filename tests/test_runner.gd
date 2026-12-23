@@ -2362,7 +2362,7 @@ func _test_screen() -> void:
 	check(stuck.is_empty(), "nothing inside a panel's scroll area blocks a finger drag (%s)" % str(stuck.map(func(c): return c.get_class())))
 	# The planks' and frames' Merge buttons are off (none to merge); the stalls' one is on
 	var merges: Array = _main._overlay.find_children("*", "Button", true, false).filter(func(b): return b.name.begins_with("Upgrade_") and not b.disabled)
-	check(merges.size() == 1 and merges[0].text == "Upgrade to level 2", "two level 1 fruit stalls show an Upgrade to level 2 button")
+	check(merges.size() == 1 and merges[0].text.strip_edges() == "Upgrade to 2", "two level 1 fruit stalls show an Upgrade to 2 button")
 	check(_main._overlay.find_child("MakeFrame", true, false).disabled and _main._overlay.find_child("BuildStall", true, false).disabled,
 			"with no planks or frames, Make a frame and Build a stall are off")
 	var fruit_count: int = GS.stalls_of("fruit_stall").size()
@@ -2374,8 +2374,13 @@ func _test_screen() -> void:
 	await get_tree().process_frame
 	check(dock.tiles.size() == 2, "the dock follows")
 	# Taking a stall down a level asks first, and says what is lost
+	check(_main._overlay.find_child("LevelDown_fruit_stall", true, false) == null, "a stall's row stays short until it is tapped open")
+	var more: Button = _main._overlay.find_child("More_fruit_stall", true, false)
+	if more:
+		await _tap(more)
+		await get_tree().process_frame
 	var down: Button = _main._overlay.find_child("LevelDown_fruit_stall", true, false) if _main._overlay else null
-	check(down != null, "a level 2 fruit stall offers to go down a level")
+	check(down != null, "tapped open, a level 2 fruit stall offers to go down a level")
 	if down:
 		await _tap(down)
 		await get_tree().process_frame

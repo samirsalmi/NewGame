@@ -278,7 +278,12 @@ func _ready() -> void:
 							st["placed"] = true
 						GS.parts = {"planks": 3, "stall_frame": 2}
 						GS.coins = 1840
+					if "--open" in OS.get_cmdline_user_args():
+						main._open_stalls["fruit_stall"] = true
 					main._show_workshop("stalls")
+					if "--open" in OS.get_cmdline_user_args():
+						await get_tree().create_timer(0.8).timeout
+						GS.toast.emit("The farm is open! Find it beside the orders.")
 					if "--leveldown" in OS.get_cmdline_user_args():
 						await get_tree().create_timer(0.8).timeout
 						main._confirm_level_down(int(GS.stalls_of("fruit_stall")[-1]["uid"]))
