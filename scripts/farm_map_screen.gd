@@ -297,7 +297,8 @@ func _window(id: String, title: String, width := 900.0) -> VBoxContainer:
 	var card := PanelContainer.new()
 	card.name = id
 	card.add_theme_stylebox_override("panel", UiKit.margins(UiKit.box(PAPER, 44, 14, 10, WOOD), 36, 30))
-	card.custom_minimum_size = Vector2(width, 0)
+	# never wider than the screen: rows wrap their words instead
+	card.custom_minimum_size = Vector2(minf(width, size.x - 56.0), 0)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 16)
 	card.add_child(column)
@@ -327,8 +328,14 @@ func _window(id: String, title: String, width := 900.0) -> VBoxContainer:
 	close_button.size = Vector2(96, 96)
 	close_button.pressed.connect(_close_popup)
 	dim.add_child(close_button)
+	content.custom_minimum_size.x = card.custom_minimum_size.x - 72.0   # so wrapping words know their width
 	var place := func():
 		_pass_presses(content)
+		# wrapped words settle their height once laid out at the window's width
+		scroll.custom_minimum_size.y = minf(content.get_combined_minimum_size().y, size.y - TOP - 520.0)
+		await get_tree().process_frame
+		if not is_instance_valid(card):
+			return
 		scroll.custom_minimum_size.y = minf(content.get_combined_minimum_size().y, size.y - TOP - 520.0)
 		card.reset_size()
 		card.position = ((size - card.size) / 2.0).max(Vector2(0, TOP))
@@ -371,9 +378,10 @@ func _row(column: Control, picture: Texture2D, title: String, line: String, acti
 	var words := VBoxContainer.new()
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
-	words.add_child(UiKit.label(title, 38, INK, false))
+	words.custom_minimum_size.x = 160
+	words.add_child(_wrapping(UiKit.label(title, 38, INK, false)))
 	if line != "":
-		words.add_child(UiKit.label(line, 28, Color("8a6a4a"), false))
+		words.add_child(_wrapping(UiKit.label(line, 28, Color("8a6a4a"), false)))
 	row.add_child(words)
 	if action:
 		action.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -402,8 +410,24 @@ func _lock_note(text: String) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	row.add_child(GlyphScript.new("lock", 44.0))
-	row.add_child(UiKit.label(text, 30, Color("8a6a4a"), false))
+	var label := _wrapping(UiKit.label(text, 30, Color("8a6a4a"), false))
+	label.custom_minimum_size.x = 200
+	row.add_child(label)
 	return row
+
+
+## How long a crop takes, in words: "20 min", "1 h", "1 h 30".
+static func grow_text(seconds: int) -> String:
+	var minutes := int(round(seconds / 60.0))
+	if minutes < 60:
+		return "%d min" % maxi(1, minutes)
+	return "%d h" % (minutes / 60) if minutes % 60 == 0 else "%d h %02d" % [minutes / 60, minutes % 60]
+
+
+## A label that breaks onto more lines rather than widening its window past the screen.
+static func _wrapping(label: Label) -> Label:
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return label
 
 
 ## The picture for a stall kind's farm stock: the crop or animal good that fills it.
@@ -539,7 +563,7 @@ func open_seeds(cell: Vector2i) -> void:
 	for crop in GameState.farm_crops():
 		var c := GameState.crop_data(crop)
 		var name := str(c.get("name", crop))
-		var line := "%s, %d to %s" % [GameState.time_text(int(c.get("grow_seconds", 60))), int(c.get("yield", 2)),
+		var line := "%s, %d to %s" % [grow_text(int(c.get("grow_seconds", 60))), int(c.get("yield", 2)),
 				"the barn" if GameState.crop_stall(crop) == "" else str(GameData.shops.get(GameState.crop_stall(crop), {}).get("name", "the barn")).to_lower()]
 		line += ", +%d cash" % GameState.harvest_cash(crop)
 		if GameState.crop_unlocked(crop) and not GameState.crop_reaches(cell, crop):

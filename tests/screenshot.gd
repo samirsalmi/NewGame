@@ -132,7 +132,7 @@ func _ready() -> void:
 					main._market_fresh = []
 					main._show_local_market()
 					main._toast.visible = false
-				"farm", "farmmap", "farmmove", "farmbuild", "farmbarn", "farmdig", "farmharvest", "farmout", "farmmill", "farmgrid", "farmcoop":
+				"farm", "farmmap", "farmmove", "farmbuild", "farmbarn", "farmdig", "farmharvest", "farmwindows", "farmout", "farmmill", "farmgrid", "farmcoop":
 					GS.level = maxi(GS.level, 14)
 					GS.catch_up()
 					GS.farm_level = 6
@@ -181,6 +181,45 @@ func _ready() -> void:
 							"farmbarn": main._farm_map.open_barn()
 							"farmdig": main._farm_map.set_tool("dig")
 							"farmharvest": main._farm_map.set_tool("harvest")
+							"farmwindows":
+								# every farm window in turn: its size against the screen, and a picture of each
+								var fm = main._farm_map
+								var soil: Vector2i = GS.farm_tiles.keys().filter(func(c): return GS.tile_state(c) == "empty" or GS.farm_tile_kind(c) == "soil")[0]
+								var empty := Vector2i(1, 9)
+								GS.farm_tiles[empty] = {"t": "soil", "crop": "", "end": 0.0}
+								var growing: Vector2i = GS.farm_tiles.keys().filter(func(c): return GS.tile_state(c) == "growing")[0]
+								var rock: Variant = null
+								for y in 30:
+									for x in 30:
+										if rock == null and GS.farm_obstacle(Vector2i(x, y)) != "" and GS.farm_area_open(GS.farm_area_at(Vector2i(x, y))):
+											rock = Vector2i(x, y)
+								var opens := {"seeds": func(): fm.open_seeds(empty), "crop": func(): fm.open_crop(growing),
+										"build": func(): fm.open_build(), "barn": func(): fm.open_barn(), "orders": func(): fm.open_orders(),
+										"area": func(): fm.open_area(2), "clear": func(): fm.open_clear(rock if rock != null else soil),
+										"levelup": func(): fm._on_level_up(GS.farm_level, 20, 2), "mill": func(): fm.open_building("feed_mill"),
+										"coop": func(): fm.open_building("coop#1"), "orchard": func(): fm.open_building("apple_orchard")}
+								var out_base := ""
+								for a2 in OS.get_cmdline_user_args():
+									if a2.begins_with("--out="):
+										out_base = a2.trim_prefix("--out=").trim_suffix(".png")
+								for wname in opens:
+									opens[wname].call()
+									for k in 12:
+										await get_tree().process_frame
+									var card: Control = null
+									if is_instance_valid(fm._popup):
+										for child in fm._popup.get_children():
+											if child is PanelContainer:
+												card = child
+									var view_size: Vector2 = get_viewport().get_visible_rect().size
+									if card:
+										var r := card.get_global_rect()
+										print("WINDOW %s %s view %s %s" % [wname, r, view_size, "OVERFLOW" if r.position.x < 0 or r.end.x > view_size.x or r.end.y > view_size.y or r.position.y < 0 else "ok"])
+									else:
+										print("WINDOW %s none" % wname)
+									get_viewport().get_texture().get_image().save_png("%s_%s.png" % [out_base, wname])
+									fm._close_popup()
+									await get_tree().process_frame
 							"farmcoop":
 								main._farm_map.view.zoom_by(1.8, main._farm_map.view.size / 2.0)
 								main._farm_map.view.pan = (main._farm_map.view._centre("bld:coop#1") + main._farm_map.view._centre("bld:cow_barn#1")) / 2.0 - main._farm_map.view.size / 2.0
