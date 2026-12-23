@@ -21,8 +21,7 @@ const GREEN := Color("4caf3a")
 ## Dock art for a machine, when there is some, instead of its sheet picture.
 const DOCK_ART := {"cutting_board": "station_board"}
 ## Mr.Salmi's station pictures from the reference sheets, where there is one
-const REF_ART := {"cutting_board": "res://assets/ui/ref/station_board.png", "salad_bowl": "res://assets/ui/ref/station_bowl.png",
-		"stove": "res://assets/ui/ref/station_stove_pot.png"}
+const REF_ART := {}   # the reference's empty boards and bowls are out: the stations keep their filled pictures (Mr.Salmi)
 
 var slot := 0
 var uid := -1                  # the machine in this slot, or -1
@@ -77,8 +76,10 @@ func _init() -> void:
 	triangle.position = Vector2(15, 12)
 	_play.add_child(triangle)
 	add_child(_play)
-	_name_label = UiKit.label("", 20, BROWN)
+	_name_label = UiKit.label("", 25, Color("5a3214"))
 	_name_label.add_theme_font_override("font", UiKit.FONT_BOLD)
+	_name_label.add_theme_color_override("font_outline_color", Color("fff3d6"))   # a soft cream edge, so the name stands out
+	_name_label.add_theme_constant_override("outline_size", 6)
 	_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

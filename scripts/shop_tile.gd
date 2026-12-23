@@ -75,7 +75,10 @@ func setup(stall_uid: int) -> void:
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(_picture)
-	var name_label := UiKit.label(str(GameData.shops.get(kind, {}).get("name", kind)), 25, Color("6b3b1f"))
+	var name_label := UiKit.label(str(GameData.shops.get(kind, {}).get("name", kind)), 29, Color("5a3214"))
+	name_label.add_theme_font_override("font", UiKit.FONT_BOLD)
+	name_label.add_theme_color_override("font_outline_color", Color("fff3d6"))
+	name_label.add_theme_constant_override("outline_size", 6)
 	name_label.add_theme_font_override("font", UiKit.FONT_BOLD)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.clip_text = true
