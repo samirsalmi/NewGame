@@ -19,7 +19,7 @@ const HOLD_TO_PICK := 0.3     # press and hold this long to pick a station up (a
 const BROWN := Color("4a2c1a")
 const GREEN := Color("4caf3a")
 ## Dock art for a machine, when there is some, instead of its sheet picture.
-const DOCK_ART := {"cutting_board": "station_board"}
+const DOCK_ART := {}   # every station uses its own picture (Mr.Salmi's station sheet, Dec 23)
 ## Mr.Salmi's station pictures from the reference sheets, where there is one
 const REF_ART := {}   # the reference's empty boards and bowls are out: the stations keep their filled pictures (Mr.Salmi)
 

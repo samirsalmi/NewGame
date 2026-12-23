@@ -33,7 +33,7 @@ const SYMBOLS := {"+": "plus", "=": "equals", ">": "arrow", "up": "up", "down": 
 		"star": "star", "play": "play", "coin": "coin", "energy": "energy", "bolt": "bolt",
 		"timer": "timer", "restock": "restock", "small_restock": "small_restock"}
 const PICTURES := {"bin": "compost_full", "book": "recipe_book", "menu": "button_menu", "market": "button_market", "workshop": "button_workshop",
-		"tile": "tile_stone", "station_art:cutting_board": "station_board"}
+		"tile": "tile_stone"}
 const STALL_ART := "shop_stall"
 
 
