@@ -9,6 +9,7 @@ const TITLE_FONT := preload("res://assets/fonts/LilitaOne-Regular.ttf")
 const TEXT_SOURCE := preload("res://assets/fonts/Fredoka-Variable.ttf")
 const INK := Color("5a3214")       # dark brown for words on parchment
 const SOFT_INK := Color("7a5534")
+const BLUE_TINT := Color(0.62, 0.86, 1.25)   # turns the grey button art a calm sky blue
 
 static var _text_font: FontVariation
 
@@ -42,9 +43,13 @@ static func box(name: String, margins: Array, h := 20.0, v := 12.0) -> StyleBoxT
 
 ## A glossy button: green, red, wood, or grey (grey is also how any is drawn when it's off).
 static func button(b: Button, colour := "green", font_size := 34, h := 30.0) -> void:
-	var normal := box("ws_button_" + colour, [62, 34, 62, 44], h, 10)
+	var art := "grey" if colour == "blue" else colour
+	var normal := box("ws_button_" + art, [62, 34, 62, 44], h, 10)
 	normal.content_margin_bottom = 20
-	var pressed := box("ws_button_%s_pressed" % colour, [62, 32, 62, 40], h, 14)
+	var pressed := box("ws_button_%s_pressed" % art, [62, 32, 62, 40], h, 14)
+	if colour == "blue":
+		normal.modulate_color = BLUE_TINT
+		pressed.modulate_color = BLUE_TINT
 	pressed.content_margin_bottom = 14
 	var hover: StyleBoxTexture = normal.duplicate()
 	hover.modulate_color = Color(1.06, 1.06, 1.06)
@@ -56,7 +61,7 @@ static func button(b: Button, colour := "green", font_size := 34, h := 30.0) -> 
 	b.add_theme_stylebox_override("hover_pressed", pressed)
 	b.add_theme_stylebox_override("disabled", off)
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	var edge := {"green": Color("1e5a12"), "red": Color("7a1a14"), "wood": Color("4a2a10"), "grey": Color("3d3d3d")}
+	var edge := {"blue": Color("1d4f80"), "green": Color("1e5a12"), "red": Color("7a1a14"), "wood": Color("4a2a10"), "grey": Color("3d3d3d")}
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		b.add_theme_color_override(state, Color.WHITE)
 	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.85))
@@ -67,20 +72,12 @@ static func button(b: Button, colour := "green", font_size := 34, h := 30.0) -> 
 	b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, 96)
 
 
-## A wooden tab: bright when it's the open one.
+## A tab: a green pill when it's the open one, a soft blue pill otherwise.
 static func tab(b: Button, on: bool) -> void:
-	var name := "tab_on" if on else "tab_off"
-	var st := box(name, [70, 50, 70, 54], 30, 14) if on else box(name, [64, 44, 64, 48], 30, 14)
-	for s in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-		b.add_theme_stylebox_override(s, st)
-	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
-		b.add_theme_color_override(state, Color.WHITE if on else Color("f3dfc4"))
-	b.add_theme_color_override("font_outline_color", Color("5a3214"))
-	b.add_theme_constant_override("outline_size", 8)
-	b.add_theme_font_override("font", TITLE_FONT)
-	b.add_theme_font_size_override("font_size", 36)
-	b.custom_minimum_size = Vector2(200, 86)
+	button(b, "green" if on else "blue", 34, 30)
+	b.custom_minimum_size = Vector2(210, 88)
+	if not on:
+		b.modulate = Color(1, 1, 1, 0.9)
 
 
 ## A heading on the red cloth ribbon.
@@ -100,11 +97,30 @@ static func section(text: String) -> Control:
 	return holder
 
 
-## The parchment row behind one stall or the build card; golden when ready.
-static func row_style(ready := false) -> StyleBoxTexture:
+## The card behind one stall or the build card: light cream with rounded
+## corners and a soft shadow; a gold edge and glow when it's ready.
+static func row_style(ready := false) -> StyleBoxFlat:
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color("fffaf0")
+	st.set_corner_radius_all(28)
+	st.content_margin_left = 30
+	st.content_margin_right = 30
+	st.content_margin_top = 24
+	st.content_margin_bottom = 24
+	st.shadow_color = Color(0.35, 0.2, 0.05, 0.18)
+	st.shadow_size = 10
+	st.shadow_offset = Vector2(0, 5)
 	if ready:
-		return box("row_panel_ready", [70, 64, 70, 66], 34, 26)
-	return box("row_panel", [60, 54, 60, 56], 30, 22)
+		st.bg_color = Color("fff6dc")
+		st.set_border_width_all(5)
+		st.border_color = Color("f2b632")
+		st.shadow_color = Color(1.0, 0.75, 0.2, 0.45)
+		st.shadow_size = 18
+		st.shadow_offset = Vector2.ZERO
+	else:
+		st.set_border_width_all(2)
+		st.border_color = Color("ecdcc0")
+	return st
 
 
 static func title(text: String, size := 34, colour := INK) -> Label:

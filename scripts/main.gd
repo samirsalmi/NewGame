@@ -1213,18 +1213,8 @@ func _open_panel(title: String, body: Control) -> void:
 	heading.add_theme_color_override("font_outline_color", Color("7a1a14"))
 	heading.add_theme_color_override("font_shadow_color", Color(0.3, 0.05, 0.02, 0.5))
 	if title == "Workshop":
-		# The workshop hangs its own wooden sign, hammer and saw on the left
-		var sign := WSkin.box("workshop_sign", [190, 112, 60, 44], 0, 0)
-		sign.content_margin_left = 190
-		sign.content_margin_right = 70
-		sign.content_margin_top = 116
-		sign.content_margin_bottom = 40
-		ribbon.add_theme_stylebox_override("panel", sign)
-		ribbon.set_meta("sign", true)
 		heading.add_theme_font_override("font", WSkin.TITLE_FONT)
-		heading.add_theme_font_size_override("font_size", 52)
-		heading.add_theme_color_override("font_outline_color", Color("4a2a10"))
-		heading.add_theme_constant_override("outline_size", 10)
+		heading.add_theme_font_size_override("font_size", 50)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.offset_top = -4
 	ribbon.add_child(heading)
@@ -1286,10 +1276,6 @@ func _fit_panel(holder: Variant, panel: Variant, scroll: Variant, body: Variant,
 	ribbon_size.x = clampf(maxf(ribbon_size.x, 460.0), 0.0, panel_size.x - 2.0 * CLOSE_SIDE)
 	ribbon.size = ribbon_size
 	ribbon.position = Vector2((panel_size.x - ribbon_size.x) / 2.0, -ribbon_size.y / 2.0 + 18)
-	if ribbon.has_meta("sign"):
-		ribbon_size.x = maxf(ribbon_size.x, ribbon_size.y * 640.0 / 278.0)
-		ribbon.size = ribbon_size
-		ribbon.position = Vector2((panel_size.x - ribbon_size.x) / 2.0, -ribbon_size.y * 0.62 + 40)
 	close.position = Vector2(panel_size.x - CLOSE_SIDE + 22, -30)
 	for k in clips.size():
 		var clip: Control = clips[k]
@@ -2325,7 +2311,7 @@ func _workshop_stalls(body: VBoxContainer) -> void:
 	var planks := GameState.part_count(GameData.PLANKS)
 	var frames := GameState.part_count(GameData.FRAME)
 	var build_box := VBoxContainer.new()
-	build_box.add_theme_constant_override("separation", 10)
+	build_box.add_theme_constant_override("separation", 16)
 	var recipe := HBoxContainer.new()
 	recipe.alignment = BoxContainer.ALIGNMENT_CENTER
 	recipe.add_theme_constant_override("separation", 6)
@@ -2345,7 +2331,7 @@ func _workshop_stalls(body: VBoxContainer) -> void:
 	build_buttons.add_theme_constant_override("separation", 20)
 	var make_frame := _ws_button(func():
 		GameState.merge_parts(GameData.PLANKS)
-		_rebuild_workshop(), "Make a frame", "wood")
+		_rebuild_workshop(), "Make a frame", "blue")
 	make_frame.name = "MakeFrame"
 	make_frame.disabled = planks < 2
 	build_buttons.add_child(make_frame)
@@ -2410,7 +2396,7 @@ func _stall_card(kind: String) -> Control:
 			break
 	var open := _open_stalls.has(kind)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
+	box.add_theme_constant_override("separation", 16)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	# The stall with its best level on a big ribbon
