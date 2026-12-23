@@ -1,0 +1,45 @@
+{
+ "grid": [
+  6,
+  4
+ ],
+ "items": [
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  {
+   "dest": "ui/button_world.png"
+  },
+  {
+   "dest": "world/outside_algiers_cafe.png"
+  },
+  {
+   "dest": "world/outside_paris_bistro.png"
+  },
+  {
+   "dest": "world/outside_rome_trattoria.png"
+  },
+  {
+   "dest": "ui/renovate.png"
+  },
+  {
+   "dest": "ui/medal.png"
+  }
+ ],
+ "cell": 256
+}

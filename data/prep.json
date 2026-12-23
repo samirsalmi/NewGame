@@ -1,0 +1,410 @@
+[
+  {
+    "id": "carrot_and_apple_sticks",
+    "name": "Carrot and apple sticks",
+    "machine": "cutting_board",
+    "ingredients": [
+      "carrot",
+      "apple"
+    ],
+    "machine_level": 1,
+    "unlock_level": 1,
+    "seconds": 5,
+    "sprite": "prep/carrot_and_apple_sticks.png",
+    "value": 17.64
+  },
+  {
+    "id": "slaw_mix",
+    "name": "Slaw mix",
+    "machine": "cutting_board",
+    "ingredients": [
+      "cabbage",
+      "carrot",
+      "onion"
+    ],
+    "machine_level": 1,
+    "unlock_level": 3,
+    "seconds": 8,
+    "sprite": "prep/slaw_mix.png",
+    "value": 49.72
+  },
+  {
+    "id": "soup_vegetables",
+    "name": "Soup vegetables",
+    "machine": "cutting_board",
+    "ingredients": [
+      "onion",
+      "potato",
+      "carrot"
+    ],
+    "machine_level": 1,
+    "unlock_level": 4,
+    "seconds": 8,
+    "sprite": "prep/soup_vegetables.png",
+    "value": 15.02
+  },
+  {
+    "id": "lamb_cubes",
+    "name": "Lamb cubes",
+    "machine": "cutting_board",
+    "ingredients": [
+      "lamb_shoulder",
+      "onion"
+    ],
+    "machine_level": 1,
+    "unlock_level": 10,
+    "seconds": 15,
+    "sprite": "prep/lamb_cubes.png",
+    "value": 68.15
+  },
+  {
+    "id": "burger_toppings",
+    "name": "Burger toppings",
+    "machine": "cutting_board",
+    "ingredients": [
+      "tomato",
+      "onion",
+      "cabbage"
+    ],
+    "machine_level": 1,
+    "unlock_level": 24,
+    "seconds": 10,
+    "sprite": "prep/burger_toppings.png",
+    "value": 59.42
+  },
+  {
+    "id": "potato_wedges",
+    "name": "Potato wedges",
+    "machine": "cutting_board",
+    "ingredients": [
+      "potato"
+    ],
+    "machine_level": 1,
+    "unlock_level": 30,
+    "seconds": 4,
+    "sprite": "prep/potato_wedges.png",
+    "value": 4.2
+  },
+  {
+    "id": "skewer_vegetables",
+    "name": "Skewer vegetables",
+    "machine": "cutting_board",
+    "ingredients": [
+      "bell_pepper",
+      "onion",
+      "pumpkin"
+    ],
+    "machine_level": 2,
+    "unlock_level": 30,
+    "seconds": 12,
+    "sprite": "prep/skewer_vegetables.png",
+    "value": 255.21
+  },
+  {
+    "id": "salsa_mix",
+    "name": "Salsa mix",
+    "machine": "cutting_board",
+    "ingredients": [
+      "tomato",
+      "onion"
+    ],
+    "machine_level": 1,
+    "unlock_level": 31,
+    "seconds": 8,
+    "sprite": "prep/salsa_mix.png",
+    "value": 20.52
+  },
+  {
+    "id": "fruit_chunks",
+    "name": "Fruit chunks",
+    "machine": "cutting_board",
+    "ingredients": [
+      "watermelon",
+      "apple",
+      "banana"
+    ],
+    "machine_level": 1,
+    "unlock_level": 22,
+    "seconds": 8,
+    "sprite": "prep/fruit_chunks.png",
+    "value": 29.34
+  },
+  {
+    "id": "tomato_sauce",
+    "name": "Tomato sauce",
+    "machine": "stove",
+    "ingredients": [
+      "tomato",
+      "garlic",
+      "olive_oil"
+    ],
+    "machine_level": 1,
+    "unlock_level": 28,
+    "seconds": 60,
+    "sprite": "prep/tomato_sauce.png",
+    "value": 146.04
+  },
+  {
+    "id": "tortilla",
+    "name": "Tortilla",
+    "machine": "stove",
+    "ingredients": [
+      "flour",
+      "olive_oil",
+      "salt"
+    ],
+    "machine_level": 1,
+    "unlock_level": 31,
+    "seconds": 30,
+    "sprite": "prep/tortilla.png",
+    "value": 131.82
+  },
+  {
+    "id": "steamed_rice",
+    "name": "Steamed rice",
+    "machine": "stove",
+    "ingredients": [
+      "rice",
+      "salt"
+    ],
+    "machine_level": 1,
+    "unlock_level": 36,
+    "seconds": 60,
+    "sprite": "prep/steamed_rice.png",
+    "value": 30.78
+  },
+  {
+    "id": "custard",
+    "name": "Custard",
+    "machine": "stove",
+    "ingredients": [
+      "milk",
+      "egg",
+      "sugar"
+    ],
+    "machine_level": 1,
+    "unlock_level": 46,
+    "seconds": 60,
+    "sprite": "prep/custard.png",
+    "value": 20.23
+  },
+  {
+    "id": "caramel",
+    "name": "Caramel",
+    "machine": "stove",
+    "ingredients": [
+      "sugar",
+      "butter"
+    ],
+    "machine_level": 1,
+    "unlock_level": 46,
+    "seconds": 45,
+    "sprite": "prep/caramel.png",
+    "value": 41.01
+  },
+  {
+    "id": "burger_mix",
+    "name": "Burger mix",
+    "machine": "mixing_bowl",
+    "ingredients": [
+      "beef_mince",
+      "onion",
+      "black_pepper"
+    ],
+    "machine_level": 1,
+    "unlock_level": 24,
+    "seconds": 30,
+    "sprite": "prep/burger_mix.png",
+    "value": 27.5
+  },
+  {
+    "id": "pancake_batter",
+    "name": "Pancake batter",
+    "machine": "mixing_bowl",
+    "ingredients": [
+      "flour",
+      "egg",
+      "milk"
+    ],
+    "machine_level": 1,
+    "unlock_level": 25,
+    "seconds": 20,
+    "sprite": "prep/pancake_batter.png",
+    "value": 13.3
+  },
+  {
+    "id": "frying_batter",
+    "name": "Frying batter",
+    "machine": "mixing_bowl",
+    "ingredients": [
+      "flour",
+      "egg",
+      "salt"
+    ],
+    "machine_level": 1,
+    "unlock_level": 30,
+    "seconds": 15,
+    "sprite": "prep/frying_batter.png",
+    "value": 13.3
+  },
+  {
+    "id": "bread_dough",
+    "name": "Bread dough",
+    "machine": "mixing_bowl",
+    "ingredients": [
+      "flour",
+      "salt"
+    ],
+    "machine_level": 1,
+    "unlock_level": 40,
+    "seconds": 20,
+    "sprite": "prep/bread_dough.png",
+    "value": 9.3
+  },
+  {
+    "id": "cookie_dough",
+    "name": "Cookie dough",
+    "machine": "mixing_bowl",
+    "ingredients": [
+      "flour",
+      "sugar",
+      "butter"
+    ],
+    "machine_level": 1,
+    "unlock_level": 58,
+    "seconds": 25,
+    "sprite": "prep/cookie_dough.png",
+    "value": 47.31
+  },
+  {
+    "id": "ice_cream_base",
+    "name": "Ice cream base",
+    "machine": "mixing_bowl",
+    "ingredients": [
+      "milk",
+      "cream",
+      "sugar"
+    ],
+    "machine_level": 2,
+    "unlock_level": 66,
+    "seconds": 40,
+    "sprite": "prep/ice_cream_base.png",
+    "value": 29.46
+  },
+  {
+    "id": "whipped_cream",
+    "name": "Whipped cream",
+    "machine": "mixing_bowl",
+    "ingredients": [
+      "cream",
+      "sugar"
+    ],
+    "machine_level": 1,
+    "unlock_level": 70,
+    "seconds": 15,
+    "sprite": "prep/whipped_cream.png",
+    "value": 26.46
+  },
+  {
+    "id": "cake_batter",
+    "name": "Cake batter",
+    "machine": "mixing_bowl",
+    "ingredients": [
+      "flour",
+      "sugar",
+      "egg",
+      "butter"
+    ],
+    "machine_level": 2,
+    "unlock_level": 93,
+    "seconds": 45,
+    "sprite": "prep/cake_batter.png",
+    "value": 51.31
+  },
+  {
+    "id": "pesto",
+    "name": "Pesto",
+    "machine": "mixing_bowl",
+    "ingredients": [
+      "basil",
+      "olive_oil",
+      "parmesan_wedge"
+    ],
+    "machine_level": 1,
+    "unlock_level": 99,
+    "seconds": 30,
+    "sprite": "prep/pesto.png",
+    "value": 393.05
+  },
+  {
+    "id": "burger_bun",
+    "name": "Burger bun",
+    "machine": "oven",
+    "ingredients": [
+      "bread_dough",
+      "egg"
+    ],
+    "machine_level": 1,
+    "unlock_level": 45,
+    "seconds": 120,
+    "sprite": "prep/burger_bun.png",
+    "value": 13.3
+  },
+  {
+    "id": "fresh_pasta",
+    "name": "Fresh pasta",
+    "machine": "pasta_maker",
+    "ingredients": [
+      "flour",
+      "egg"
+    ],
+    "machine_level": 1,
+    "unlock_level": 99,
+    "seconds": 60,
+    "sprite": "prep/fresh_pasta.png",
+    "value": 10.3
+  },
+  {
+    "id": "noodles",
+    "name": "Noodles",
+    "machine": "pasta_maker",
+    "ingredients": [
+      "flour",
+      "salt"
+    ],
+    "machine_level": 1,
+    "unlock_level": 109,
+    "seconds": 60,
+    "sprite": "prep/noodles.png",
+    "value": 9.3
+  },
+  {
+    "id": "dumpling_wrapper",
+    "name": "Dumpling wrapper",
+    "machine": "pasta_maker",
+    "ingredients": [
+      "flour",
+      "egg",
+      "salt"
+    ],
+    "machine_level": 1,
+    "unlock_level": 135,
+    "seconds": 60,
+    "sprite": "prep/dumpling_wrapper.png",
+    "value": 13.3
+  },
+  {
+    "id": "smoked_mackerel",
+    "name": "Smoked mackerel",
+    "machine": "smoker",
+    "ingredients": [
+      "mackerel",
+      "salt"
+    ],
+    "machine_level": 1,
+    "unlock_level": 127,
+    "seconds": 600,
+    "sprite": "prep/smoked_mackerel.png",
+    "value": 45.0
+  }
+]

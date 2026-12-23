@@ -1,0 +1,93 @@
+{
+ "grid": [
+  6,
+  4
+ ],
+ "items": [
+  {
+   "dest": "farm/plots/soil_empty.png",
+   "group": "soil",
+   "align": "bottom"
+  },
+  {
+   "dest": "farm/plots/soil_seeds.png",
+   "group": "soil",
+   "align": "bottom"
+  },
+  {
+   "dest": "farm/plots/soil_sprout.png",
+   "group": "soil",
+   "align": "bottom"
+  },
+  {
+   "dest": "farm/plots/soil_young.png",
+   "group": "soil",
+   "align": "bottom"
+  },
+  {
+   "dest": "farm/crops/orchard/sapling.png"
+  },
+  {
+   "dest": "farm/crops/orchard/tree_ripe.png"
+  },
+  {
+   "dest": "farm/buildings/hen_house.png"
+  },
+  {
+   "dest": "farm/animals/hen_nest.png"
+  },
+  {
+   "dest": "farm/buildings/red_barn.png"
+  },
+  {
+   "dest": "farm/animals/cow.png"
+  },
+  {
+   "dest": "farm/buildings/fish_pond.png"
+  },
+  {
+   "dest": "farm/crops/coffee/bush_ripe.png"
+  },
+  {
+   "dest": "farm/crops/wheat_field/sprouts.png",
+   "group": "soil",
+   "align": "bottom"
+  },
+  {
+   "dest": "farm/crops/wheat_field/ripe.png",
+   "group": "soil",
+   "align": "bottom"
+  },
+  {
+   "dest": "farm/crate_empty.png"
+  },
+  {
+   "dest": "farm/crate_full.png"
+  },
+  {
+   "dest": "ui/cash.png"
+  },
+  {
+   "dest": "ui/cash_stack.png"
+  },
+  {
+   "dest": "farm/truck.png"
+  },
+  {
+   "dest": "farm/gate.png"
+  },
+  {
+   "dest": "farm/scarecrow.png"
+  },
+  {
+   "dest": "farm/watering_can.png"
+  },
+  {
+   "dest": "ui/button_farm.png"
+  },
+  {
+   "dest": "farm/tiles/grass.png"
+  }
+ ],
+ "cell": 256
+}

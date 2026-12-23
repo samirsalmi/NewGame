@@ -1,0 +1,76 @@
+{
+ "grid": [
+  6,
+  4
+ ],
+ "items": [
+  {
+   "dest": "machines/wok.png"
+  },
+  {
+   "dest": "parts/wok_blank.png"
+  },
+  {
+   "dest": "parts/gas_ring.png"
+  },
+  {
+   "dest": "machines/pasta_maker.png"
+  },
+  {
+   "dest": "parts/steel_rollers.png"
+  },
+  {
+   "dest": "parts/hand_crank.png"
+  },
+  {
+   "dest": "machines/smoker.png"
+  },
+  {
+   "dest": "parts/smoker_barrel.png"
+  },
+  {
+   "dest": "parts/smoker_chimney.png"
+  },
+  {
+   "dest": "machines/steamer.png"
+  },
+  {
+   "dest": "parts/bamboo_ring.png"
+  },
+  {
+   "dest": "parts/bamboo_lid.png"
+  },
+  {
+   "dest": "ui/serve_button.png"
+  },
+  null,
+  null,
+  {
+   "dest": "prep/tomato_sauce.png"
+  },
+  {
+   "dest": "prep/burger_bun.png"
+  },
+  {
+   "dest": "prep/tortilla.png"
+  },
+  {
+   "dest": "prep/custard.png"
+  },
+  {
+   "dest": "prep/caramel.png"
+  },
+  {
+   "dest": "prep/pesto.png"
+  },
+  {
+   "dest": "prep/steamed_rice.png"
+  },
+  {
+   "dest": "prep/fresh_pasta.png"
+  },
+  {
+   "dest": "prep/noodles.png"
+  }
+ ]
+}

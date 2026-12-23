@@ -1,0 +1,80 @@
+{
+ "grid": [
+  6,
+  4
+ ],
+ "items": [
+  {
+   "dest": "items/fish/sardine.png"
+  },
+  {
+   "dest": "items/fish/mackerel.png"
+  },
+  {
+   "dest": "items/fish/cod.png"
+  },
+  {
+   "dest": "items/fish/sea_bass.png"
+  },
+  {
+   "dest": "items/fish/salmon.png"
+  },
+  {
+   "dest": "items/fish/tuna_steak.png"
+  },
+  {
+   "dest": "items/seafood/mussels.png"
+  },
+  {
+   "dest": "items/seafood/squid.png"
+  },
+  {
+   "dest": "items/seafood/shrimp.png"
+  },
+  {
+   "dest": "items/seafood/scallops.png"
+  },
+  {
+   "dest": "items/seafood/lobster.png"
+  },
+  {
+   "dest": "prep/carrot_and_apple_sticks.png"
+  },
+  {
+   "dest": "prep/slaw_mix.png"
+  },
+  {
+   "dest": "prep/fruit_chunks.png"
+  },
+  {
+   "dest": "prep/potato_wedges.png"
+  },
+  {
+   "dest": "prep/salsa_mix.png"
+  },
+  {
+   "dest": "prep/skewer_vegetables.png"
+  },
+  {
+   "dest": "prep/burger_toppings.png"
+  },
+  {
+   "dest": "prep/lamb_cubes.png"
+  },
+  {
+   "dest": "prep/pancake_batter.png"
+  },
+  {
+   "dest": "prep/whipped_cream.png"
+  },
+  {
+   "dest": "prep/cookie_dough.png"
+  },
+  {
+   "dest": "prep/cake_batter.png"
+  },
+  {
+   "dest": "prep/frying_batter.png"
+  }
+ ]
+}

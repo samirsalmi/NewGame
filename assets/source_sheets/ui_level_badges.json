@@ -1,0 +1,56 @@
+{
+ "grid": [
+  4,
+  3
+ ],
+ "items": [
+  {
+   "dest": "ui/levels/badge_1.png",
+   "group": "badges"
+  },
+  {
+   "dest": "ui/levels/badge_2.png",
+   "group": "badges"
+  },
+  {
+   "dest": "ui/levels/badge_5.png",
+   "group": "badges"
+  },
+  {
+   "dest": "ui/levels/badge_6.png",
+   "group": "badges"
+  },
+  {
+   "dest": "ui/levels/badge_8.png",
+   "group": "badges"
+  },
+  {
+   "dest": "ui/levels/badge_9.png",
+   "group": "badges"
+  },
+  {
+   "dest": "ui/levels/badge_11.png",
+   "group": "badges"
+  },
+  {
+   "dest": "ui/levels/badge_10.png",
+   "group": "badges"
+  },
+  {
+   "dest": "ui/levels/badge_4.png",
+   "group": "badges"
+  },
+  {
+   "dest": "ui/levels/badge_7.png",
+   "group": "badges"
+  },
+  {
+   "dest": "ui/levels/badge_3.png",
+   "group": "badges"
+  },
+  {
+   "dest": "ui/levels/badge_12.png",
+   "group": "badges"
+  }
+ ]
+}

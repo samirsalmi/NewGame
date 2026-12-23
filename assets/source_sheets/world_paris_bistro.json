@@ -1,0 +1,34 @@
+{
+ "grid": [
+  6,
+  4
+ ],
+ "cell": 256,
+ "items": [
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null
+ ],
+ "note": "Pieces of the retired square-room bistro; renovations now use whole-room pictures (tools/renovation_diff.py)."
+}

@@ -1,0 +1,91 @@
+{
+ "grid": [
+  6,
+  4
+ ],
+ "items": [
+  {
+   "dest": "market/tiles/dirt.png",
+   "group": "tiles",
+   "align": "bottom"
+  },
+  {
+   "dest": "market/tiles/planks.png",
+   "group": "tiles",
+   "align": "bottom"
+  },
+  {
+   "dest": "market/tiles/cobble.png",
+   "group": "tiles",
+   "align": "bottom"
+  },
+  {
+   "dest": "market/tiles/stone.png",
+   "group": "tiles",
+   "align": "bottom"
+  },
+  {
+   "dest": "market/spot_empty.png",
+   "group": "tiles",
+   "align": "bottom"
+  },
+  {
+   "dest": "market/sign_post.png"
+  },
+  {
+   "dest": "market/crate_broken.png"
+  },
+  {
+   "dest": "market/rubble.png"
+  },
+  {
+   "dest": "market/crate_stack.png"
+  },
+  {
+   "dest": "market/bunting.png"
+  },
+  {
+   "dest": "market/lamp_old.png"
+  },
+  {
+   "dest": "market/lamp_fancy.png"
+  },
+  {
+   "dest": "market/planter.png"
+  },
+  {
+   "dest": "market/bench.png"
+  },
+  {
+   "dest": "market/awning.png"
+  },
+  {
+   "dest": "market/fountain.png"
+  },
+  {
+   "dest": "market/arch.png"
+  },
+  {
+   "dest": "market/olive_tree.png"
+  },
+  {
+   "dest": "market/sign_hanging.png"
+  },
+  {
+   "dest": "market/handcart.png"
+  },
+  {
+   "dest": "market/barrel.png"
+  },
+  {
+   "dest": "market/basket.png"
+  },
+  {
+   "dest": "market/fence_locked.png"
+  },
+  {
+   "dest": "market/shop_front.png"
+  }
+ ],
+ "cell": 256
+}

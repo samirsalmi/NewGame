@@ -1,0 +1,80 @@
+{
+ "grid": [
+  6,
+  4
+ ],
+ "items": [
+  {
+   "dest": "prep/dumpling_wrapper.png"
+  },
+  {
+   "dest": "prep/smoked_mackerel.png"
+  },
+  {
+   "dest": "dishes/watermelon_mint_juice.png"
+  },
+  {
+   "dest": "dishes/shakshuka.png"
+  },
+  {
+   "dest": "dishes/rice_pudding.png"
+  },
+  {
+   "dest": "dishes/meatballs_in_tomato_sauce.png"
+  },
+  {
+   "dest": "dishes/spaghetti_bolognese.png"
+  },
+  {
+   "dest": "dishes/beef_burrito.png"
+  },
+  {
+   "dest": "dishes/chicken_tacos.png"
+  },
+  {
+   "dest": "dishes/chicken_burger.png"
+  },
+  {
+   "dest": "dishes/fish_tacos.png"
+  },
+  {
+   "dest": "dishes/creme_caramel.png"
+  },
+  {
+   "dest": "dishes/strawberry_milkshake.png"
+  },
+  {
+   "dest": "dishes/iced_coffee.png"
+  },
+  {
+   "dest": "dishes/iced_tea.png"
+  },
+  {
+   "dest": "dishes/chocolate_mousse.png"
+  },
+  {
+   "dest": "dishes/baklava.png"
+  },
+  {
+   "dest": "dishes/tiramisu.png"
+  },
+  {
+   "dest": "dishes/egg_fried_rice.png"
+  },
+  {
+   "dest": "dishes/vegetable_stir_fry.png"
+  },
+  {
+   "dest": "dishes/beef_stir_fry.png"
+  },
+  {
+   "dest": "dishes/sweet_and_sour_chicken.png"
+  },
+  {
+   "dest": "dishes/honey_glazed_duck.png"
+  },
+  {
+   "dest": "dishes/shrimp_noodles.png"
+  }
+ ]
+}

@@ -14,6 +14,9 @@ where each cell goes:
       ]
     }
 
+Optional: "cell": 256 at the top makes smaller sprites (the default is 512),
+and "cell" on one item overrides it for that item.
+
 Optional per item: "align": "bottom" (stand on a shared baseline, for crop
 growth stages) and "group": "<name>" (items in a group share one scale, so
 growth stages or tiers keep their relative size).
@@ -26,15 +29,20 @@ Sheets may have a transparent background or a plain light one (white, cream,
 light grey): a plain background is removed from the edges inwards, so white
 highlights inside an item are kept.
 
-Needs: pip install pillow numpy opencv-python-headless
+Needs: pip install pillow numpy (opencv-python-headless makes it faster and
+joins stray specks to their item; without it each grid cell is cut on its own)
 """
 import json
 import sys
 from pathlib import Path
 
-import cv2
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
+
+try:
+    import cv2
+except ImportError:      # no OpenCV: slower pure numpy fallbacks below
+    cv2 = None
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "assets"
@@ -60,20 +68,61 @@ def remove_plain_background(im):
     bg = np.median(border, axis=0)
     near = (np.abs(rgb - bg).max(axis=2) <= BG_TOL).astype(np.uint8)
     # keep only background that touches the border (flood fill through "near" pixels)
-    n, lab = cv2.connectedComponents(near, connectivity=4)
-    edge_labels = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
-    bgmask = np.isin(lab, list(edge_labels))
+    if cv2 is not None:
+        n, lab = cv2.connectedComponents(near, connectivity=4)
+        edge_labels = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
+        bgmask = np.isin(lab, list(edge_labels))
+    else:
+        bgmask = _flood_from_border(near.astype(bool))
     alpha = np.where(bgmask, 0, 255).astype(np.uint8)
     # soften the cut edge by one pixel
-    alpha = cv2.GaussianBlur(alpha, (3, 3), 0)
+    if cv2 is not None:
+        alpha = cv2.GaussianBlur(alpha, (3, 3), 0)
+    else:
+        alpha = np.array(Image.fromarray(alpha).filter(ImageFilter.GaussianBlur(0.8)))
     alpha[bgmask & (alpha < 128)] = 0
     out = im.copy()
     out[:, :, 3] = alpha
     return out
 
 
+def _flood_from_border(near):
+    """Pixels of `near` joined to the image border through `near` (4-neighbours)."""
+    seen = np.zeros_like(near)
+    seen[0], seen[-1], seen[:, 0], seen[:, -1] = near[0], near[-1], near[:, 0], near[:, -1]
+    while True:
+        grown = seen.copy()
+        grown[1:] |= seen[:-1]
+        grown[:-1] |= seen[1:]
+        grown[:, 1:] |= seen[:, :-1]
+        grown[:, :-1] |= seen[:, 1:]
+        grown &= near
+        if (grown == seen).all():
+            return seen
+        seen = grown
+
+
+def _cells_by_grid(im, cols, rows):
+    """Without OpenCV: each grid cell's visible pixels, cropped to their box."""
+    h, w = im.shape[:2]
+    out = []
+    for r in range(rows):
+        for c in range(cols):
+            x0, x1 = round(c * w / cols), round((c + 1) * w / cols)
+            y0, y1 = round(r * h / rows), round((r + 1) * h / rows)
+            cell = im[y0:y1, x0:x1]
+            ys, xs = np.nonzero(cell[:, :, 3] > 8)
+            if len(xs) < 30:
+                out.append(None)
+                continue
+            out.append(cell[ys.min():ys.max() + 1, xs.min():xs.max() + 1].copy())
+    return out
+
+
 def cells_from_sheet(im, cols, rows):
     """Group the sheet's pixels into cells by where each blob's centre falls."""
+    if cv2 is None:
+        return _cells_by_grid(im, cols, rows)
     h, w = im.shape[:2]
     mask = (im[:, :, 3] > 8).astype(np.uint8)
     # join nearby specks (steam, sparkles, crumbs) to their object before grouping
@@ -112,7 +161,7 @@ def cells_from_sheet(im, cols, rows):
     return out
 
 
-def frame(crop, scale, align_bottom=False, baseline=None):
+def frame(crop, scale, align_bottom=False, baseline=None, cell=CELL):
     h, w = crop.shape[:2]
     nw, nh = max(1, round(w * scale)), max(1, round(h * scale))
     img = Image.fromarray(crop).resize((nw, nh), Image.LANCZOS)
@@ -120,6 +169,8 @@ def frame(crop, scale, align_bottom=False, baseline=None):
     x = (CELL - nw) // 2
     y = baseline - nh if align_bottom else (CELL - nh) // 2
     canvas.alpha_composite(img, (x, y))
+    if cell != CELL:
+        canvas = canvas.resize((cell, cell), Image.LANCZOS)
     return canvas
 
 
@@ -150,7 +201,7 @@ def cut(manifest_path):
             missing.append(f"cell {idx + 1}: {item['dest']}")
             continue
         scale = group_scale.get(item.get("group"), CELL * FILL / max(crop.shape[:2]))
-        img = frame(crop, scale, item.get("align") == "bottom", baseline)
+        img = frame(crop, scale, item.get("align") == "bottom", baseline, int(item.get("cell", spec.get("cell", CELL))))
         dest = ASSETS / item["dest"]
         dest.parent.mkdir(parents=True, exist_ok=True)
         img.save(dest)

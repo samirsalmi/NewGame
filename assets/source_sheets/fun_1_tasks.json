@@ -1,0 +1,44 @@
+{
+ "grid": [
+  4,
+  3
+ ],
+ "items": [
+  {
+   "dest": "ui/fun/task_board.png"
+  },
+  {
+   "dest": "ui/fun/request_note.png"
+  },
+  {
+   "dest": "ui/fun/bolts_small.png"
+  },
+  {
+   "dest": "ui/fun/bolts_big.png"
+  },
+  {
+   "dest": "ui/fun/crate_closed.png"
+  },
+  {
+   "dest": "ui/fun/crate_open.png"
+  },
+  {
+   "dest": "ui/fun/crate_bolts.png"
+  },
+  {
+   "dest": "ui/fun/dust_puff.png"
+  },
+  {
+   "dest": "ui/fun/basket_catch.png"
+  },
+  {
+   "dest": "ui/fun/basket_red.png"
+  },
+  {
+   "dest": "ui/fun/basket_green.png"
+  },
+  {
+   "dest": "ui/fun/basket_yellow.png"
+  }
+ ]
+}

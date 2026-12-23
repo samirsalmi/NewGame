@@ -3,8 +3,9 @@
   "dish_multiplier": 3,
   "warehouse_share": 0.4,
   "order_share": 1.5,
-  "energy_cap": 100,
-  "minutes_per_energy": 2,
+  "energy_cap": 240,
+  "energy_cap_per_level": 4,
+  "minutes_per_energy": 0.6,
   "drop_odds_by_shop_level": [
     [
       0.8,

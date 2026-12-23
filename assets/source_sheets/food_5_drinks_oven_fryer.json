@@ -1,0 +1,80 @@
+{
+ "grid": [
+  6,
+  4
+ ],
+ "items": [
+  {
+   "dest": "dishes/cup_of_tea.png"
+  },
+  {
+   "dest": "dishes/cappuccino.png"
+  },
+  {
+   "dest": "dishes/mint_tea.png"
+  },
+  {
+   "dest": "dishes/hot_chocolate.png"
+  },
+  {
+   "dest": "dishes/matcha_latte.png"
+  },
+  {
+   "dest": "dishes/vanilla_latte.png"
+  },
+  {
+   "dest": "dishes/roast_potatoes.png"
+  },
+  {
+   "dest": "dishes/butter_cookies.png"
+  },
+  {
+   "dest": "dishes/margherita_pizza.png"
+  },
+  {
+   "dest": "dishes/apple_pie.png"
+  },
+  {
+   "dest": "dishes/cinnamon_rolls.png"
+  },
+  {
+   "dest": "dishes/roast_chicken.png"
+  },
+  {
+   "dest": "dishes/lasagne.png"
+  },
+  {
+   "dest": "dishes/roast_turkey.png"
+  },
+  {
+   "dest": "dishes/roast_leg_of_lamb.png"
+  },
+  {
+   "dest": "dishes/baked_salmon.png"
+  },
+  {
+   "dest": "dishes/french_fries.png"
+  },
+  {
+   "dest": "dishes/onion_rings.png"
+  },
+  {
+   "dest": "dishes/sugar_doughnuts.png"
+  },
+  {
+   "dest": "dishes/apple_fritters.png"
+  },
+  {
+   "dest": "dishes/fried_chicken.png"
+  },
+  {
+   "dest": "dishes/fried_calamari.png"
+  },
+  {
+   "dest": "dishes/fish_and_chips.png"
+  },
+  {
+   "dest": "dishes/grilled_vegetables.png"
+  }
+ ]
+}
