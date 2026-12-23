@@ -211,7 +211,7 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var r := Rect2(Vector2(2, 2), size - Vector2(4, 4))
+	var r := Rect2(Vector2.ZERO, size)   # the card fills its whole spot
 	if uid < 0:
 		# A free spot: Mr.Salmi's dashed card with its plus
 		var free := StyleBoxTexture.new()
@@ -224,19 +224,15 @@ func _draw() -> void:
 		var plus_side := minf(r.size.x, r.size.y) * 0.3
 		draw_texture_rect(PLUS_ART, Rect2(r.get_center() - Vector2(plus_side, plus_side) / 2.0, Vector2(plus_side, plus_side)), false)
 		return
-	# A soft shadow under the card; a warm gold glow while a dish is ready or something hovers over it
-	var under := StyleBoxFlat.new()
-	under.bg_color = Color(0, 0, 0, 0)
-	under.set_corner_radius_all(16)
-	under.shadow_color = Color(0.3, 0.15, 0.0, 0.25)
-	under.shadow_size = 4
-	under.shadow_offset = Vector2(0, 3)
+	# No shadow round the card (Mr.Salmi); only a faint warm glow while a dish is ready
 	if _state == "done" or _hovering:
 		var glow_pulse := 0.5 + 0.5 * sin(_time * 4.0)
-		under.shadow_color = Color(1.0, 0.82, 0.25, 0.22 + 0.1 * glow_pulse)   # just a little glow (Mr.Salmi)
+		var under := StyleBoxFlat.new()
+		under.bg_color = Color(0, 0, 0, 0)
+		under.set_corner_radius_all(16)
+		under.shadow_color = Color(1.0, 0.82, 0.25, 0.22 + 0.1 * glow_pulse)   # just a little glow
 		under.shadow_size = 8
-		under.shadow_offset = Vector2.ZERO
-	draw_style_box(under, r.grow(-4))
+		draw_style_box(under, r.grow(-4))
 	# Mr.Salmi's station card: cream parchment in a thin honey-wood frame
 	var st := StyleBoxTexture.new()
 	st.texture = CARD_ART
