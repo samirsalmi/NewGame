@@ -2299,46 +2299,165 @@ func _workshop_row(picture: Array, name: String, hint: Array, button: Control = 
 
 
 func _workshop_stalls(body: VBoxContainer) -> void:
-	body.add_child(_section_title("Parts"))
-	body.add_child(_part_row(GameData.PLANKS))
+	# Building a new stall: planks make a frame, two frames make a stall
+	body.add_child(_section_title("Build a new stall"))
+	var planks := GameState.part_count(GameData.PLANKS)
 	var frames := GameState.part_count(GameData.FRAME)
-	var build := _merge_button(func(): _choose_stall_kind(), "Build")
+	var build_box := VBoxContainer.new()
+	build_box.add_theme_constant_override("separation", 10)
+	var recipe := Picto.row([GameData.PLANKS, "+", GameData.PLANKS, ">", GameData.FRAME, "+", GameData.FRAME, ">", "stall:fruit_stall"], 70.0, BROWN)
+	recipe.alignment = BoxContainer.ALIGNMENT_CENTER
+	build_box.add_child(recipe)
+	var have := _label("2 wood planks make a stall frame, and 2 frames make a new level 1 stall. You have %d planks and %d frames." % [planks, frames], 28, SOFT)
+	have.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	build_box.add_child(have)
+	var build_buttons := HBoxContainer.new()
+	build_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	build_buttons.add_theme_constant_override("separation", 20)
+	var make_frame := _merge_button(func():
+		GameState.merge_parts(GameData.PLANKS)
+		_rebuild_workshop(), "Make a frame")
+	make_frame.name = "MakeFrame"
+	make_frame.disabled = planks < 2
+	build_buttons.add_child(make_frame)
+	var build := _merge_button(func(): _choose_stall_kind(), "Build a stall")
+	build.name = "BuildStall"
 	build.disabled = frames < 2
-	body.add_child(_workshop_row([GameData.FRAME], "Stall frames x%d" % frames,
-			[GameData.FRAME, "+", GameData.FRAME, "=", "stall:fruit_stall"], build))
+	build_buttons.add_child(build)
+	build_box.add_child(build_buttons)
+	body.add_child(_card(build_box, 18))
+	# Your stalls: one card per kind
+	body.add_child(_section_title("Upgrade your stalls"))
 	for kind in GameData.shop_order:
-		var owned := GameState.stalls_of(kind)
-		if owned.is_empty():
-			continue
-		body.add_child(_section_title(str(GameData.shops[kind]["name"])))
-		var levels := {}
-		for s in owned:
-			levels[int(s["level"])] = levels.get(int(s["level"]), 0) + 1
-		var keys := levels.keys()
-		keys.sort()
-		for lv in keys:
-			var pair := GameState.stall_pair(kind, lv)
-			var hint: Array = []
-			var button: Control = null
-			var buttons := HBoxContainer.new()
-			buttons.add_theme_constant_override("separation", 10)
-			if not pair.is_empty():
-				hint = ["stalllevel:%s:%d" % [kind, lv], "+", "stalllevel:%s:%d" % [kind, lv], "=", "stalllevel:%s:%d" % [kind, lv + 1]]
-				buttons.add_child(_merge_button(func():
-					GameState.merge_stalls(pair[0], pair[1])
-					_rebuild_workshop()))
-			elif levels[lv] >= 2 and GameState.stall_level_opens(lv + 1) > 0:
-				# The next stall level opens later in the game
-				hint = ["stalllevel:%s:%d" % [kind, lv + 1], "lock", "level:%d" % GameState.stall_level_opens(lv + 1)]
-			if lv > 1:
-				var one: Dictionary = owned.filter(func(st): return int(st["level"]) == lv)[0]
-				var down := _merge_button(func():
-					GameState.drop_stall_level(int(one["uid"]))
-					_rebuild_workshop(), "Level down")
-				UiKit.style_button(down, "blue", 30, 24)
-				buttons.add_child(down)
-			body.add_child(_workshop_row(["stalllevel:%s:%d" % [kind, lv]], "Level %d  x%d" % [lv, levels[lv]], hint,
-					buttons if buttons.get_child_count() > 0 else null))
+		if not GameState.stalls_of(kind).is_empty():
+			body.add_child(_stall_card(kind))
+
+
+## One stall kind in the workshop: the stalls you have by level, what upgrading
+## does (two of a level join into one of the next), and, set apart, taking one
+## down a level.
+func _stall_card(kind: String) -> Control:
+	var owned := GameState.stalls_of(kind)
+	var levels := {}
+	for st in owned:
+		levels[int(st["level"])] = levels.get(int(st["level"]), 0) + 1
+	var keys := levels.keys()
+	keys.sort()
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	# Name and what you have
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 14)
+	head.add_child(Picto.make("stall:" + kind, 96.0, BROWN))
+	var head_text := VBoxContainer.new()
+	head_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head_text.alignment = BoxContainer.ALIGNMENT_CENTER
+	head_text.add_child(_title(str(GameData.shops[kind]["name"]), 36, BROWN, false))
+	var have_tokens: Array = []
+	for lv in keys:
+		have_tokens.append_array(["stalllevel:%s:%d" % [kind, lv], "t:x%d" % levels[lv]])
+	var have := Picto.row(have_tokens, 60.0, SOFT)
+	have.alignment = BoxContainer.ALIGNMENT_BEGIN
+	head_text.add_child(have)
+	head.add_child(head_text)
+	box.add_child(head)
+	# Upgrade: the lowest level with two stalls that can join
+	var upgrade_lv := 0
+	var locked_lv := 0
+	for lv in keys:
+		if not GameState.stall_pair(kind, lv).is_empty():
+			upgrade_lv = lv
+			break
+		if levels[lv] >= 2 and GameState.stall_level_opens(lv + 1) > 0 and locked_lv == 0:
+			locked_lv = lv
+	var up := VBoxContainer.new()
+	up.add_theme_constant_override("separation", 6)
+	if upgrade_lv > 0:
+		var to := upgrade_lv + 1
+		var pics := Picto.row(["stalllevel:%s:%d" % [kind, upgrade_lv], "+", "stalllevel:%s:%d" % [kind, upgrade_lv], ">", "stalllevel:%s:%d" % [kind, to]], 70.0, BROWN)
+		pics.alignment = BoxContainer.ALIGNMENT_CENTER
+		up.add_child(pics)
+		var words := _label("Join 2 level %d stalls into 1 level %d stall. It refills every %d s instead of %d s and drops better food. Taps cost %d coins." % [
+				upgrade_lv, to, int(GameData.stall_refill_seconds(to)), int(GameData.stall_refill_seconds(upgrade_lv)),
+				GameData.shop_tap_price(kind, to)], 28, SOFT)
+		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		up.add_child(words)
+		var pair := GameState.stall_pair(kind, upgrade_lv)
+		var button := _merge_button(func():
+			GameState.merge_stalls(pair[0], pair[1])
+			_rebuild_workshop(), "Upgrade to level %d" % to)
+		button.name = "Upgrade_" + kind
+		button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		up.add_child(button)
+	elif locked_lv > 0:
+		var lock := Picto.row(["stalllevel:%s:%d" % [kind, locked_lv + 1], "lock", "level:%d" % GameState.stall_level_opens(locked_lv + 1)], 64.0, SOFT)
+		lock.alignment = BoxContainer.ALIGNMENT_CENTER
+		up.add_child(lock)
+		var words := _label("Level %d stalls open at player level %d." % [locked_lv + 1, GameState.stall_level_opens(locked_lv + 1)], 28, SOFT)
+		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		up.add_child(words)
+	elif keys[-1] < GameData.max_stall_level():
+		var words := _label("To upgrade, you need 2 stalls of the same level. Build or buy another one.", 28, SOFT)
+		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		up.add_child(words)
+	else:
+		var words := _label("Your stalls are at the top level.", 28, SOFT)
+		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		up.add_child(words)
+	box.add_child(up)
+	# Taking one down a level, set apart and small
+	if keys[-1] > 1:
+		box.add_child(HSeparator.new())
+		var top_lv: int = keys[-1]
+		var one: Dictionary = owned.filter(func(st): return int(st["level"]) == top_lv)[0]
+		var down := Button.new()
+		down.name = "LevelDown_" + kind
+		down.text = "Take a level %d stall down to level %d" % [top_lv, top_lv - 1]
+		down.flat = true
+		down.add_theme_font_size_override("font_size", 32)
+		down.add_theme_color_override("font_color", Color("a33b2b"))
+		down.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		down.pressed.connect(func(): _confirm_level_down(int(one["uid"])))
+		box.add_child(down)
+	return _card(box, 18)
+
+
+## Asks before taking a stall down a level, saying what is lost.
+func _confirm_level_down(uid: int) -> void:
+	var s := GameState.stall(uid)
+	if s.is_empty():
+		return
+	var kind: String = s["kind"]
+	var lv := int(s["level"])
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 22)
+	var pics := Picto.row(["stalllevel:%s:%d" % [kind, lv], ">", "stalllevel:%s:%d" % [kind, lv - 1]], 110.0, BROWN)
+	pics.alignment = BoxContainer.ALIGNMENT_CENTER
+	body.add_child(pics)
+	var free_note := " Level 1 fruit and vegetable stalls tap for free." if lv - 1 == 1 and kind in GameState.rule("free_tap_stalls", []) else ""
+	var words := _label("Your level %d %s becomes level %d. The level %d stall that went into it is gone for good, and you can't undo this. It costs no coins.%s" % [
+			lv, str(GameData.shops[kind]["name"]).to_lower(), lv - 1, lv - 1, free_note], 30, SOFT)
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(words)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 20)
+	var yes := Button.new()
+	yes.name = "ConfirmLevelDown"
+	yes.text = "Take it down"
+	UiKit.style_button(yes, "red", 32, 30)
+	yes.pressed.connect(func():
+		GameState.drop_stall_level(uid)
+		_show_workshop("stalls"))
+	buttons.add_child(yes)
+	var no := Button.new()
+	no.name = "KeepLevel"
+	no.text = "Keep it"
+	UiKit.style_button(no, "green", 32, 30)
+	no.pressed.connect(func(): _show_workshop("stalls"))
+	buttons.add_child(no)
+	body.add_child(buttons)
+	_open_panel("Take a stall down a level?", body)
 
 
 func _workshop_machines(body: VBoxContainer) -> void:

@@ -265,7 +265,23 @@ func _ready() -> void:
 					main._show_world()
 				"station": main._show_machine(GS.machines[1]["uid"])
 				"recipes": main._show_recipes("salad_bowl")
-				"workshop": main._show_workshop("stalls")
+				"workshop":
+					if "--rich" in OS.get_cmdline_user_args():
+						# A stall row of every kind: levels to merge, a locked level, parts
+						GS.level = 20
+						GS.stalls.clear()
+						for lv in [1, 1, 2, 3, 3]:
+							GS._add_stall("fruit_stall", lv)
+						GS._add_stall("vegetable_stall", 2)
+						GS._add_stall("butcher", 1)
+						for st in GS.stalls:
+							st["placed"] = true
+						GS.parts = {"planks": 3, "stall_frame": 2}
+						GS.coins = 1840
+					main._show_workshop("stalls")
+					if "--leveldown" in OS.get_cmdline_user_args():
+						await get_tree().create_timer(0.8).timeout
+						main._confirm_level_down(int(GS.stalls_of("fruit_stall")[-1]["uid"]))
 				"machines": main._show_workshop("machines")
 				"menu": main._show_menu()
 				"item": main._show_item("carrot")

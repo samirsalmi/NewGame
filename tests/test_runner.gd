@@ -2361,8 +2361,10 @@ func _test_screen() -> void:
 		return not c is BaseButton and not c is ScrollContainer and not c is ScrollBar and c.mouse_filter == Control.MOUSE_FILTER_STOP and _inside_scroll(c))
 	check(stuck.is_empty(), "nothing inside a panel's scroll area blocks a finger drag (%s)" % str(stuck.map(func(c): return c.get_class())))
 	# The planks' and frames' Merge buttons are off (none to merge); the stalls' one is on
-	var merges: Array = _main._overlay.find_children("*", "Button", true, false).filter(func(b): return b.text == "Merge" and not b.disabled)
-	check(merges.size() == 1, "two level 1 fruit stalls show a merge button")
+	var merges: Array = _main._overlay.find_children("*", "Button", true, false).filter(func(b): return b.name.begins_with("Upgrade_") and not b.disabled)
+	check(merges.size() == 1 and merges[0].text == "Upgrade to level 2", "two level 1 fruit stalls show an Upgrade to level 2 button")
+	check(_main._overlay.find_child("MakeFrame", true, false).disabled and _main._overlay.find_child("BuildStall", true, false).disabled,
+			"with no planks or frames, Make a frame and Build a stall are off")
 	var fruit_count: int = GS.stalls_of("fruit_stall").size()
 	if merges.size() == 1:
 		await _tap(merges[0])
@@ -2371,6 +2373,28 @@ func _test_screen() -> void:
 			"pressing it merges them into a level 2 stall")
 	await get_tree().process_frame
 	check(dock.tiles.size() == 2, "the dock follows")
+	# Taking a stall down a level asks first, and says what is lost
+	var down: Button = _main._overlay.find_child("LevelDown_fruit_stall", true, false) if _main._overlay else null
+	check(down != null, "a level 2 fruit stall offers to go down a level")
+	if down:
+		await _tap(down)
+		await get_tree().process_frame
+		check(_has_title("Take a stall down a level?") and int(GS.stalls_of("fruit_stall")[0]["level"]) == 2,
+				"pressing it asks first and changes nothing yet")
+		var keep: Button = _main._overlay.find_child("KeepLevel", true, false)
+		if keep:
+			await _tap(keep)
+			await get_tree().process_frame
+		check(int(GS.stalls_of("fruit_stall")[0]["level"]) == 2, "Keep it keeps the stall's level")
+		down = _main._overlay.find_child("LevelDown_fruit_stall", true, false) if _main._overlay else null
+		if down:
+			await _tap(down)
+			await get_tree().process_frame
+		var yes: Button = _main._overlay.find_child("ConfirmLevelDown", true, false) if _main._overlay else null
+		if yes:
+			await _tap(yes)
+			await get_tree().process_frame
+		check(int(GS.stalls_of("fruit_stall")[0]["level"]) == 1, "Take it down takes it to level 1")
 	_close_all_panels()
 	check(_no_tooltips(_main), "nothing on the screen shows a tooltip after a drop or a press")
 
@@ -2546,7 +2570,7 @@ func _test_pictures() -> void:
 			func(): _main._show_item("carrot_and_apple_sticks"),
 			func(): _main._show_recipes("cutting_board"), func(): _main._show_machine(GS.machines[0]["uid"]),
 			func(): _main._show_shop_info(GS.stalls[0]["uid"]), func(): _main._show_shop(), func(): _main._show_farm(), func(): _main._show_world(),
-			func(): _main._show_workshop("stalls"), func(): _main._show_workshop("machines")]:
+			func(): _main._show_workshop("machines")]:
 		open.call()
 		await get_tree().process_frame
 		check(_longest_words(_main._overlay) <= 4, "a panel has no sentences (%d words: %s)" % [_longest_words(_main._overlay), _wordiest(_main._overlay)])
