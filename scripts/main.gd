@@ -71,6 +71,7 @@ var _xp_bar: ProgressBar
 var _xp_text: Label
 var _coins_button: Button
 var _energy_button: Button
+var _energy_timer: Label          # the refill countdown under the energy pill
 var _bolts_button: Button
 var _workshop_tab := "stalls"
 var _toast: PanelContainer
@@ -244,11 +245,14 @@ func _build_top_bar() -> Control:
 		fill.expand_margin_top = -7
 		fill.expand_margin_bottom = -7
 		fill.expand_margin_left = -6
+		fill.expand_margin_right = -6   # the green stays inside the wooden track
 		_xp_bar.add_theme_stylebox_override("background", track)
 		_xp_bar.add_theme_stylebox_override("fill", fill)
-	_xp_text = UiKit.label("", 24, Color.WHITE, true)
+	_xp_text = UiKit.label("", 22, Color.WHITE, true)
+	_xp_text.clip_text = true
 	_xp_text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_xp_text.offset_left = 80   # centred in the part the badge doesn't cover
+	_xp_text.offset_right = -12
 	_xp_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_xp_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_xp_bar.add_child(_xp_text)
@@ -319,6 +323,13 @@ func _build_top_bar() -> Control:
 	_coins_button.pressed.connect(_show_shop)
 	bar.add_child(_coins_button)
 	_energy_button = _resource_pill("energy")
+	_energy_timer = UiKit.label("", 22, Color.WHITE, true)
+	_energy_timer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_energy_timer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_energy_button.add_child(_energy_timer)
+	_energy_button.resized.connect(func():
+		_energy_timer.size = Vector2(_energy_button.size.x - PILL_KNOB.x, 30)
+		_energy_timer.position = Vector2(PILL_KNOB.x, PILL_KNOB.y + 30))
 	_energy_button.pressed.connect(_show_shop)
 	bar.add_child(_energy_button)
 	_bolts_button = _resource_pill("bolt", false)
@@ -336,7 +347,9 @@ func _build_top_bar() -> Control:
 ## pill keeps the art's own height, so the knob stays round.
 func _resource_pill(kind: String, with_plus := true) -> Button:
 	var pill := Button.new()
-	pill.custom_minimum_size = Vector2(0, PILL_HEIGHT)
+	# A fixed width, so a changing count or timer never moves the top bar (Mr.Salmi, Dec 23)
+	pill.custom_minimum_size = Vector2({"coin": 215.0, "energy": 195.0, "bolt": 155.0}.get(kind, 200.0), PILL_HEIGHT)
+	pill.clip_text = true
 	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for state in ["normal", "hover", "pressed", "hover_pressed"]:
 		var face := Juice.box("pill", 0, 0)
@@ -347,8 +360,8 @@ func _resource_pill(kind: String, with_plus := true) -> Button:
 			face.texture_margin_right = 52
 			face.texture_margin_top = 30
 			face.texture_margin_bottom = 30
-		face.content_margin_left = 98
-		face.content_margin_right = 46 if with_plus else 26
+		face.content_margin_left = 92
+		face.content_margin_right = 44 if with_plus else 20
 		face.content_margin_top = 2
 		face.content_margin_bottom = 6
 		if state.begins_with("hover") or state == "pressed":
@@ -356,7 +369,7 @@ func _resource_pill(kind: String, with_plus := true) -> Button:
 		pill.add_theme_stylebox_override(state, face)
 	pill.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	pill.add_theme_font_override("font", UiKit.FONT_BOLD)
-	pill.add_theme_font_size_override("font_size", 34)
+	pill.add_theme_font_size_override("font_size", 31)
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		pill.add_theme_color_override(state, BROWN)
 	pill.add_theme_constant_override("outline_size", 0)
@@ -1100,11 +1113,15 @@ func _refresh_top_bar() -> void:
 	if not GameState.at_max_level():
 		_xp_bar.value = GameState.xp
 	_coins_button.text = _grouped(GameState.coins)
-	var text := str(GameState.energy)
+	_energy_button.text = str(GameState.energy)
+	# The refill timer sits in a small tag under the pill, so the pill never changes size
+	var timer_text := ""
 	if GameState.energy < GameState.energy_cap():
 		var wait := GameState.seconds_to_next_energy()
-		text += "  %d:%02d" % [wait / 60, wait % 60]
-	_energy_button.text = text
+		timer_text = "%d:%02d" % [wait / 60, wait % 60]
+	if _energy_timer:
+		_energy_timer.text = timer_text
+		_energy_timer.visible = timer_text != ""
 	_bolts_button.text = str(GameState.bolts)
 
 
