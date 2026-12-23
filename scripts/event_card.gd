@@ -30,6 +30,7 @@ const LOOKS := {
 var kind := "farm"
 var _locked := false
 var _line: Label
+const PLAQUE: Texture2D = preload("res://assets/ui/workshop/workshop_plaque.png")
 var _ribbon_label: Label
 var _picture: Texture2D
 var _pill: PanelContainer
@@ -55,6 +56,11 @@ func _ready() -> void:
 
 	_ribbon_label = UiKit.label(str(look["title"]), 40, UiKit.PLUM, true)
 	_ribbon_label.add_theme_color_override("font_outline_color", Color(str(look["ribbon"])).darkened(0.45))
+	if PLAQUE:
+		_ribbon_label.uppercase = true
+		_ribbon_label.add_theme_font_size_override("font_size", 36)
+		_ribbon_label.add_theme_color_override("font_color", Color("fff3dc"))
+		_ribbon_label.add_theme_color_override("font_outline_color", Color("5a3214"))
 	_ribbon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_ribbon_label)
 
@@ -249,8 +255,9 @@ func _draw() -> void:
 	# The frame: a dark edge, then gold, then a light inner line
 	var closed := shape.duplicate()
 	closed.append(shape[0])
-	draw_polyline(closed, Color("5a3414"), 13.0, true)
-	draw_polyline(closed, _grey(Color("f2b632")), 8.0, true)
+	draw_polyline(closed, Color("6e3d17"), 14.0, true)
+	draw_polyline(closed, _grey(Color("c8925a")), 9.0, true)   # honey wood (Mr.Salmi's restyle)
+	draw_polyline(closed, _grey(Color("f2c25a")), 2.5, true)
 	var inner := rounded(r.grow(-6), RADIUS - 6)
 	inner.append(inner[0])
 	draw_polyline(inner, Color(1, 1, 1, 0.55), 2.5, true)
@@ -303,6 +310,13 @@ func _draw_plain_scene(r: Rect2, shape: PackedVector2Array, look: Dictionary) ->
 
 
 func _draw_ribbon(r: Rect2, look: Dictionary) -> void:
+	if PLAQUE:
+		# The title on the carved plaque, like every window
+		var w := r.size.x - 20.0
+		var h := w * float(PLAQUE.get_height()) / float(PLAQUE.get_width())
+		draw_texture_rect(PLAQUE, Rect2(Vector2(r.position.x + 10.0, r.position.y - 6.0), Vector2(w, h)), false,
+				Color.WHITE if not _locked else Color(0.75, 0.75, 0.78))
+		return
 	var c := _grey(Color(str(look["ribbon"])))
 	var y := r.position.y + 8
 	var left := r.position.x + 26

@@ -225,6 +225,7 @@ func _build_buttons() -> void:
 
 ## A round picture button with its name under it, the way farm games do them.
 class RoundButton extends Control:
+	const FRAME_ART: Texture2D = preload("res://assets/ui/workshop/dock_button.png")
 	signal pressed
 	var picture: Texture2D
 	var text := ""
@@ -265,11 +266,15 @@ class RoundButton extends Control:
 		var squash := 0.92 if _down else 1.0 + sin(minf(_t, 1.0) * PI) * 0.06
 		var c := Vector2(size.x / 2.0, r + 6.0)
 		draw_set_transform(c, 0.0, Vector2(squash, squash))
-		draw_circle(Vector2(0, 8), r, Color(0, 0, 0, 0.3))                  # shadow
-		draw_circle(Vector2.ZERO, r, Color("fff4dc"))                       # rim
-		draw_circle(Vector2.ZERO, r - 8, deep)
-		draw_circle(Vector2(0, -6), r - 14, light)                          # face, lit from the top
-		draw_circle(Vector2(-r * 0.3, -r * 0.42), r * 0.22, Color(1, 1, 1, 0.28))
+		if FRAME_ART:
+			# Mr.Salmi's wooden frame with a cream face, like the kitchen's buttons
+			draw_texture_rect(FRAME_ART, Rect2(Vector2(-r, -r), Vector2(r, r) * 2.0), false)
+		else:
+			draw_circle(Vector2(0, 8), r, Color(0, 0, 0, 0.3))                  # shadow
+			draw_circle(Vector2.ZERO, r, Color("fff4dc"))                       # rim
+			draw_circle(Vector2.ZERO, r - 8, deep)
+			draw_circle(Vector2(0, -6), r - 14, light)                          # face, lit from the top
+			draw_circle(Vector2(-r * 0.3, -r * 0.42), r * 0.22, Color(1, 1, 1, 0.28))
 		if picture:
 			var side := r * 1.5
 			draw_texture_rect(picture, Rect2(Vector2(-side / 2.0, -side / 2.0 - 4), Vector2(side, side)), false)

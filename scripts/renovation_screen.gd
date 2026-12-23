@@ -114,7 +114,17 @@ func _to_screen(box: Rect2) -> Rect2:
 
 func _build_bar() -> void:
 	var bar := PanelContainer.new()
-	bar.add_theme_stylebox_override("panel", UiKit.box(Color(0.24, 0.15, 0.08, 0.88), 0))
+	# A cream bar with a honey-wood edge (Mr.Salmi's restyle)
+	var bar_style := StyleBoxFlat.new()
+	bar_style.bg_color = Color("fff8ea")
+	bar_style.border_width_bottom = 8
+	bar_style.border_color = Color("c8925a")
+	bar_style.corner_radius_bottom_left = 36
+	bar_style.corner_radius_bottom_right = 36
+	bar_style.shadow_color = Color(0.3, 0.15, 0.0, 0.3)
+	bar_style.shadow_size = 8
+	bar_style.shadow_offset = Vector2(0, 4)
+	bar.add_theme_stylebox_override("panel", bar_style)
 	bar.position = Vector2.ZERO
 	bar.size = Vector2(0, TOP)
 	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
@@ -137,15 +147,18 @@ func _build_bar() -> void:
 	var titles := VBoxContainer.new()
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	titles.alignment = BoxContainer.ALIGNMENT_CENTER
-	titles.add_child(UiKit.label(str(GameState.restaurant_data(restaurant).get("name", "")), 46, Color.WHITE, true))
-	_progress_label = UiKit.label("", 32, Color(1, 0.92, 0.7), false)
+	var place := UiKit.label(str(GameState.restaurant_data(restaurant).get("name", "")), 46, Color("5a3214"))
+	place.add_theme_font_override("font", UiKit.FONT_BOLD)
+	titles.add_child(place)
+	_progress_label = UiKit.label("", 32, Color("7a5534"), false)
 	titles.add_child(_progress_label)
 	row.add_child(titles)
 	var coins := HBoxContainer.new()
 	coins.add_theme_constant_override("separation", 10)
 	coins.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	coins.add_child(GlyphScript.new("coin", 64.0))
-	_coins_label = UiKit.label("", 42, Color.WHITE, true)
+	_coins_label = UiKit.label("", 42, Color("5a3214"))
+	_coins_label.add_theme_font_override("font", UiKit.FONT_BOLD)
 	coins.add_child(_coins_label)
 	row.add_child(coins)
 	var pad := Control.new()
