@@ -41,6 +41,15 @@ func setup(stall_uid: int) -> void:
 	custom_minimum_size = Vector2(236, 288)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	add_theme_stylebox_override("panel", UiKit.art_box("panel", 12, 10))
+	var card_art := "res://assets/ui/workshop/station_card.png"
+	if ResourceLoader.exists(card_art):
+		# The same wooden card as the stations beside it (Mr.Salmi's restyle)
+		var card := StyleBoxTexture.new()
+		card.texture = load(card_art)
+		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			card.set_texture_margin(side, 54)
+			card.set_content_margin(side, 16)
+		add_theme_stylebox_override("panel", card)
 
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 2)

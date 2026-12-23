@@ -256,7 +256,7 @@ func _draw_figure() -> void:
 	var area := _figure.size
 	if _figure_texture:
 		var tex_size := _figure_texture.get_size()
-		var scale_by := minf(area.y / tex_size.y, area.x / tex_size.x * 1.15)
+		var scale_by := minf(area.y / tex_size.y, area.x / tex_size.x * 1.15) * 1.12   # a bigger portrait, as in the reference
 		var drawn := tex_size * scale_by
 		# Bottom-aligned, so the person stands on the card's bottom edge
 		_figure.draw_texture_rect(_figure_texture, Rect2(Vector2((area.x - drawn.x) / 2.0, area.y - drawn.y), drawn), false)

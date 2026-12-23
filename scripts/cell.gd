@@ -38,7 +38,7 @@ func _init() -> void:
 	if ResourceLoader.exists("res://assets/ui/workshop/tile_grass_leafy.png"):
 		# Mr.Salmi's leafy garden tile
 		_style_locked.texture = load("res://assets/ui/workshop/tile_grass_leafy.png")
-		_style_locked.modulate_color = Color.WHITE
+		_style_locked.modulate_color = Color(0.86, 0.9, 0.74)   # the softer, deeper green of the reference
 	_next_glint = randf_range(2.0, 9.0)
 	_helpful_style = UiKit.box(Color(0.56, 0.86, 0.42, 0.5), 18, 0, 3, Color(0.42, 0.74, 0.3, 0.55))
 

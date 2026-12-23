@@ -641,7 +641,17 @@ func _build_board() -> Control:
 	var centre := CenterContainer.new()
 	# A teal crate frame around the tiles
 	var frame := PanelContainer.new()
-	var frame_style := UiKit.art_box("board_frame", 14, 14)
+	# A light honey-wood frame, warm cream lines between the tiles (Mr.Salmi's restyle)
+	var frame_style := StyleBoxFlat.new()
+	frame_style.bg_color = Color("ead6ad")
+	frame_style.set_corner_radius_all(26)
+	frame_style.set_border_width_all(9)
+	frame_style.border_color = Color("c8925a")
+	frame_style.shadow_color = Color(0.3, 0.15, 0.0, 0.35)
+	frame_style.shadow_size = 10
+	frame_style.shadow_offset = Vector2(0, 5)
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		frame_style.set_content_margin(side, 14)
 	frame.add_theme_stylebox_override("panel", frame_style)
 	centre.add_child(frame)
 	var grid := GridContainer.new()
@@ -675,6 +685,19 @@ func _build_board() -> Control:
 			var bottom := k >= 2
 			deco.resized.connect(func():
 				sprig.position = Vector2(deco.size.x - 92.0 if right else -26.0, deco.size.y - 92.0 if bottom else -26.0))
+		# and smaller sprigs part way down each side, as in the reference
+		for k in 4:
+			var small := TextureRect.new()
+			small.texture = load("res://assets/ui/workshop/board_flower_%d.png" % [0, 1, 2, 3][k])
+			small.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			small.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			small.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			small.size = Vector2(70, 70)
+			deco.add_child(small)
+			var on_right := k % 2 == 1
+			var at: float = [0.3, 0.3, 0.62, 0.62][k]
+			deco.resized.connect(func():
+				small.position = Vector2(deco.size.x - 40.0 if on_right else -30.0, deco.size.y * at))
 	return centre
 
 
@@ -2346,8 +2369,13 @@ func _workshop_stalls(body: VBoxContainer) -> void:
 	recipe.alignment = BoxContainer.ALIGNMENT_CENTER
 	recipe.add_theme_constant_override("separation", 6)
 	for piece in ["planks", "+", "planks", ">", "frame", "+", "frame", ">", "stall"]:
-		if piece == "+" or piece == ">":
-			var sign := WSkin.title("+" if piece == "+" else "→", 40, WSkin.INK)
+		if piece == ">":
+			# A drawn arrow: the web build has no arrow character in its fonts
+			var arrow := GlyphScript.new("arrow", 40.0, WSkin.INK)
+			arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			recipe.add_child(arrow)
+		elif piece == "+":
+			var sign := WSkin.title("+", 40, WSkin.INK)
 			sign.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			recipe.add_child(sign)
 		else:
@@ -2446,7 +2474,7 @@ func _stall_card(kind: String) -> Control:
 		# More than one stall of this kind: how many at each level
 		var counts: Array = []
 		for lv in keys:
-			counts.append("Lv. %d ×%d" % [lv, levels[lv]])
+			counts.append("Lv. %d x%d" % [lv, levels[lv]])
 		name_box.add_child(WSkin.text(" • ".join(counts), 24))
 	row.add_child(name_box)
 	if upgrade_lv > 0:
@@ -2478,7 +2506,16 @@ func _stall_card(kind: String) -> Control:
 		var one: Dictionary = owned.filter(func(st): return int(st["level"]) == top_lv)[0]
 		var down := Button.new()
 		down.name = "LevelDown_" + kind
-		down.text = "↓  Downgrade to Lv. %d" % (top_lv - 1)
+		down.text = "Downgrade to Lv. %d" % (top_lv - 1)
+		var down_arrow := GlyphScript.new("down", 30.0, WSkin.SOFT_INK)
+		down_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		down.add_child(down_arrow)
+		down.add_theme_constant_override("h_separation", 0)
+		var flat := StyleBoxEmpty.new()
+		flat.content_margin_left = 40
+		for st in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+			down.add_theme_stylebox_override(st, flat)
+		down.resized.connect(func(): down_arrow.position = Vector2(4, (down.size.y - 30.0) / 2.0))
 		down.flat = true
 		down.add_theme_font_override("font", WSkin.text_font())
 		down.add_theme_font_size_override("font_size", 27)

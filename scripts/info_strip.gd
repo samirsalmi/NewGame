@@ -33,8 +33,7 @@ func _init() -> void:
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_picture.material = Juice.shine_material()
 	add_child(_picture)
-	_text = UiKit.label("", 32, INK)
-	_text.add_theme_font_override("font", UiKit.FONT_BOLD)
+	_text = UiKit.label("", 34, INK)
 	_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_text.autowrap_mode = TextServer.AUTOWRAP_OFF
