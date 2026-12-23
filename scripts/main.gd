@@ -249,6 +249,17 @@ func _build_top_bar() -> Control:
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge.size = Vector2(art_side, art_side)
 	badge.position = (BADGE_SIZE - badge.size) / 2.0
+	var leaves_art := "res://assets/ui/workshop/level_leaves.png"
+	if ResourceLoader.exists(leaves_art):
+		# A ring of leaves behind the level shield (Mr.Salmi's restyle)
+		var leaves := TextureRect.new()
+		leaves.texture = load(leaves_art)
+		leaves.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		leaves.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		leaves.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		leaves.size = BADGE_SIZE * 1.45
+		leaves.position = (BADGE_SIZE - leaves.size) / 2.0 + Vector2(0, 4)
+		holder.add_child(leaves)
 	holder.add_child(badge)
 	_level_badge = badge
 	_level_number = UiKit.label("1", 42, Color.WHITE, true)
@@ -771,8 +782,14 @@ func _shop_square() -> Button:
 	return button
 
 
-## The cream, honey-edged square behind the buttons under the stations.
+## The cream, honey-edged square behind the buttons under the stations: the
+## user's wooden frame when it's there.
 func _square_style(pressed := false) -> StyleBox:
+	if ResourceLoader.exists("res://assets/ui/workshop/dock_button.png"):
+		var frame := WSkin.box("dock_button", [56, 56, 56, 60], 10, 10)
+		if pressed:
+			frame.modulate_color = Color(0.92, 0.88, 0.82)
+		return frame
 	var style := UiKit.box(Color("f3dfb4") if pressed else Color("fff4dc"), 24, 0, 3, Color(HONEY, 0.9))
 	style.shadow_color = Color(BROWN, 0.25)
 	style.shadow_size = 0 if pressed else 4

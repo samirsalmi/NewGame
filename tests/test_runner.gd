@@ -2373,6 +2373,21 @@ func _test_screen() -> void:
 			"pressing it merges them into a level 2 stall")
 	await get_tree().process_frame
 	check(dock.tiles.size() == 2, "the dock follows")
+	# The wooden "i" on a stall opens its menu with one tap, without buying from it
+	_close_all_panels()
+	var stall_tile = _main._stall_dock.current_tile()
+	var menu_button: BaseButton = stall_tile.find_child("StallMenu", true, false) if stall_tile else null
+	check(menu_button != null, "each stall has a wooden i to open its menu")
+	if menu_button:
+		var menu_coins := GameState.coins
+		var board_before: Array = GameState.board.duplicate()
+		menu_button.pressed.emit()
+		await get_tree().process_frame
+		check(_main._overlay != null and GameState.coins == menu_coins and GameState.board == board_before,
+				"one tap on the i opens the stall's menu and buys nothing")
+	_close_all_panels()
+	_main._show_workshop("stalls")
+	await get_tree().process_frame
 	# An empty station shows its name; once something is in it, its items show instead
 	var tile = null
 	for t in _main._grid.tiles:

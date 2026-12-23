@@ -125,7 +125,22 @@ static func _bar_style() -> StyleBox:
 
 func _draw() -> void:
 	var band := _band()
-	draw_style_box(_ribbon, Rect2(Vector2(band.position.x - 30, band.position.y - 4), Vector2(band.size.x + 60, band.size.y + 8)))
+	var art := "res://assets/ui/workshop/tip_bar.png"
+	if ResourceLoader.exists(art):
+		# The user's scroll banner, drawn in three parts so its rolled ends
+		# and leaves keep their shape while the middle stretches
+		var t: Texture2D = load(art)
+		var h := band.size.y + 70.0
+		var k := h / float(t.get_height())
+		var cap := 250.0
+		var top := band.position.y + band.size.y / 2.0 - h / 2.0 + 2.0
+		var left := 0.0
+		var right := size.x
+		draw_texture_rect_region(t, Rect2(left, top, cap * k, h), Rect2(0, 0, cap, t.get_height()))
+		draw_texture_rect_region(t, Rect2(left + cap * k, top, right - left - 2.0 * cap * k, h), Rect2(cap, 0, t.get_width() - 2.0 * cap, t.get_height()))
+		draw_texture_rect_region(t, Rect2(right - cap * k, top, cap * k, h), Rect2(t.get_width() - cap, 0, cap, t.get_height()))
+	else:
+		draw_style_box(_ribbon, Rect2(Vector2(band.position.x - 30, band.position.y - 4), Vector2(band.size.x + 60, band.size.y + 8)))
 	# a "!" on a round wooden disc at each end of the bar (decoration only)
 	for c in [Vector2(band.position.x + 22, band.position.y + band.size.y / 2.0),
 			Vector2(band.end.x - 22, band.position.y + band.size.y / 2.0)]:

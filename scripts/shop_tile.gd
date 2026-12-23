@@ -1,6 +1,6 @@
 extends PanelContainer
-## One stall under the board. Tap to buy a random item; long press for its
-## info. Its level sits on a small shield, its stock on a cream tag (how many
+## One stall under the board. Tap to buy a random item; the wooden "i" (or a
+## long press) opens its menu. Its level sits on a small shield, its stock on a cream tag (how many
 ## items are left before it needs time to refill), and when it is sold out the
 ## price pill turns into a clock with the time until the next item comes back.
 ## A round badge with the first item of the main chain tells the Fruit and
@@ -77,6 +77,25 @@ func setup(stall_uid: int) -> void:
 	tag.add_child(_stock)
 	_picture.add_child(tag)
 	_picture.resized.connect(func(): tag.position = Vector2(_picture.size.x - tag.get_combined_minimum_size().x + 4, -6))
+	# A round wooden "i" at the picture's bottom-left opens the stall's menu
+	# (restock, upgrade, what it sells), so it doesn't need a long press
+	var menu := TextureButton.new()
+	menu.name = "StallMenu"
+	var disc := "res://assets/ui/workshop/disc_info.png"
+	if ResourceLoader.exists(disc):
+		menu.texture_normal = load(disc)
+	menu.ignore_texture_size = true
+	menu.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	menu.custom_minimum_size = Vector2(60, 60)
+	menu.size = Vector2(60, 60)
+	menu.mouse_filter = Control.MOUSE_FILTER_STOP
+	menu.pressed.connect(func(): info_requested.emit(uid))
+	menu.button_down.connect(func():
+		menu.pivot_offset = menu.size / 2.0
+		menu.scale = Vector2(0.88, 0.88))
+	menu.button_up.connect(func(): menu.scale = Vector2.ONE)
+	_picture.add_child(menu)
+	_picture.resized.connect(func(): menu.position = Vector2(-8, _picture.size.y - menu.size.y + 4))
 	_badge = Juice.Badge.new(46.0)
 	_picture.add_child(_badge)
 	_picture.resized.connect(func(): _badge.place(Vector2(_picture.size.x / 2.0, -16)))

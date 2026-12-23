@@ -149,15 +149,24 @@ static func section(heading: String, children: Array) -> Control:
 
 ## A section heading: capitals between a line and a leaf on each side.
 static func _heading(text: String) -> Control:
-	var art := DIR + "section_header.png"
 	var label := title(text.to_upper(), 36, INK)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	if ResourceLoader.exists(art):
-		var holder := PanelContainer.new()
-		holder.add_theme_stylebox_override("panel", box("section_header", [300, 20, 300, 20], 190, 12))
-		holder.add_child(label)
-		return holder
+	if ResourceLoader.exists(DIR + "section_line_left.png"):
+		# The user's leaf lines either side of the word, a small star under it
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", -6)
+		var line_row := HBoxContainer.new()
+		line_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		line_row.add_theme_constant_override("separation", 10)
+		line_row.add_child(icon("section_line_left", 40.0))
+		line_row.add_child(label)
+		line_row.add_child(icon("section_line_right", 40.0))
+		col.add_child(line_row)
+		var star := icon("section_star", 20.0)
+		star.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		col.add_child(star)
+		return col
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
@@ -322,7 +331,9 @@ static func level_badge(lv: int, side := 56.0) -> Control:
 ## plate with a gold rim until then.
 static func plaque() -> StyleBox:
 	if ResourceLoader.exists(DIR + "workshop_plaque.png"):
-		var b := box("workshop_plaque", [170, 60, 170, 60], 150, 34)
+		var b := box("workshop_plaque", [190, 70, 190, 70], 190, 0)
+		b.content_margin_top = 62
+		b.content_margin_bottom = 72
 		return b
 	var st := StyleBoxFlat.new()
 	st.bg_color = Color("b9773e")
