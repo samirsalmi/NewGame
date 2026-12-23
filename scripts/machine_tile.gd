@@ -215,10 +215,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var r := Rect2(Vector2(2, 2), size - Vector2(4, 4))
 	if uid < 0:
-		# An empty slot shows nothing (the reference has no empty slots), only a soft
-		# frame while something is dragged over it
-		if not _hovering:
-			return
+		# An empty slot: a soft frame with a faint dashed edge, so a free spot shows
 		draw_style_box(UiKit.box(Color(1, 1, 1, 0.16 if not _hovering else 0.35), 18), r)
 		var dash := Color(1, 1, 1, 0.5)
 		var corners := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
@@ -235,8 +232,8 @@ func _draw() -> void:
 		var st := StyleBoxFlat.new()
 		st.bg_color = Color("fffaf0")
 		st.set_corner_radius_all(16)
-		st.set_border_width_all(3 if not _hovering else 5)
-		st.border_color = Color("c9a06a") if not _hovering else UiKit.SUN
+		st.set_border_width_all(6)   # a honey-wood edge: there, but thinner than the old wooden card
+		st.border_color = Color("b47c43") if not _hovering else UiKit.SUN
 		st.shadow_color = Color(0.3, 0.15, 0.0, 0.25)
 		st.shadow_size = 4
 		st.shadow_offset = Vector2(0, 3)

@@ -66,8 +66,8 @@ static func button(b: Button, colour := "green", font_size := 34, h := 30.0) -> 
 	var off := box("ws_button_grey", [62, 34, 62, 44], h, 10)
 	off.content_margin_bottom = 20
 	if pill != "" and ResourceLoader.exists(REF + pill + ".png"):
-		off = _ref_pill(pill, h, 0.7)
-		off.modulate_color = Color(0.72, 0.72, 0.72)
+		off = _ref_pill(pill, h, 0.86)
+		off.modulate_color = Color(0.86, 0.86, 0.86, 0.9)
 	b.add_theme_stylebox_override("normal", normal)
 	b.add_theme_stylebox_override("hover", hover)
 	b.add_theme_stylebox_override("pressed", pressed)
@@ -82,7 +82,7 @@ static func button(b: Button, colour := "green", font_size := 34, h := 30.0) -> 
 	b.add_theme_constant_override("outline_size", 8)
 	b.add_theme_font_override("font", TITLE_FONT)
 	b.add_theme_font_size_override("font_size", font_size)
-	b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, 96)
+	b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, 102)   # the pill art needs this height to keep its round ends
 
 
 static func _ref_pill(name: String, h: float, shade: float) -> StyleBoxTexture:

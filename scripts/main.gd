@@ -33,9 +33,9 @@ const BROWN := Color("4a2c1a")       # the dark brown outline and text of the gl
 const HONEY := Color("c98a4b")
 const CREAM := Color("fff4dc")
 const REF := "res://assets/ui/ref/"   # pieces cut from Mr.Salmi's reference sheets (Dec 23)
-const PILL_HEIGHT := 104.0           # the pill art's own height
-const PILL_KNOB := Vector2(51, 50)   # centre of the round knob at the pill art's left end
-const PILL_ICON := 80.0
+const PILL_HEIGHT := 96.0            # the button; the slim pill itself is drawn 64 tall inside it
+const PILL_KNOB := Vector2(46, 48)   # centre of the big icon that overlaps the pill's left end
+const PILL_ICON := 90.0
 const PANEL_WIDTH := 1050.0
 const CLOSE_SIDE := 104.0
 const TILE_SIDE := 196.0
@@ -209,7 +209,7 @@ func _process(delta: float) -> void:
 
 func _build_top_bar() -> Control:
 	var bar := HBoxContainer.new()
-	bar.add_theme_constant_override("separation", 14)
+	bar.add_theme_constant_override("separation", 10)
 	bar.alignment = BoxContainer.ALIGNMENT_CENTER
 
 	# Level: the gold shield with the number sits on the left end of the XP
@@ -224,10 +224,10 @@ func _build_top_bar() -> Control:
 	_xp_bar.anchor_right = 1.0
 	_xp_bar.anchor_top = 0.5
 	_xp_bar.anchor_bottom = 0.5
-	_xp_bar.offset_left = 62   # starts behind the badge, so the bar comes out of it
+	_xp_bar.offset_left = 56   # starts behind the badge, so the bar comes out of it
 	_xp_bar.offset_right = -12
-	_xp_bar.offset_top = -22
-	_xp_bar.offset_bottom = 22
+	_xp_bar.offset_top = -26
+	_xp_bar.offset_bottom = 26
 	if ResourceLoader.exists(REF + "xp_track.png"):
 		var track := StyleBoxTexture.new()
 		track.texture = load(REF + "xp_track.png")
@@ -246,7 +246,7 @@ func _build_top_bar() -> Control:
 		fill.expand_margin_left = -6
 		_xp_bar.add_theme_stylebox_override("background", track)
 		_xp_bar.add_theme_stylebox_override("fill", fill)
-	_xp_text = UiKit.label("", 21, Color.WHITE, true)
+	_xp_text = UiKit.label("", 24, Color.WHITE, true)
 	_xp_text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_xp_text.offset_left = 80   # centred in the part the badge doesn't cover
 	_xp_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -260,7 +260,9 @@ func _build_top_bar() -> Control:
 	var holder := Control.new()
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.size = BADGE_SIZE
-	holder.position = Vector2(8, (104.0 - BADGE_SIZE.y) / 2.0)
+	holder.position = Vector2(2, (104.0 - BADGE_SIZE.y) / 2.0)
+	holder.pivot_offset = BADGE_SIZE / 2.0
+	holder.scale = BADGE_SCALE   # the reference's shield is a little smaller than the bar's height suggests
 	_badge_holder = holder
 	var art_side := BADGE_ART / BADGE_SHIELD.y * BADGE_SIZE.y
 	var badge := TextureRect.new()
@@ -278,7 +280,7 @@ func _build_top_bar() -> Control:
 		leaves.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		leaves.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		leaves.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		leaves.size = BADGE_SIZE * 1.45
+		leaves.size = BADGE_SIZE * 1.3
 		leaves.position = (BADGE_SIZE - leaves.size) / 2.0 + Vector2(0, 4)
 		holder.add_child(leaves)
 	holder.add_child(badge)
@@ -338,17 +340,17 @@ func _resource_pill(kind: String, with_plus := true) -> Button:
 	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for state in ["normal", "hover", "pressed", "hover_pressed"]:
 		var face := Juice.box("pill", 0, 0)
-		if ResourceLoader.exists(REF + "res_pill.png"):
-			# Mr.Salmi's cream pill with a wooden socket for the icon
-			face.texture = load(REF + "res_pill.png")
-			face.texture_margin_left = 104
-			face.texture_margin_right = 50
+		if ResourceLoader.exists(REF + "res_pill_plain.png"):
+			# As in the reference: a slim cream pill (drawn behind, below), the big icon overlapping its left end
+			face.texture = null
+			face.texture_margin_left = 52
+			face.texture_margin_right = 52
 			face.texture_margin_top = 30
 			face.texture_margin_bottom = 30
-		face.content_margin_left = 110 if ResourceLoader.exists(REF + "res_pill.png") else 96
+		face.content_margin_left = 98
 		face.content_margin_right = 46 if with_plus else 26
-		face.content_margin_top = 4
-		face.content_margin_bottom = 10
+		face.content_margin_top = 2
+		face.content_margin_bottom = 6
 		if state.begins_with("hover") or state == "pressed":
 			face.modulate_color = Color(0.94, 0.94, 0.9)
 		pill.add_theme_stylebox_override(state, face)
@@ -358,6 +360,19 @@ func _resource_pill(kind: String, with_plus := true) -> Button:
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		pill.add_theme_color_override(state, BROWN)
 	pill.add_theme_constant_override("outline_size", 0)
+	if ResourceLoader.exists(REF + "res_pill_plain.png"):
+		var slim := NinePatchRect.new()
+		slim.texture = load(REF + "res_pill_plain.png")
+		slim.patch_margin_left = 34
+		slim.patch_margin_right = 34
+		slim.patch_margin_top = 20
+		slim.patch_margin_bottom = 20
+		slim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slim.show_behind_parent = true
+		pill.add_child(slim)
+		pill.resized.connect(func():
+			slim.position = Vector2(PILL_KNOB.x, PILL_KNOB.y - 32)
+			slim.size = Vector2(pill.size.x - PILL_KNOB.x, 64))
 	var icon_art: String = {"coin": "icon_coin_star", "energy": "icon_bolt", "bolt": "icon_gem_coin"}.get(kind, "")
 	if ResourceLoader.exists(REF + icon_art + ".png"):
 		var art := TextureRect.new()
@@ -391,12 +406,12 @@ func _resource_pill(kind: String, with_plus := true) -> Button:
 		plus_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		plus_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		plus_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		plus_art.position = Vector2(-4, -4)
-		plus_art.size = Vector2(48, 48)
+		plus_art.position = Vector2(-2, -2)
+		plus_art.size = Vector2(46, 46)
 		plus.add_child(plus_art)
 	pill.add_child(plus)
 	pill.resized.connect(func():
-		plus.position = Vector2(pill.size.x - 46, PILL_KNOB.y - 20))
+		plus.position = Vector2(pill.size.x - 48, PILL_KNOB.y - 22))
 	return pill
 
 
@@ -404,7 +419,7 @@ func _build_customers() -> Control:
 	# The special events (farm, market, renovation) first, then a divider and
 	# six orders; the row opens on the first order and drags sideways.
 	var holder := Control.new()
-	holder.custom_minimum_size = Vector2(0, 356)
+	holder.custom_minimum_size = Vector2(0, 418)
 	holder.mouse_filter = Control.MOUSE_FILTER_PASS
 	var scroll := ScrollContainer.new()
 	scroll.name = "OrdersScroll"
@@ -445,7 +460,7 @@ func _build_customers() -> Control:
 ## A thin gold post with a star between the events and the orders.
 func _events_divider() -> Control:
 	var post := Control.new()
-	post.custom_minimum_size = Vector2(26, 350)
+	post.custom_minimum_size = Vector2(26, 412)
 	post.mouse_filter = Control.MOUSE_FILTER_PASS
 	post.draw.connect(func():
 		var x := post.size.x / 2.0
@@ -1094,6 +1109,7 @@ func _refresh_top_bar() -> void:
 ## The level badge changes look at each milestone, from a wooden shield at
 ## level 1 to the golden crest at the max level (assets/ui/levels/badge_<n>.png,
 ## cut from source_sheets/ui_level_badges.jpg, plainest first).
+const BADGE_SCALE := Vector2(0.88, 0.88)   # drawn a little smaller, as in the reference
 const BADGE_SIZE := Vector2(112, 132)   # the shield of the level badge, drawn over the XP bar's left end
 const BADGE_ART := 512.0                # the badge pictures are this square...
 const BADGE_SHIELD := Vector2(292, 345) # ...with the plain shield this big in the middle
@@ -1124,8 +1140,8 @@ func _refresh_level_badge() -> void:
 	if not first:
 		# A new milestone: the badge pops and sparkles
 		_badge_holder.pivot_offset = _badge_holder.size / 2.0
-		_badge_holder.scale = Vector2(1.5, 1.5)
-		_badge_holder.create_tween().tween_property(_badge_holder, "scale", Vector2.ONE, 0.5) \
+		_badge_holder.scale = BADGE_SCALE * 1.5
+		_badge_holder.create_tween().tween_property(_badge_holder, "scale", BADGE_SCALE, 0.5) \
 				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		Juice.sparkle_burst(_fx, _badge_holder.get_global_rect().get_center(), 14, 160.0, 60.0)
 
@@ -2146,7 +2162,7 @@ func _cash_button(price: int, on_press: Callable) -> Button:
 	UiKit.style_button(button, "green", 38, 30)
 	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		button.get_theme_stylebox(state).content_margin_left = 86
-	button.custom_minimum_size = Vector2(210, 96)
+	button.custom_minimum_size = Vector2(210, 102)
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var note := FarmLandScript.CashNote.new(44.0)
 	button.add_child(note)
@@ -2440,7 +2456,7 @@ func _cost_button(price: int, icon: String, affordable: bool, on_press: Callable
 	UiKit.style_button(button, "green" if icon == "coin" else "blue", 38, 30)
 	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		button.get_theme_stylebox(state).content_margin_left = 76
-	button.custom_minimum_size = Vector2(210, 96)
+	button.custom_minimum_size = Vector2(210, 102)
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var glyph := GlyphScript.new(icon, 60.0)
 	button.add_child(glyph)
@@ -2797,7 +2813,7 @@ func _speedup_button(kind: String, have: int, text: String, on_press: Callable) 
 	var pic := GlyphScript.new(kind, 56.0)
 	pic.position = Vector2(-28, -18)
 	button.add_child(pic)
-	button.custom_minimum_size = Vector2(0, 92)
+	button.custom_minimum_size = Vector2(0, 102)
 	if have > 0:
 		button.pressed.connect(on_press)
 	else:
@@ -2840,7 +2856,7 @@ func _merge_button(on_press: Callable, text := "Merge") -> Button:
 	var button := Button.new()
 	button.text = text
 	UiKit.style_button(button, "green", 36, 30)
-	button.custom_minimum_size = Vector2(0, 92)
+	button.custom_minimum_size = Vector2(0, 102)
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	button.pressed.connect(on_press)
 	return button

@@ -47,7 +47,7 @@ var _time := 0.0
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(500, 350)
+	custom_minimum_size = Vector2(500, 412)
 	mouse_filter = Control.MOUSE_FILTER_PASS   # lets the row scroll when dragged
 
 
@@ -91,8 +91,8 @@ func _ready() -> void:
 		ref.texture_margin_bottom = 52
 		ref.content_margin_left = 22
 		ref.content_margin_right = 22
-		ref.content_margin_top = 26
-		ref.content_margin_bottom = 20
+		ref.content_margin_top = 64
+		ref.content_margin_bottom = 42   # the coin pill sits inside the frame, clear of its bottom edge
 		_card.add_theme_stylebox_override("panel", ref)
 	_body.add_child(_card)
 	if ResourceLoader.exists("res://assets/ui/workshop/bunting.png"):

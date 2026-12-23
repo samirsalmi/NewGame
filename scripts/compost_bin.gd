@@ -40,7 +40,7 @@ func _init() -> void:
 	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_picture = TextureRect.new()
-	_picture.custom_minimum_size = Vector2(96, 92)
+	_picture.custom_minimum_size = Vector2(88, 82)
 	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -48,7 +48,9 @@ func _init() -> void:
 	across.add_child(stack)
 	_bar = ProgressBar.new()
 	_bar.show_percentage = false
-	_bar.custom_minimum_size = Vector2(0, 14)
+	_bar.custom_minimum_size = Vector2(62, 10)   # small, so it sits inside the square's frame
+	_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_bar.add_theme_stylebox_override("background", UiKit.box(Color(0.25, 0.15, 0.08, 0.45), 5, 0, 0, Color.TRANSPARENT))
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bar.add_theme_stylebox_override("fill", _bar_fill())
 	stack.add_child(_bar)
@@ -77,7 +79,7 @@ func _ready() -> void:
 
 static func _bar_fill() -> StyleBox:
 	# A brown-green compost bar, so it reads differently from the XP bar
-	var b := UiKit.box(Color("7a9a3a"), 14, 0, 3, Color("4e6a1e"))
+	var b := UiKit.box(Color("7a9a3a"), 5, 0, 2, Color("4e6a1e"))
 	return b
 
 

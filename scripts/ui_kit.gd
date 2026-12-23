@@ -86,6 +86,11 @@ static func margins(b: StyleBox, horizontal: float, vertical: float) -> StyleBox
 ## Glossy button in one of the colours "green", "blue", "red".
 ## Pressing pushes the face down onto its lip.
 static func style_button(button: Button, colour := "green", font_size := 0, horizontal := 26.0) -> void:
+	if colour in ["green", "blue", "red"] and ResourceLoader.exists("res://assets/ui/ref/pill_%s.png" % colour):
+		# Every pill button is drawn exactly like the workshop's (Mr.Salmi, Dec 23)
+		load("res://scripts/workshop_skin.gd").button(button, colour, maxi(font_size if font_size > 0 else 34, 34), maxf(horizontal, 30.0))
+		button.custom_minimum_size.x = maxf(button.custom_minimum_size.x, 180.0)
+		return
 	var normal := art_box("button_" + colour, horizontal, 8)
 	normal.content_margin_bottom = 8 + BUTTON_LIP
 	var pressed := art_box("button_%s_pressed" % colour, horizontal, 8 + BUTTON_LIP - 3)

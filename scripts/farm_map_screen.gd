@@ -402,7 +402,7 @@ func _cash_button(id: String, price: int, on_press: Callable) -> Button:
 	UiKit.style_button(buy, "green", 36, 26)
 	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		buy.get_theme_stylebox(state).content_margin_left = 82
-	buy.custom_minimum_size = Vector2(210, 96)
+	buy.custom_minimum_size = Vector2(210, 102)
 	var note := FarmLandScript.CashNote.new(42.0)
 	buy.add_child(note)
 	buy.resized.connect(func(): note.position = Vector2(18, (buy.size.y - UiKit.BUTTON_LIP - note.size.y) / 2.0 - 6.0))
@@ -596,7 +596,7 @@ func open_crop(cell: Vector2i) -> void:
 	use.name = "UseCompost"
 	use.text = "Use"
 	UiKit.style_button(use, "green", 34, 24)
-	use.custom_minimum_size = Vector2(190, 96)
+	use.custom_minimum_size = Vector2(190, 102)
 	use.disabled = GameState.compost_bags <= 0
 	use.pressed.connect(func():
 		set_tool("compost")
@@ -618,7 +618,7 @@ func open_build() -> void:
 	remove.name = "Tool_remove"
 	remove.text = "Use"
 	UiKit.style_button(remove, "red", 34, 24)
-	remove.custom_minimum_size = Vector2(210, 96)
+	remove.custom_minimum_size = Vector2(210, 102)
 	remove.pressed.connect(func(): set_tool("remove"))
 	_row(list, load("res://assets/ui/juice/button_close.png"), "Remove", "Soil 3 cash, path 1", remove)
 	for id in GameState.farm_building_ids():
@@ -771,7 +771,7 @@ func open_orders() -> void:
 		send.name = "Deliver_%d" % i
 		send.text = "Send"
 		UiKit.style_button(send, "green", 32, 22)
-		send.custom_minimum_size = Vector2(150, 84)
+		send.custom_minimum_size = Vector2(150, 102)
 		send.disabled = not GameState.barn_has(order["want"])
 		send.pressed.connect(func():
 			if GameState.deliver_farm_order(i):
@@ -781,7 +781,7 @@ func open_orders() -> void:
 		skip.name = "Skip_%d" % i
 		skip.text = "Skip"
 		UiKit.style_button(skip, "red", 26, 18)
-		skip.custom_minimum_size = Vector2(150, 70)
+		skip.custom_minimum_size = Vector2(150, 102)
 		skip.pressed.connect(func():
 			if GameState.skip_farm_order(i):
 				open_orders())
@@ -912,7 +912,7 @@ func open_building(id: String) -> void:
 				secs = int(secs * float(GameState.rule("farm_path_speed", 0.85)))
 			make.text = GameState.time_text(secs)
 			UiKit.style_button(make, "green", 32, 20)
-			make.custom_minimum_size = Vector2(150, 96)
+			make.custom_minimum_size = Vector2(150, 102)
 			make.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			make.disabled = not can
 			make.pressed.connect(func():
@@ -926,7 +926,7 @@ func open_building(id: String) -> void:
 	remove.name = "RemoveBuilding"
 	remove.text = "Remove  %d" % GameState.remove_building_price(id)
 	UiKit.style_button(remove, "red", 28, 18)
-	remove.custom_minimum_size = Vector2(0, 80)
+	remove.custom_minimum_size = Vector2(0, 102)
 	remove.size_flags_horizontal = Control.SIZE_SHRINK_END
 	remove.disabled = GameState.cash < GameState.remove_building_price(id)
 	remove.pressed.connect(func():
@@ -959,7 +959,7 @@ func _move_button(id: String) -> Button:
 	b.name = "MoveBuilding"
 	b.text = "Move"
 	UiKit.style_button(b, "blue", 28, 22)
-	b.custom_minimum_size = Vector2(0, 80)
+	b.custom_minimum_size = Vector2(0, 102)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_END
 	b.pressed.connect(func(): start_move(id))
 	return b

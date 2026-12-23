@@ -45,8 +45,8 @@ func setup(stall_uid: int) -> void:
 	var thin := StyleBoxFlat.new()   # the reference's light card: cream, a thin warm-brown edge
 	thin.bg_color = Color("fffaf0")
 	thin.set_corner_radius_all(18)
-	thin.set_border_width_all(3)
-	thin.border_color = Color("c9a06a")
+	thin.set_border_width_all(6)   # a honey-wood edge: there, but thinner than the old wooden card
+	thin.border_color = Color("b47c43")
 	thin.shadow_color = Color(0.3, 0.15, 0.0, 0.25)
 	thin.shadow_size = 5
 	thin.shadow_offset = Vector2(0, 3)
@@ -234,6 +234,19 @@ func cancel_press() -> void:
 func _pill_style(colour: String) -> StyleBox:
 	var b := UiKit.art_box("button_" + colour, 14, 2)
 	b.content_margin_bottom = 2 + UiKit.BUTTON_LIP
+	if colour in ["red", "green"] and ResourceLoader.exists("res://assets/ui/ref/pill_%s_small.png" % colour):
+		# The same gold-rimmed pill as every other button, drawn at this pill's small size
+		var rp := StyleBoxTexture.new()
+		rp.texture = load("res://assets/ui/ref/pill_%s_small.png" % colour)
+		rp.texture_margin_left = 28
+		rp.texture_margin_right = 28
+		rp.texture_margin_top = 20
+		rp.texture_margin_bottom = 22
+		rp.content_margin_left = 22
+		rp.content_margin_right = 20
+		rp.content_margin_top = 6
+		rp.content_margin_bottom = 10
+		return rp
 	if colour == "blue" and ResourceLoader.exists("res://assets/ui/ref/energy_pill_blue.png"):
 		# Mr.Salmi's sky-blue pill with its gold rim (the bolt on it is the pill's own)
 		var p := StyleBoxTexture.new()

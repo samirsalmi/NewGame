@@ -199,7 +199,7 @@ func _coin_button(id: String, price: int, on_press: Callable) -> Button:
 	UiKit.style_button(b, "green", 38, 30)
 	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		b.get_theme_stylebox(state).content_margin_left = 84
-	b.custom_minimum_size = Vector2(230, 96)
+	b.custom_minimum_size = Vector2(230, 102)
 	var coin := GlyphScript.new("coin", 56.0)
 	coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(coin)
@@ -240,7 +240,7 @@ func open_quarter(kind: String) -> void:
 			place.name = "Place_" + kind
 			place.text = "Place"
 			UiKit.style_button(place, "green", 34, 26)
-			place.custom_minimum_size = Vector2(170, 92)
+			place.custom_minimum_size = Vector2(170, 102)
 			place.pressed.connect(func():
 				GameState.place_stall(uid)
 				fresh.append(uid)
