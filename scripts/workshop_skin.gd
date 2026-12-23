@@ -46,15 +46,16 @@ static func box(name: String, margins: Array, h := 20.0, v := 12.0) -> StyleBoxT
 	return b
 
 
-## Every button in the game: Mr.Salmi's wooden pill (Dec 23), whatever colour is asked for.
-## A button that's off is drawn faded.
+## Every button in the game: the gold-rimmed pills from Mr.Salmi's reference sheet,
+## green, blue, brown ("wood"), and red made from the green one. A button that's off is drawn faded.
 static func button(b: Button, colour := "green", font_size := 34, h := 30.0) -> void:
-	var normal := _ref_pill("pill_brown", h, 1.0)
-	var pressed := _ref_pill("pill_brown", h, 0.88)
+	var pill: String = {"green": "pill_green", "blue": "pill_blue", "red": "pill_red", "wood": "pill_brown"}.get(colour, "pill_brown")
+	var normal := _ref_pill(pill, h, 1.0)
+	var pressed := _ref_pill(pill, h, 0.88)
 	pressed.content_margin_bottom = 12
 	var hover: StyleBoxTexture = normal.duplicate()
 	hover.modulate_color = Color(1.06, 1.06, 1.06)
-	var off := _ref_pill("pill_brown", h, 1.0)
+	var off := _ref_pill(pill, h, 1.0)
 	off.modulate_color = Color(0.82, 0.8, 0.78, 0.8)
 	b.add_theme_stylebox_override("normal", normal)
 	b.add_theme_stylebox_override("hover", hover)
@@ -65,7 +66,7 @@ static func button(b: Button, colour := "green", font_size := 34, h := 30.0) -> 
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		b.add_theme_color_override(state, Color.WHITE)
 	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.8))
-	b.add_theme_color_override("font_outline_color", Color("5a3010"))
+	b.add_theme_color_override("font_outline_color", {"green": Color("1e5a12"), "blue": Color("1d4f80"), "red": Color("7a1a14")}.get(colour, Color("5a3010")))
 	b.add_theme_constant_override("outline_size", 8)
 	b.add_theme_font_override("font", TITLE_FONT)
 	b.add_theme_font_size_override("font_size", font_size)
@@ -90,9 +91,16 @@ static func _ref_pill(name: String, h: float, shade: float) -> StyleBoxTexture:
 ## A tab: the wooden button with its icon and word. The open one is bright;
 ## the others are a little faded.
 static func tab(b: Button, id: String, on: bool) -> void:
-	button(b, "wood", 36, 26)
-	b.custom_minimum_size = Vector2(250, 102)
-	add_icon(b, {"stalls": "leaf", "machines": "tools", "inventory": "crate"}.get(id, ""), 50.0)
+	button(b, {"stalls": "green", "machines": "blue", "inventory": "wood"}.get(id, "green"), 38, 30)
+	# The reference sheet's tabs, their word and icon drawn in; the label stays for reading, unseen
+	var face := StyleBoxTexture.new()
+	face.texture = load(REF + "tab_%s.png" % {"stalls": "stalls", "machines": "stations", "inventory": "inventory"}.get(id, id))
+	for s in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		b.add_theme_stylebox_override(s, face)
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(c, Color(1, 1, 1, 0))
+	b.add_theme_constant_override("outline_size", 0)
+	b.custom_minimum_size = Vector2(250, 94)
 	if not on:
 		b.modulate = Color(0.8, 0.8, 0.8, 0.9)
 

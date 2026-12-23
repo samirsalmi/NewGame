@@ -256,8 +256,7 @@ func _draw() -> void:
 		# Finished: the whole tile blinks with a gold edge until the dish is
 		# taken out to the board (the order card waits until then).
 		var pulse := 0.5 + 0.5 * sin(_time * 5.0)
-		draw_style_box(UiKit.box(Color(1, 0.85, 0.25, 0.12 + 0.14 * pulse), 16, 0, 3,
-				Color(1, 0.78, 0.1, 0.55 + 0.45 * pulse)), r.grow(-2))
+		draw_style_box(UiKit.box(Color(1, 0.85, 0.25, 0.08 + 0.1 * pulse), 16), r.grow(-6))   # a warm wash, no gold border (Mr.Salmi)
 		draw_circle(_result.position + _result.size / 2.0, _result.size.x * 0.55, Color(1, 0.9, 0.4, 0.35 + 0.3 * pulse))
 		# Little gold twinkles round the edge
 		var spots := [Vector2(0.08, 0.12), Vector2(0.9, 0.2), Vector2(0.14, 0.78), Vector2(0.86, 0.86), Vector2(0.5, 0.04)]

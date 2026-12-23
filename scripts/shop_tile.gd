@@ -219,10 +219,23 @@ func cancel_press() -> void:
 	scale = Vector2.ONE
 
 
-func _pill_style(_colour: String) -> StyleBox:
-	# The same wooden pill as every other button, drawn at this pill's small size
+func _pill_style(colour: String) -> StyleBox:
+	if colour == "blue":
+		# The reference's sky-blue pill with its gold rim (the bolt on it is the pill's own)
+		var p := StyleBoxTexture.new()
+		p.texture = load("res://assets/ui/ref/energy_pill_blue.png")
+		p.texture_margin_left = 54
+		p.texture_margin_right = 54
+		p.texture_margin_top = 30
+		p.texture_margin_bottom = 30
+		p.content_margin_left = 22
+		p.content_margin_right = 20
+		p.content_margin_top = 6
+		p.content_margin_bottom = 10
+		return p
+	# The same gold-rimmed pill as every other button, drawn at this pill's small size
 	var rp := StyleBoxTexture.new()
-	rp.texture = load("res://assets/ui/ref/pill_brown_small.png")
+	rp.texture = load("res://assets/ui/ref/pill_%s_small.png" % ("red" if colour == "red" else "green"))
 	rp.texture_margin_left = 28
 	rp.texture_margin_right = 28
 	rp.texture_margin_top = 20
