@@ -29,6 +29,8 @@ var _contents: Control
 var _level: Control
 var _play: Control
 var _time_label: Label
+var _card_art: Texture2D = load("res://assets/ui/workshop/station_card.png") if ResourceLoader.exists("res://assets/ui/workshop/station_card.png") else null
+var _card_glow: Texture2D = load("res://assets/ui/workshop/station_card_glow.png") if ResourceLoader.exists("res://assets/ui/workshop/station_card_glow.png") else null
 var _name_label: Label         # the station's name, while nothing is in it (its items show instead)
 var _press_position := Vector2.ZERO
 var _pressed_at := -1.0
@@ -219,8 +221,18 @@ func _draw() -> void:
 				if s % 2 == 0:
 					draw_line(a.lerp(b, float(s) / steps), a.lerp(b, float(s + 1) / steps), dash, 2.0, true)
 		return
-	draw_style_box(UiKit.box(Color(1, 0.97, 0.88, 0.9 if not _hovering else 1.0), 18, 0, 3,
-			Color("c98a4b") if not _hovering else UiKit.SUN), r)
+	if _card_art:
+		# Mr.Salmi's wooden station card; the glowing one while hovered or done
+		var st := StyleBoxTexture.new()
+		st.texture = _card_glow if (_hovering or _state == "done") and _card_glow else _card_art
+		st.texture_margin_left = 54
+		st.texture_margin_right = 54
+		st.texture_margin_top = 54
+		st.texture_margin_bottom = 54
+		draw_style_box(st, Rect2(Vector2(-4, -4), size + Vector2(8, 8)))
+	else:
+		draw_style_box(UiKit.box(Color(1, 0.97, 0.88, 0.9 if not _hovering else 1.0), 18, 0, 3,
+				Color("c98a4b") if not _hovering else UiKit.SUN), r)
 	if _state == "running":
 		var m := machine()
 		var total := float(GameData.recipe_seconds(m["recipe"], int(m["level"])))

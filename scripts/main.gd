@@ -656,6 +656,25 @@ func _build_board() -> Control:
 		cell.tapped.connect(_on_cell_tapped)
 		grid.add_child(cell)
 		_cells.append(cell)
+	if ResourceLoader.exists("res://assets/ui/workshop/board_flower_0.png"):
+		# Daisy sprigs on the board's corners (Mr.Salmi's restyle), on a plain
+		# layer so the frame doesn't stretch them
+		var deco := Control.new()
+		deco.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		deco.z_index = 2
+		frame.add_child(deco)
+		for k in 4:
+			var sprig := TextureRect.new()
+			sprig.texture = load("res://assets/ui/workshop/board_flower_%d.png" % k)
+			sprig.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			sprig.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			sprig.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			sprig.size = Vector2(118, 118)
+			deco.add_child(sprig)
+			var right := k % 2 == 1
+			var bottom := k >= 2
+			deco.resized.connect(func():
+				sprig.position = Vector2(deco.size.x - 92.0 if right else -26.0, deco.size.y - 92.0 if bottom else -26.0))
 	return centre
 
 

@@ -68,7 +68,44 @@ func _ready() -> void:
 	_card.offset_top = CARD_TOP
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.add_theme_stylebox_override("panel", Juice.box("order_frame", 22, 20))
+	if ResourceLoader.exists("res://assets/ui/workshop/order_card.png"):
+		# Mr.Salmi's honey-wood order card, with its gold star and bunting
+		var frame := StyleBoxTexture.new()
+		frame.texture = load("res://assets/ui/workshop/order_card.png")
+		frame.texture_margin_left = 56
+		frame.texture_margin_right = 56
+		frame.texture_margin_top = 56
+		frame.texture_margin_bottom = 56
+		frame.content_margin_left = 22
+		frame.content_margin_right = 22
+		frame.content_margin_top = 20
+		frame.content_margin_bottom = 20
+		_card.add_theme_stylebox_override("panel", frame)
 	_body.add_child(_card)
+	if ResourceLoader.exists("res://assets/ui/workshop/bunting.png"):
+		var flags := TextureRect.new()
+		flags.texture = load("res://assets/ui/workshop/bunting.png")
+		flags.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		flags.stretch_mode = TextureRect.STRETCH_SCALE
+		flags.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_body.add_child(flags)
+		flags.anchor_left = 0.5
+		flags.anchor_right = 0.97
+		flags.offset_top = CARD_TOP + 8.0
+		flags.offset_bottom = CARD_TOP + 62.0
+	if ResourceLoader.exists("res://assets/ui/workshop/order_star.png"):
+		var star := TextureRect.new()
+		star.texture = load("res://assets/ui/workshop/order_star.png")
+		star.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		star.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		star.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_body.add_child(star)
+		star.anchor_left = 0.5
+		star.anchor_right = 0.5
+		star.offset_left = 4.0
+		star.offset_right = 72.0
+		star.offset_top = CARD_TOP - 8.0
+		star.offset_bottom = CARD_TOP + 58.0
 
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE

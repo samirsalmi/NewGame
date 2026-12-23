@@ -357,6 +357,10 @@ func _ready() -> void:
 		print("PERF frame_ms=%.2f process_ms=%.2f draw_calls=%d objects=%d" % [(Time.get_ticks_usec() - start) / 180000.0,
 				Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
 				Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)])
+	if "--notoast" in OS.get_cmdline_user_args():
+		main.hide_toast()
+		for k in 20:
+			await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(out)
 	print("saved ", out)
 	get_tree().quit()
