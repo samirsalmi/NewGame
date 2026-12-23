@@ -2362,7 +2362,7 @@ func _test_screen() -> void:
 	check(stuck.is_empty(), "nothing inside a panel's scroll area blocks a finger drag (%s)" % str(stuck.map(func(c): return c.get_class())))
 	# The planks' and frames' Merge buttons are off (none to merge); the stalls' one is on
 	var merges: Array = _main._overlay.find_children("*", "Button", true, false).filter(func(b): return b.name.begins_with("Upgrade_") and not b.disabled)
-	check(merges.size() == 1 and merges[0].text.strip_edges() == "Upgrade to 2", "two level 1 fruit stalls show an Upgrade to 2 button")
+	check(merges.size() == 1 and merges[0].text == "Upgrade", "two level 1 fruit stalls show an Upgrade button")
 	check(_main._overlay.find_child("MakeFrame", true, false).disabled and _main._overlay.find_child("BuildStall", true, false).disabled,
 			"with no planks or frames, Make a frame and Build a stall are off")
 	var fruit_count: int = GS.stalls_of("fruit_stall").size()
@@ -2373,14 +2373,27 @@ func _test_screen() -> void:
 			"pressing it merges them into a level 2 stall")
 	await get_tree().process_frame
 	check(dock.tiles.size() == 2, "the dock follows")
+	# An empty station shows its name; once something is in it, its items show instead
+	var tile = null
+	for t in _main._grid.tiles:
+		if t.uid >= 0 and not GameState.machine_running(GameState.machine(t.uid)) and not GameState.machine_done(GameState.machine(t.uid)):
+			tile = t
+			break
+	check(tile != null, "a station is free to look at")
+	if tile:
+		var m := GameState.machine(tile.uid)
+		var keep: Array = (m["contents"] as Array).duplicate()
+		m["contents"] = []
+		tile.refresh()
+		check(tile._name_label.visible and tile._name_label.text != "", "an empty station shows its name (%s)" % tile._name_label.text)
+		m["contents"] = ["apple"]
+		tile.refresh()
+		check(not tile._name_label.visible, "a station with items in it shows the items, not its name")
+		m["contents"] = keep
+		tile.refresh()
 	# Taking a stall down a level asks first, and says what is lost
-	check(_main._overlay.find_child("LevelDown_fruit_stall", true, false) == null, "a stall's row stays short until it is tapped open")
-	var more: Button = _main._overlay.find_child("More_fruit_stall", true, false)
-	if more:
-		await _tap(more)
-		await get_tree().process_frame
 	var down: Button = _main._overlay.find_child("LevelDown_fruit_stall", true, false) if _main._overlay else null
-	check(down != null, "tapped open, a level 2 fruit stall offers to go down a level")
+	check(down != null, "a level 2 fruit stall offers to go down a level")
 	if down:
 		await _tap(down)
 		await get_tree().process_frame

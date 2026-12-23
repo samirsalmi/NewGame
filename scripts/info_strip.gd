@@ -26,19 +26,19 @@ func _init() -> void:
 	custom_minimum_size = Vector2(0, RIBBON_HEIGHT)
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	_ribbon = Juice.box("info_ribbon")
+	_ribbon = _bar_style()
 	_picture = TextureRect.new()
 	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_picture.material = Juice.shine_material()
 	add_child(_picture)
-	_text = UiKit.label("", 32, Color.WHITE, true)
-	_text.add_theme_color_override("font_outline_color", TEAL_DARK)
-	_text.add_theme_constant_override("outline_size", 7)
-	_text.add_theme_color_override("font_shadow_color", Color(TEAL_DARK, 0.6))
+	_text = UiKit.label("", 32, INK)
+	_text.add_theme_font_override("font", UiKit.FONT_BOLD)
+	_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_text.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_text.clip_text = true
 	_text.add_theme_constant_override("line_spacing", -8)
 	add_child(_text)
 
@@ -57,7 +57,9 @@ func _place() -> void:
 	var band := _band()
 	_picture.position = Vector2(band.position.x + 58, band.position.y - 8)
 	_picture.size = Vector2(band.size.y + 14, band.size.y + 14)
-	_text.visible = false
+	_text.visible = _id == ""
+	_text.position = Vector2(band.position.x + 72, band.position.y)
+	_text.size = Vector2(band.size.x - 78, band.size.y)
 	if _hint:
 		var left := band.position.x + 72
 		_hint.reset_size()
@@ -76,7 +78,8 @@ func _place() -> void:
 func show_item(id: String) -> void:
 	_id = id
 	_picture.visible = false
-	tokens = ["tap", "t:?"]
+	tokens = []
+	_text.text = "Tip: Combine items to complete orders!"
 	var into: String = GameState.order_steps().get(id, "") if id != "" else ""
 	if into != "" and GameData.is_recipe(into):
 		# An order needs it: the recipe it goes into, with what's on hand marked
@@ -87,7 +90,7 @@ func show_item(id: String) -> void:
 		tokens = Picto.recipe(id)
 	if _hint:
 		_hint.queue_free()
-	_hint = Picto.row(tokens, 80.0, Color.WHITE, true)
+	_hint = Picto.row(tokens, 80.0, INK)
 	add_child(_hint)
 	if id != "":
 		for child in _hint.get_children():
@@ -97,15 +100,39 @@ func show_item(id: String) -> void:
 	_place()
 
 
+## The cream tip bar with a light wooden rim (Mr.Salmi's restyle); the
+## user's tip_bar art from assets/ui/workshop/ when it's there.
+static func _bar_style() -> StyleBox:
+	var art := "res://assets/ui/workshop/tip_bar.png"
+	if ResourceLoader.exists(art):
+		var b := StyleBoxTexture.new()
+		b.texture = load(art)
+		b.texture_margin_left = 120
+		b.texture_margin_right = 120
+		b.texture_margin_top = 40
+		b.texture_margin_bottom = 40
+		return b
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color("fff8ea")
+	st.set_corner_radius_all(44)
+	st.set_border_width_all(6)
+	st.border_color = Color("c8925a")
+	st.shadow_color = Color(0.3, 0.15, 0.0, 0.3)
+	st.shadow_size = 6
+	st.shadow_offset = Vector2(0, 4)
+	return st
+
+
 func _draw() -> void:
-	draw_style_box(_ribbon, Rect2(Vector2.ZERO, Vector2(size.x, RIBBON_HEIGHT)))
-	# the "i" disc at the left of the band
 	var band := _band()
-	var c := Vector2(band.position.x + 34, band.position.y + band.size.y / 2.0)
-	draw_circle(c + Vector2(0, 3), 30, Color(0, 0, 0, 0.2))
-	draw_circle(c, 30, Color.WHITE)
-	draw_arc(c, 30, 0, TAU, 40, INK, 3.0, true)
-	draw_string(UiKit.FONT_BOLD, c + Vector2(-8, 15), "i", HORIZONTAL_ALIGNMENT_LEFT, -1, 44, TEAL_DARK)
+	draw_style_box(_ribbon, Rect2(Vector2(band.position.x - 30, band.position.y - 4), Vector2(band.size.x + 60, band.size.y + 8)))
+	# the "i" on a round wooden button at the left of the bar
+	var c := Vector2(band.position.x + 22, band.position.y + band.size.y / 2.0)
+	draw_circle(c + Vector2(0, 4), 40, Color(0, 0, 0, 0.2))
+	draw_circle(c, 40, Color("c8925a"))
+	draw_circle(c, 33, Color("e3b47a"))
+	draw_arc(c, 40, 0, TAU, 40, Color("6e3d17"), 3.0, true)
+	draw_string(UiKit.FONT_BOLD, c + Vector2(-8, 16), "i", HORIZONTAL_ALIGNMENT_LEFT, -1, 46, Color.WHITE)
 
 
 func _gui_input(event: InputEvent) -> void:

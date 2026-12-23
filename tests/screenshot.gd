@@ -107,6 +107,12 @@ func _ready() -> void:
 				main._hints.idle = 11.0
 			for k in 30:
 				await get_tree().process_frame
+	if "--emptystation" in OS.get_cmdline_user_args():
+		# The first station empty, so its name shows in place of its items
+		GS.machines[0]["contents"] = []
+		GS.changed.emit()
+		for k in 5:
+			await get_tree().process_frame
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--panel="):
 			match arg.trim_prefix("--panel="):
@@ -278,8 +284,6 @@ func _ready() -> void:
 							st["placed"] = true
 						GS.parts = {"planks": 3, "stall_frame": 2}
 						GS.coins = 1840
-					if "--open" in OS.get_cmdline_user_args():
-						main._open_stalls["fruit_stall"] = true
 					main._show_workshop("stalls")
 					if "--open" in OS.get_cmdline_user_args():
 						await get_tree().create_timer(0.8).timeout

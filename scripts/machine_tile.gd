@@ -29,6 +29,7 @@ var _contents: Control
 var _level: Control
 var _play: Control
 var _time_label: Label
+var _name_label: Label         # the station's name, while nothing is in it (its items show instead)
 var _press_position := Vector2.ZERO
 var _pressed_at := -1.0
 var _held_ms := -1             # when the press began (ticks), while the finger is down
@@ -70,6 +71,14 @@ func _init() -> void:
 	triangle.position = Vector2(15, 12)
 	_play.add_child(triangle)
 	add_child(_play)
+	_name_label = UiKit.label("", 23, BROWN)
+	_name_label.add_theme_font_override("font", UiKit.FONT_BOLD)
+	_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_name_label.add_theme_constant_override("line_spacing", -6)
+	_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_name_label)
 	_time_label = UiKit.label("", 27, Color.WHITE, true)
 	_time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_time_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -89,6 +98,8 @@ func _place() -> void:
 	_lay_contents()
 	_level.position = Vector2(-4, -4)
 	_play.position = Vector2(size.x - _play.size.x + 4, -6)
+	_name_label.size = Vector2(size.x - 8, 54)
+	_name_label.position = Vector2(4, size.y - 62)
 	_time_label.size = Vector2(size.x, 34)
 	_time_label.position = Vector2(0, size.y - 40)
 	queue_redraw()
@@ -127,6 +138,10 @@ func refresh() -> void:
 		if state == "done":
 			_result.texture = GameData.texture(m["recipe"])
 	_show_contents(m if state in ["idle", "ready"] else {})
+	# Empty: the station's name sits where its items would be
+	_name_label.visible = state == "idle" and (m["contents"] as Array).is_empty()
+	if _name_label.visible:
+		_name_label.text = str(GameData.machines[m["kind"]]["name"]).capitalize()
 	_update_time()
 	queue_redraw()
 
