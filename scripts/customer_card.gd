@@ -91,8 +91,8 @@ func _ready() -> void:
 		ref.texture_margin_bottom = 52
 		ref.content_margin_left = 22
 		ref.content_margin_right = 22
-		ref.content_margin_top = 52
-		ref.content_margin_bottom = 36
+		ref.content_margin_top = 70   # the dish sits inside the white area, clear of the carved top
+		ref.content_margin_bottom = 22
 		ref.content_margin_right = 30   # the coin pill sits inside the frame, clear of its bottom edge
 		_card.add_theme_stylebox_override("panel", ref)
 	_body.add_child(_card)
