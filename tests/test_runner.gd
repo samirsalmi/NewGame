@@ -156,7 +156,7 @@ func _test_data() -> void:
 	check(GD.stall_top_tier("fruit", 4, false) == 6 and GD.stall_top_tier("fruit", 5, false) == 6, "the top two tiers never drop")
 	check(GD.stall_top_tier("nuts", 1, true) == 1 and GD.stall_top_tier("nuts", 2, true) == 2, "the side chain drops tier 1, then 1 and 2")
 	check(GD.stall_refill_seconds(1) == 60.0 and GD.stall_refill_seconds(5) == 30.0, "refills every 60 s at level 1, 30 s at level 5 (the farm makes it faster)")
-	check(GD.bolts_for_level(10) == 10 and GD.bolts_for_level(80) == 45, "10 bolts at level 10 and 45 at level 80")
+	check(GD.bolts_for_level(10) == 6 and GD.bolts_for_level(80) == 31, "6 bolts at level 10 and 31 at level 80")
 	check(GD.recipe_seconds("lemon_slaw", 1) == 45 and GD.recipe_seconds("lemon_slaw", 5) == 18, "a machine level divides the time by its speed")
 	check(GD.part_makes("planks") == "stall_frame" and GD.part_makes("stall_frame") == "stall"
 			and GD.part_makes("wood_round") == "rough_board" and GD.part_makes("rough_board") == "machine:cutting_board",
@@ -625,6 +625,7 @@ func _test_batches() -> void:
 	section("energy for bolts")
 	fresh(5)
 	GS.bolts = 120
+	GS.energy = 0
 	var energy_before: int = GS.energy
 	GS.buy_energy_pack()
 	check(GS.bolts == 70 and GS.energy == energy_before + 50 and GS.coins == 1000, "50 energy for 50 bolts, no coins")
@@ -632,6 +633,15 @@ func _test_batches() -> void:
 	check(GS.bolts == 20 and GS.energy == energy_before + 100, "the second pack costs the same")
 	GS.buy_energy_pack()
 	check(GS.bolts == 20 and GS.energy == energy_before + 100, "with too few bolts nothing is bought")
+	GS.bolts = 120
+	GS.energy = GS.energy_cap() - 10
+	GS.buy_energy_pack()
+	check(GS.energy == GS.energy_cap(), "energy never goes past the top of the bar")
+	GS.buy_energy_pack()
+	check(GS.bolts == 70, "with a full bar no pack is bought")
+	GS.energy = GS.energy_cap() + 300
+	GS.catch_up()
+	check(GS.energy == GS.energy_cap(), "an old save above the bar comes back to its top")
 
 func _test_fun() -> void:
 	section("energy tasks and the wheel")
@@ -803,7 +813,9 @@ func _test_workshop() -> void:
 	GS.claim_reward(0)
 	check(first_reward["kind"] == "coins" and GS.coins == coins_then + int(first_reward["n"]), "claiming one reward gives just that one")
 	GS.claim_all_rewards()
-	check(GS.rewards.is_empty(), "claiming them all empties the list")
+	check(GS.rewards.all(func(r): return str(r["kind"]) in ["energy", "energy_fill"]) and GS.energy == GS.energy_cap(),
+			"claiming them all takes everything, and energy gifts wait while the bar is full")
+	GS.rewards.clear()
 	var expect := 0
 	for l in range(2, 6):
 		expect += GD.bolts_for_level(l) * (2 if GS.is_gap_level(l) else 1)
@@ -909,8 +921,8 @@ func _test_customers() -> void:
 	var per_level := int(GS.rule("level_gift_coins_per_level", 5))
 	check(GS.coins == coins_before + 33 + per_level * 2 * 2, "and the claimed level gift, doubled on a level with nothing new: %d, got %d" % [per_level * 4, GS.coins - coins_before - 33])
 	check(GS.level == 2 and GS.xp == 0, "the salad's 8 XP gives exactly one level, got level %d xp %d" % [GS.level, GS.xp])
-	check(GS.energy == maxi(energy_before, GS.energy_cap()) and GS.bolts == 12 and GS.part_count("planks") == 3,
-			"level 2 opens nothing new: energy to the top, double bolts (12) and 3 planks")
+	check(GS.energy == GS.energy_cap() and GS.bolts == 2 * GD.bolts_for_level(2) and GS.part_count("planks") == 3,
+			"level 2 opens nothing new: energy to the top, double bolts and 3 planks")
 	level_up(2)
 	var merged: Array = GS.merged_rewards()
 	check(merged[0]["kind"] == "coins" and int(merged[0]["n"]) == per_level * 3 + per_level * 4 and merged.filter(func(r): return r["kind"] == "coins").size() == 1,
@@ -1073,9 +1085,9 @@ func _test_helper_focus() -> void:
 	check(nut_orders * 100 >= orders * 5, "at level 30 at least 5%% of the level's orders use nuts (%d of %d)" % [nut_orders, orders])
 	# The energy bar grows with the level, and a level has at most 8 orders.
 	fresh(1)
-	check(GS.energy_cap() == 240, "the energy bar holds 240 at level 1")
+	check(GS.energy_cap() == 150, "the energy bar holds 150 at level 1")
 	GS.level = 41
-	check(GS.energy_cap() == 400, "and 400 at level 41")
+	check(GS.energy_cap() == 230, "and 230 at level 41")
 	check(GS.batch_size(60) == 8 and GS.batch_size(9) == 4, "a level has at most 8 orders, one more every 8 levels")
 	# Dearer stall taps: a quarter more per stall level.
 	check(GD.shop_tap_price("fruit_stall", 1) == 0 and GD.shop_tap_price("fruit_stall", 2) == 2 and GD.shop_tap_price("fruit_stall", 5) == 3
@@ -1084,10 +1096,10 @@ func _test_helper_focus() -> void:
 	# Stall levels are capped by the player's level, and a stall can drop a level.
 	fresh(10)
 	check(GS.stall_level_cap() == 3, "at level 10 stalls go up to level 3")
-	GS.level = 25
-	check(GS.stall_level_cap() == 4, "at level 25 up to level 4")
-	GS.level = 45
-	check(GS.stall_level_cap() == 5, "at level 45 up to level 5")
+	GS.level = 30
+	check(GS.stall_level_cap() == 4, "at level 30 up to level 4")
+	GS.level = 50
+	check(GS.stall_level_cap() == 5, "at level 50 up to level 5")
 	GS.level = 10
 	GS.stalls_of("fruit_stall")[0]["level"] = 3
 	GS._add_stall("fruit_stall", 3)
@@ -1155,15 +1167,15 @@ func _test_helper_focus() -> void:
 	check(is_equal_approx(GS.tap_help("fruit_stall", need), 0.15), "and 15% when short at level 60")
 	check(GS.tap_help("vegetable_stall", need) == 0.0, "no help at a stall nothing needed comes from")
 	# Level-up energy: a full bar up to level 15, easing to 15% of what's missing by 30.
-	check(is_equal_approx(GS.energy_refill_share(10), 1.0) and is_equal_approx(GS.energy_refill_share(30), 0.15)
-			and GS.energy_refill_share(20) < 0.8 and GS.energy_refill_share(20) > 0.6, "level-up energy share: 100% to 15, 15% from 30")
+	check(is_equal_approx(GS.energy_refill_share(10), 1.0) and is_equal_approx(GS.energy_refill_share(20), 0.1)
+			and GS.energy_refill_share(15) < 0.7 and GS.energy_refill_share(15) > 0.4, "level-up energy share: 100% to 10, 10% from 20")
 	fresh(29)
 	GS.rewards.clear()
 	GS._add_xp(GS.xp_needed())
 	GS.energy = 0
 	GS.claim_all_rewards()
-	var want := int(round(0.15 * GS.energy_cap())) + int(GS.rule("level_gift_energy", 20))
-	check(GS.level == 30 and GS.energy == want, "reaching level 30 with no energy gives 15%% of the bar plus 20 (%d, got %d)" % [want, GS.energy])
+	var want := int(round(0.1 * GS.energy_cap())) + int(GS.rule("level_gift_energy", 10))
+	check(GS.level == 30 and GS.energy == want, "reaching level 30 with no energy gives 10%% of the bar plus 10 (%d, got %d)" % [want, GS.energy])
 	# One level 2 and two level 1 stations make exactly one level 3.
 	fresh(1)
 	GS.machines.clear()
@@ -1536,10 +1548,11 @@ func _test_farm_map() -> void:
 	# Farm XP and levels
 	GS.farm_level = 1
 	GS.farm_xp = 0
+	GS.energy = 0
 	var energy_before: int = GS.energy
 	var bolts_before: int = GS.bolts
 	GS.add_farm_xp(GS.farm_level_goal())
-	check(GS.farm_level == 2 and GS.energy == energy_before + 40 and GS.bolts == bolts_before + 4, "farm level 2 gives energy and bolts")
+	check(GS.farm_level == 2 and GS.energy == energy_before + 20 and GS.bolts == bolts_before + 4, "farm level 2 gives energy and bolts")
 	check(GS.soil_cap() == int(GS.rule("farm_soil_start", 12)) + int(GS.rule("farm_soil_step", 6)), "and room for 6 more soil tiles")
 	GS.farm_stock = {}
 	var c0: Vector2i = GS.farm_tiles.keys().filter(func(c): return GS.farm_tile_kind(c) == "soil")[0]
@@ -1671,6 +1684,20 @@ func _test_farm_production() -> void:
 	cash_then = GS.cash
 	check(GS.deliver_farm_order(0) and GS.cash == cash_then + int(order["cash"]) and GS.farm_orders.size() == 3, "sending it pays cash and a new order comes")
 	check(GS.skip_farm_order(1) and not GS.farm_order_ready(1), "a skipped order is replaced after a wait")
+	# Orders ask only for what the farm can make, plus one pointing to the cheapest next building
+	var reach: Array = GS._farm_goods_in_reach()
+	var next_good: String = GS._farm_next_good()
+	var only_first := false
+	var all_reachable := true
+	for o in GS.farm_orders:
+		var w: Dictionary = o["want"]
+		if w.size() == 1 and w.has(reach[0]):
+			only_first = true
+		for g in w:
+			if not reach.has(g) and g != next_good:
+				all_reachable = false
+		check(int(o["cash"]) % 5 == 0, "order pay is rounded to 5")
+	check(only_first and all_reachable, "one order wants only the first crop, and none wants what the farm can't make")
 	GS.save_game()
 	GS.farm_buildings = {}
 	GS.farm_orders = []
@@ -1699,6 +1726,7 @@ func _test_renovations() -> void:
 	check(GS.renovate("algiers_cafe") and GS.coins == GS.stall_reserve() and GS.steps_done("algiers_cafe") == 1, "the first step costs 100")
 	GS.coins = 1000000
 	var bolts_before: int = GS.bolts
+	GS.energy = 0
 	var energy_before: int = GS.energy
 	for i in 20:
 		GS.renovate("algiers_cafe")
@@ -2009,9 +2037,10 @@ func _test_screen() -> void:
 	await get_tree().create_timer(0.5).timeout
 	check(absf(row_scroll.scroll_horizontal - row_start) <= 1.0 and _main._row_zone == "orders",
 			"swiping back through the orders stops hard at the first order, never halfway")
+	await get_tree().create_timer(0.5).timeout   # let the stop settle before the next swipe
 	await _drag_row(Vector2(300, row_y), Vector2(900, row_y))
 	await get_tree().create_timer(1.0).timeout   # give the glide time to settle on a busy machine
-	check(row_scroll.scroll_horizontal == 0 and _main._row_zone == "events", "and the next firm swipe from there moves on to the events")
+	check(row_scroll.scroll_horizontal == 0 and _main._row_zone == "events", "and the next firm swipe from there moves on to the events (%d, %s, start %d)" % [row_scroll.scroll_horizontal, _main._row_zone, row_start])
 	await _tap(_main._shop_button)
 	await get_tree().process_frame
 	check(_has_title("Shop"), "the square under the stations opens the shop")

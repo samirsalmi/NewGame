@@ -583,6 +583,9 @@ func catch_up() -> void:
 	var interval := float(GameData.settings.get("minutes_per_energy", 2)) * 60.0
 	var cap := energy_cap()
 	var t := now()
+	if energy > cap:
+		energy = cap   # older saves held more than the bar; the bar is the limit now
+		dirty = true
 	if energy >= cap:
 		energy_clock = t
 	else:
@@ -604,6 +607,12 @@ func catch_up() -> void:
 		dirty = true
 	if dirty:
 		_changed()
+
+
+## Adds energy, never past the top of the bar (Mr.Salmi: the bar has a hard limit).
+func gain_energy(n: int) -> void:
+	if n > 0 and energy < energy_cap():
+		energy = mini(energy_cap(), energy + n)
 
 
 func seconds_to_next_energy() -> int:
@@ -1302,6 +1311,12 @@ func _farm_tick(t: float) -> bool:
 	if _give_crop_homes():
 		dirty = true
 	_refill_stalls_from_barn()
+	if farm_building_count("orders") > 0:
+		var before := farm_orders.size()
+		var first: Variant = farm_orders[0] if before > 0 else null
+		_fill_orders()
+		if farm_orders.size() != before or (before > 0 and farm_orders[0] != first):
+			dirty = true
 	var every := float(rule("farm_sell_seconds", 2880))
 	for kind in farm_stock:
 		var s: Dictionary = farm_stock[kind]
@@ -1882,39 +1897,98 @@ func collect_farm_job(id: String) -> bool:
 	return true
 
 
-## Goods the player can make right now: crops they can plant, and what their buildings make.
+## Goods the player can make right now: crops they can plant AND have the building for,
+## and what their buildings make (Mr.Salmi: orders only ask for what can be farmed).
 func _farm_goods_in_reach() -> Array:
 	var out: Array = []
 	for crop in farm_crops():
 		var good := str(crop_data(crop).get("good", crop))
-		if crop_unlocked(crop) and farm_goods().has(good) and not out.has(good):
+		var home := crop_home(crop)
+		if crop_unlocked(crop) and farm_goods().has(good) and not out.has(good) \
+				and (home == "" or farm_building_count(home) > 0):
 			out.append(good)
 	for id in farm_buildings:
 		for r in farm_recipes(id):
 			if not out.has(str(r["out"])):
 				out.append(str(r["out"]))
+	out.erase("chicken_feed")
+	out.erase("cow_feed")
+	out.sort_custom(func(x, y): return int(farm_goods()[x]["value"]) < int(farm_goods()[y]["value"]))
 	return out
+
+
+## The next good to aim for: what the cheapest building not yet owned (at this farm level)
+## would make, so a new order points to the 150-cash building before the 500 one.
+func _farm_next_good() -> String:
+	var best := ""
+	var best_cash := 1 << 30
+	for b in rule("farm_buildings", []):
+		var good := str(b.get("good", ""))
+		if str(b.get("crop", "")) != "":
+			good = str(crop_data(str(b["crop"])).get("good", b["crop"]))
+			if not crop_unlocked(str(b["crop"])):
+				continue
+		if good == "" or not farm_goods().has(good) or farm_building_count(str(b["id"])) > 0:
+			continue
+		if int(b.get("level", 1)) > farm_level:
+			continue
+		if int(b.get("cash", 0)) < best_cash:
+			best_cash = int(b.get("cash", 0))
+			best = good
+	return best
+
+
+## How much an order is worth in goods value at this farm level, so pay grows evenly.
+func _farm_order_target() -> int:
+	return int(rule("farm_order_value_base", 6)) + int(rule("farm_order_value_per_level", 3)) * (farm_level - 1)
+
+
+func _farm_order_of(goods: Array) -> Dictionary:
+	var want := {}
+	var value := 0
+	var share := float(_farm_order_target()) / maxf(1.0, goods.size())
+	for g in goods:
+		var v := int(farm_goods()[g]["value"])
+		var n := clampi(int(round(share / v)), 1, 6)
+		want[g] = n
+		value += n * v
+	var cash := int(round(value * float(rule("farm_order_pay", 2.5)) / 5.0)) * 5   # round to 5, so amounts read evenly
+	return {"want": want, "cash": maxi(5, cash), "xp": maxi(2, value / 2), "after": 0.0}
 
 
 func _new_farm_order() -> Dictionary:
 	var reach := _farm_goods_in_reach()
-	reach.erase("chicken_feed")
-	reach.erase("cow_feed")
 	if reach.is_empty():
-		reach = ["corn"]
-	var want := {}
-	var kinds := mini(reach.size(), 1 + randi() % 2)
-	reach.shuffle()
-	var value := 0
-	for k in kinds:
-		var g: String = reach[k]
-		var n := 1 + randi() % (3 if int(farm_goods()[g]["value"]) < 10 else 2)
-		want[g] = n
-		value += n * int(farm_goods()[g]["value"])
-	return {"want": want, "cash": int(ceil(value * float(rule("farm_order_pay", 2.5)))), "xp": maxi(2, value / 2), "after": 0.0}
+		reach = ["carrot"]
+	# Always one order of only the first crop (carrots at the start)
+	var has_first := false
+	for o in farm_orders:
+		if (o["want"] as Dictionary).size() == 1 and (o["want"] as Dictionary).has(reach[0]):
+			has_first = true
+	if not has_first:
+		return _farm_order_of([reach[0]])
+	# At most one order asks for the next building's good, so it points the way
+	var next := _farm_next_good()
+	var has_next := next == ""
+	for o in farm_orders:
+		if (o["want"] as Dictionary).has(next):
+			has_next = true
+	if not has_next:
+		return _farm_order_of([next])
+	var pool := reach.duplicate()
+	pool.shuffle()
+	return _farm_order_of(pool.slice(0, mini(pool.size(), 1 + randi() % 2)))
 
 
 func _fill_orders() -> void:
+	# Old orders for goods the farm can't make yet (and that aren't the next goal) are replaced
+	var reach := _farm_goods_in_reach()
+	var next := _farm_next_good()
+	for i in range(farm_orders.size() - 1, -1, -1):
+		for g in (farm_orders[i]["want"] as Dictionary):
+			if not reach.has(g) and g != next:
+				farm_orders.remove_at(i)
+				break
 	while farm_orders.size() < int(rule("farm_order_count", 3)):
 		farm_orders.append(_new_farm_order())
 
@@ -2052,7 +2126,7 @@ func add_farm_xp(amount: int) -> void:
 		farm_level += 1
 		var gift_energy := int(rule("farm_level_energy", 20)) * farm_level
 		var gift_bolts := int(rule("farm_level_bolts", 2)) * farm_level
-		energy += gift_energy
+		gain_energy(gift_energy)
 		bolts += gift_bolts
 		sound.emit("level_up")
 		farm_level_up.emit(farm_level, gift_energy, gift_bolts)
@@ -2209,7 +2283,7 @@ func renovate(id: String) -> bool:
 		var b := int(reward.get("bolts", 0))
 		var e := int(reward.get("energy", 0))
 		bolts += b
-		energy += e
+		gain_energy(e)
 		var kinds: Array = []
 		if b > 0:
 			kinds.append("bolts")
@@ -4181,7 +4255,7 @@ func wheel_seconds_left() -> int:
 ## The task is done (or skipped): the next kind waits its turn.
 func finish_fun(gift_energy := 0) -> void:
 	if gift_energy > 0:
-		energy += gift_energy
+		gain_energy(gift_energy)
 		sound.emit("energy")
 	fun_index += 1
 	fun_at = now() + float(rule("fun_task_hours", 2.5)) * 3600.0
@@ -4226,7 +4300,7 @@ func spin_wheel() -> int:
 		if roll < 0.0:
 			pick = k
 			break
-	energy += int(wheel_prizes()[pick])
+	gain_energy(int(wheel_prizes()[pick]))
 	wheel_at = now() + float(rule("wheel_hours", 4)) * 3600.0
 	_changed()
 	return pick
@@ -4306,7 +4380,7 @@ func open_crate(k: int) -> String:
 	var prize := str(crates[k])
 	match prize.get_slice(":", 0):
 		"energy":
-			energy += int(prize.get_slice(":", 1))
+			gain_energy(int(prize.get_slice(":", 1)))
 			gained.emit(["energy"])
 		"coins":
 			coins += int(prize.get_slice(":", 1))
@@ -4366,12 +4440,15 @@ func claim_reward(index: int) -> void:
 	if index < 0 or index >= rewards.size():
 		return
 	var r: Dictionary = rewards[index]
+	if str(r["kind"]) in ["energy", "energy_fill"] and energy >= energy_cap():
+		_refuse("Your energy bar is full. Claim this once you've used some.")
+		return
 	rewards.remove_at(index)
 	match str(r["kind"]):
 		"coins":
 			coins += int(r["n"])
 		"energy":
-			energy += int(r["n"])
+			gain_energy(int(r["n"]))
 		"bolts":
 			bolts += int(r["n"])
 		"energy_fill":
@@ -4401,8 +4478,13 @@ func claim_all_rewards() -> void:
 		var kind := str(r["kind"]).trim_suffix("_fill")
 		if not kinds.has(kind):
 			kinds.append(kind)
-	while not rewards.is_empty():
-		claim_reward(0)
+	# Energy gifts wait while the bar is full; everything else is claimed
+	var i := 0
+	while i < rewards.size():
+		if str(rewards[i]["kind"]) in ["energy", "energy_fill"] and energy >= energy_cap():
+			i += 1
+			continue
+		claim_reward(i)
 	if not kinds.is_empty():
 		gained.emit(kinds)
 
@@ -4515,11 +4597,14 @@ func energy_pack_amount() -> int:
 func buy_energy_pack() -> void:
 	catch_up()
 	var price := energy_pack_price()
+	if energy >= energy_cap():
+		_refuse("Your energy bar is already full.")
+		return
 	if bolts < price:
 		_refuse("You need %d bolts. You earn bolts by levelling up." % price)
 		return
 	bolts -= price
-	energy += energy_pack_amount()
+	gain_energy(energy_pack_amount())
 	packs_bought += 1
 	sound.emit("energy")
 	_changed()

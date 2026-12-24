@@ -25,7 +25,7 @@
     "per_level": 0.05,
     "max": 0.6
   },
-  "level_gift_energy": 20,
+  "level_gift_energy": 10,
   "level_gift_coins_per_level": 15,
   "compost_capacity": 100,
   "compost_points_by_tier": [
@@ -89,8 +89,8 @@
   "frame_bolts": 12,
   "ready_stall_bolts": 30,
   "part_price_step": 0.25,
-  "bolts_per_level_base": 5,
-  "bolts_per_level": 0.5,
+  "bolts_per_level_base": 3,
+  "bolts_per_level": 0.35,
   "machine_speed": [
     1.0,
     1.4,
@@ -274,7 +274,7 @@
     4600,
     5600
   ],
-  "farm_level_energy": 20,
+  "farm_level_energy": 10,
   "farm_level_bolts": 2,
   "farm_start_cash": 30,
   "farm_boost_per_plot": 0.07,
@@ -859,6 +859,8 @@
   "farm_path_speed": 0.85,
   "farm_field_per_tile": 0.25,
   "farm_order_pay": 2.5,
+  "farm_order_value_base": 6,
+  "farm_order_value_per_level": 3,
   "tap_coins_level_step": 0.15,
   "farm_boost_max": 0.6,
   "small_restock_share": 0.25,
@@ -903,11 +905,11 @@
       3
     ],
     [
-      25,
+      30,
       4
     ],
     [
-      45,
+      50,
       5
     ]
   ],
@@ -920,12 +922,12 @@
   "spend_warning_taps": 20,
   "energy_refill_share": [
     [
-      15,
+      10,
       1.0
     ],
     [
-      30,
-      0.15
+      20,
+      0.1
     ]
   ]
 }

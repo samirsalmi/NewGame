@@ -141,7 +141,7 @@ func _ready() -> void:
 					main._market_fresh = []
 					main._show_local_market()
 					main._toast.visible = false
-				"farm", "farmmap", "farmmove", "farmbuild", "farmbarn", "farmdig", "farmharvest", "farmwindows", "farmout", "farmmill", "farmgrid", "farmcoop":
+				"farm", "farmmap", "farmmove", "farmbuild", "farmbarn", "farmorders", "farmdig", "farmharvest", "farmwindows", "farmout", "farmmill", "farmgrid", "farmcoop":
 					GS.level = maxi(GS.level, 14)
 					GS.catch_up()
 					GS.farm_level = 6
@@ -188,6 +188,10 @@ func _ready() -> void:
 							"farmmove": main._farm_map.set_move_mode(true)
 							"farmbuild": main._farm_map.open_build()
 							"farmbarn": main._farm_map.open_barn()
+							"farmorders":
+								GS.farm_orders.clear()
+								GS._fill_orders()
+								main._farm_map.open_orders()
 							"farmdig": main._farm_map.set_tool("dig")
 							"farmharvest": main._farm_map.set_tool("harvest")
 							"farmwindows":
