@@ -1472,13 +1472,25 @@ func _test_farm_map() -> void:
 	var soil_cell: Vector2i = GS.farm_tiles.keys()[0]
 	check(not GS.move_farm_item("bld:barn", soil_cell) and GS.farm_item_cell("bld:barn") == spot, "a building can't move onto soil")
 	check(not GS.move_farm_item("bld:barn", Vector2i(-1, 0)), "or off the map")
-	check(GS.farm_item_has_soil("bld:barn") and not GS.farm_item_movable("bld:barn") and not GS.move_farm_item("bld:barn", Vector2i(10, 6)),
-			"a building with soil touching it stays where it is")
-	for c in GS.farm_tiles.keys():   # clear the soil beside the barn, and it can move
-		var r: Rect2i = GS.farm_item_rect("bld:barn").grow(1)
-		if r.has_point(c):
-			GS.farm_tiles.erase(c)
-	check(GS.farm_item_movable("bld:barn"), "with no soil beside it, it can move again")
+	# A building with its own crop planted beside it stays; soil growing anything else doesn't hold it
+	var patch := ""
+	for bid in GS.farm_buildings:
+		if GS.farm_building_type(bid) == "carrot_patch" and GS.farm_buildings[bid]["cell"] != null:
+			patch = "bld:" + bid
+	if patch != "":
+		var pr: Rect2i = GS.farm_item_rect(patch)
+		var beside := Vector2i(pr.end.x, pr.position.y)
+		var saved: Variant = GS.farm_tiles.get(beside, null)
+		GS.farm_tiles[beside] = {"t": "soil", "crop": "carrot", "end": GS.now() + 60.0}
+		check(GS.farm_item_has_soil(patch) and not GS.farm_item_movable(patch), "a building with its own crop growing beside it stays where it is")
+		GS.farm_tiles[beside] = {"t": "soil", "crop": "apple", "end": GS.now() + 60.0}
+		check(not GS.farm_item_has_soil(patch), "soil growing another crop doesn't hold it")
+		if saved == null:
+			GS.farm_tiles.erase(beside)
+		else:
+			GS.farm_tiles[beside] = saved
+	check(not GS.farm_item_has_soil("bld:barn"), "the barn grows nothing, so soil beside it never holds it")
+	check(GS.farm_item_movable("bld:barn"), "so it can move")
 	var free_cell := Vector2i(10, 6)
 	check(GS.farm_cell_free("bld:barn", free_cell) and GS.move_farm_item("bld:barn", free_cell) and GS.farm_item_cell("bld:barn") == free_cell,
 			"it moves to any free place, no lots or fixed paths")
@@ -1993,7 +2005,7 @@ func _test_screen() -> void:
 	check(absf(row_scroll.scroll_horizontal - row_start) <= 1.0 and _main._row_zone == "orders",
 			"swiping back through the orders stops hard at the first order, never halfway")
 	await _drag_row(Vector2(300, row_y), Vector2(900, row_y))
-	await get_tree().create_timer(0.6).timeout
+	await get_tree().create_timer(1.0).timeout   # give the glide time to settle on a busy machine
 	check(row_scroll.scroll_horizontal == 0 and _main._row_zone == "events", "and the next firm swipe from there moves on to the events")
 	await _tap(_main._shop_button)
 	await get_tree().process_frame

@@ -1276,7 +1276,8 @@ func stock_cap(kind: String) -> int:
 
 
 func land_stock(kind: String) -> int:
-	return int(farm_stock.get(kind, {}).get("stock", 0))
+	# Never more than the stall can hold now (its cap drops when its soil is cleared)
+	return mini(int(farm_stock.get(kind, {}).get("stock", 0)), stock_cap(kind))
 
 
 func _add_stock(kind: String, n: int) -> void:
@@ -1385,16 +1386,20 @@ func farm_cell_free(id: String, cell: Vector2i) -> bool:
 	return true
 
 
-## True when soil lies on any square beside the building.
+## True when soil beside the building grows this building's own crop (Mr.Salmi: a building
+## next to soil that grows something else moves freely).
 func farm_item_has_soil(id: String) -> bool:
 	var r := farm_item_rect(id)
 	if r.size == Vector2i.ZERO:
+		return false
+	var own := home_crop(farm_building_type(id.trim_prefix("bld:")))
+	if own == "":
 		return false
 	for y in range(r.position.y - 1, r.end.y + 1):
 		for x in range(r.position.x - 1, r.end.x + 1):
 			var c := Vector2i(x, y)
 			var side := (x >= r.position.x and x < r.end.x) != (y >= r.position.y and y < r.end.y)
-			if side and str(farm_tiles.get(c, {}).get("t", "")) == "soil":
+			if side and str(farm_tiles.get(c, {}).get("t", "")) == "soil" and str(farm_tiles[c].get("crop", "")) == own:
 				return true
 	return false
 
@@ -1404,7 +1409,7 @@ func farm_item_movable(id: String) -> bool:
 	if farm_item_cell(id) == null:
 		return false
 	if farm_item_has_soil(id):
-		_refuse("Soil touches this building. Clear the soil next to it to move it.")
+		_refuse("This building's crop is growing next to it. Harvest or clear that soil to move it.")
 		return false
 	return true
 
@@ -1413,7 +1418,7 @@ func move_farm_item(id: String, cell: Vector2i) -> bool:
 	if farm_item_cell(id) == null or not farm_cell_free(id, cell):
 		return false
 	if farm_item_has_soil(id):
-		_refuse("Soil touches this building. Clear the soil next to it to move it.")
+		_refuse("This building's crop is growing next to it. Harvest or clear that soil to move it.")
 		return false
 	farm_buildings[id.trim_prefix("bld:")]["cell"] = cell
 	farm_moved.emit(id)
