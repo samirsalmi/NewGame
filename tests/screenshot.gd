@@ -172,7 +172,7 @@ func _ready() -> void:
 					GS.buy_farm_building("coop", Vector2i(13, 2))
 					GS.buy_farm_building("orders", Vector2i(11, 0))
 					GS.buy_farm_building("cow_barn", Vector2i(12, 6))
-					GS.farm_barn = {"corn": 6, "egg": 3, "milk": 2, "chicken_feed": 2}
+					GS.farm_barn = {"corn": 6, "egg": 3, "milk": 2, "chicken_feed": 2, "apple": 14, "carrot": 50}
 					GS.start_farm_job("feed_mill", 0)
 					GS.start_farm_job("coop#1", 0)
 					GS.start_farm_job("cow_barn#1", 0)

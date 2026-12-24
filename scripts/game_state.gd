@@ -1215,20 +1215,12 @@ func harvest_tile(cell: Vector2i) -> bool:
 	var c := crop_data(crop)
 	var n := int(c.get("yield", 2))
 	var good := str(c.get("good", crop))
-	var stall_kind := crop_stall(crop)
-	if stall_kind == "":
-		if barn_room() < n:
-			_refuse("The barn is full.")
-			return false
-		add_to_barn({good: n})
-	else:
-		var room := stock_cap(stall_kind) - land_stock(stall_kind)
-		if room <= 0 and barn_room() <= 0:
-			_refuse("The stock and the barn are full.")
-			return false
-		_add_stock(stall_kind, mini(n, room))
-		if barn_room() > 0:
-			add_to_barn({good: 1})
+	# The whole harvest goes to the barn (Mr.Salmi); stalls refill from it
+	if barn_room(good) <= 0:
+		_refuse("The barn is full of %s." % farm_good_name(good).to_lower())
+		return false
+	add_to_barn({good: mini(n, barn_room(good))})
+	_refill_stalls_from_barn()
 	farm_tiles[cell]["end"] = 0.0
 	var paid := harvest_cash(crop)
 	cash += paid
@@ -1309,6 +1301,7 @@ func _farm_tick(t: float) -> bool:
 	var dirty := _open_farm()
 	if _give_crop_homes():
 		dirty = true
+	_refill_stalls_from_barn()
 	var every := float(rule("farm_sell_seconds", 2880))
 	for kind in farm_stock:
 		var s: Dictionary = farm_stock[kind]
@@ -1557,6 +1550,7 @@ func farm_good_texture(good: String) -> Texture2D:
 	return GameData.texture(good)
 
 
+## How many of EACH good the barn holds (Mr.Salmi: a limit per crop, not one shared limit).
 func barn_capacity() -> int:
 	return int(rule("farm_barn_capacity", 50)) + (farm_barn_level - 1) * int(rule("farm_barn_step", 25))
 
@@ -1568,8 +1562,45 @@ func barn_used() -> int:
 	return n
 
 
-func barn_room() -> int:
-	return maxi(0, barn_capacity() - barn_used())
+## Room left for one good (each good has its own limit).
+func barn_room(good: String) -> int:
+	return maxi(0, barn_capacity() - barn_count(good))
+
+
+## The stall kind a barn good sells at, or "": a crop's stall, or an animal house's.
+func good_stall(good: String) -> String:
+	for crop in rule("farm_crops", {}):
+		var c: Dictionary = rule("farm_crops", {})[crop]
+		if str(c.get("good", crop)) == good and str(c.get("stall", "")) not in ["", "barn"]:
+			return str(c["stall"])
+	for b in rule("farm_buildings", []):
+		if str(b.get("good", "")) == good and str(b.get("stall", "")) != "":
+			return str(b["stall"])
+	return ""
+
+
+## How many of a good the open farm orders still want.
+func _orders_want(good: String) -> int:
+	var n := 0
+	for o in farm_orders:
+		n += int((o.get("want", {}) as Dictionary).get(good, 0))
+	return n
+
+
+## Stalls take their stock from the barn, but leave what open orders need and a few spare
+## for the kitchen, so the barn is the one place every harvest goes.
+func _refill_stalls_from_barn() -> void:
+	var keep_spare := int(rule("farm_barn_keep", 10))
+	for good in farm_barn.keys():
+		var kind := good_stall(str(good))
+		if kind == "" or stock_cap(kind) <= 0:
+			continue
+		var spare := barn_count(good) - maxi(_orders_want(good), keep_spare)
+		var room := stock_cap(kind) - land_stock(kind)
+		var n := mini(spare, room)
+		if n > 0:
+			take_from_barn({good: n})
+			_add_stock(kind, n)
 
 
 func barn_count(good: String) -> int:
@@ -1829,21 +1860,19 @@ func collect_farm_job(id: String) -> bool:
 	var r := farm_job_recipe(id)
 	var n := int(r.get("n", 1))
 	if farm_is_animal_house(id):
-		var kind := str(farm_building_data(id).get("stall", ""))
-		var room := stock_cap(kind) - land_stock(kind)
-		if room <= 0 and barn_room() <= 0:
-			_refuse("The stock and the barn are full.")
+		var out := str(r["out"])
+		if barn_room(out) <= 0:
+			_refuse("The barn is full of %s." % farm_good_name(out).to_lower())
 			return false
 		farm_buildings[id]["job"] = {}
-		_add_stock(kind, mini(n, room))
-		if barn_room() > 0:
-			add_to_barn({str(r["out"]): 1})
+		add_to_barn({out: mini(n, barn_room(out))})
+		_refill_stalls_from_barn()
 		sound.emit("collect")
 		farm_made.emit(id, str(r["out"]), n)
 		add_farm_xp(n)
 		return true
-	if barn_room() < n:
-		_refuse("The barn is full.")
+	if barn_room(str(r["out"])) < n:
+		_refuse("The barn is full of %s." % farm_good_name(str(r["out"])).to_lower())
 		return false
 	farm_buildings[id]["job"] = {}
 	add_to_barn({str(r["out"]): n})

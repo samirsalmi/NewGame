@@ -684,6 +684,7 @@
   ],
   "farm_barn_capacity": 50,
   "farm_barn_step": 25,
+  "farm_barn_keep": 10,
   "farm_barn_upgrade_cash": [
     200,
     500,

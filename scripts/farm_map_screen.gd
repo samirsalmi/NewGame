@@ -662,17 +662,11 @@ func open_barn() -> void:
 	_add_move_row.call_deferred(column, "barn")
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 16)
-	var bar := ProgressBar.new()
-	bar.max_value = GameState.barn_capacity()
-	bar.value = GameState.barn_used()
-	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(0, 40)
-	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	bar.add_theme_stylebox_override("fill", UiKit.box(Color("5dbb4a"), 16))
-	bar.add_theme_stylebox_override("background", UiKit.box(Color(0.35, 0.22, 0.1, 0.25), 16))
-	head.add_child(bar)
-	head.add_child(UiKit.label("%d/%d" % [GameState.barn_used(), GameState.barn_capacity()], 36, INK, false))
+	# Each good has its own limit; an upgrade raises all of them
+	var limit := UiKit.label("Holds up to %d of each" % GameState.barn_capacity(), 34, INK, false)
+	limit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	limit.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	head.add_child(limit)
 	var price := GameState.barn_upgrade_price()
 	if price >= 0:
 		head.add_child(_cash_button("BarnUpgrade", price, func():
@@ -687,7 +681,7 @@ func open_barn() -> void:
 	for g in GameState.farm_goods():
 		if GameState.barn_count(g) <= 0:
 			continue
-		grid.add_child(_good_tile(g, GameState.barn_count(g)))
+		grid.add_child(_good_tile(g, GameState.barn_count(g), GameState.barn_capacity()))
 	if grid.get_child_count() == 0:
 		column.add_child(UiKit.label("Harvest to fill it", 32, Color("8a6a4a"), false))
 	else:

@@ -1352,9 +1352,8 @@ func _test_farm() -> void:
 	GS.farm_tiles[c0]["end"] = GS.now() - 1.0
 	check(GS.tile_state(c0) == "ripe" and GS.ripe_count() == 1, "it ripens after its time")
 	var barn_before: int = GS.barn_count("carrot")
-	check(GS.harvest_tile(c0) and GS.land_stock("vegetable_stall") == 2 and GS.tile_state(c0) == "empty" and GS.tile_crop(c0) == "carrot",
-			"harvesting fills the stall stock and empties the tile, which keeps its crop")
-	check(GS.barn_count("carrot") == barn_before + 1, "one also goes to the barn")
+	check(GS.harvest_tile(c0) and GS.barn_count("carrot") == barn_before + 2 and GS.tile_state(c0) == "empty" and GS.tile_crop(c0) == "carrot",
+			"harvesting puts the whole harvest in the barn and empties the tile, which keeps its crop")
 	# Compost from the kitchen's bin halves a growing crop's time left
 	GS.compost_bags = 1
 	check(GS.plant_tile(c0, "carrot"), "replanted")
@@ -1384,9 +1383,15 @@ func _test_farm() -> void:
 	check(GS.land_stock("vegetable_stall") == 0 and GS.cash == before + 2 * unit and GS.farm_boost("vegetable_stall") == 0.0,
 			"selling stops when the stock runs out, and the boost is gone")
 	GS.farm_stock["vegetable_stall"] = {"stock": 10, "clock": GS.now()}
-	GS.farm_barn = {"egg": GS.barn_capacity()}
+	GS.farm_barn = {"carrot": GS.barn_capacity(), "egg": 5}
 	GS.farm_tiles[c0]["end"] = GS.now() - 1.0
-	check(not GS.harvest_tile(c0) and GS.tile_state(c0) == "ripe", "a full stock and a full barn take no harvest")
+	check(not GS.harvest_tile(c0) and GS.tile_state(c0) == "ripe", "a barn full of carrots takes no carrot harvest")
+	check(GS.barn_room("apple") == GS.barn_capacity(), "each crop has its own limit, so apples still fit")
+	GS.farm_barn = {"carrot": 30}
+	GS.farm_stock["vegetable_stall"] = {"stock": 0, "clock": GS.now()}
+	GS._refill_stalls_from_barn()
+	check(GS.land_stock("vegetable_stall") == GS.stock_cap("vegetable_stall") and GS.barn_count("carrot") >= int(GS.rule("farm_barn_keep", 10)),
+			"the stall refills from the barn and leaves a few in the barn")
 	GS.farm_barn = {}
 	# Digging soil with the shovel
 	GS.cash = 1000
@@ -1637,7 +1642,7 @@ func _test_farm_production() -> void:
 	GS.farm_buildings[coop]["job"]["end"] = GS.now() - 1.0
 	GS.farm_stock = {}
 	var eggs: int = GS.barn_count("egg")
-	check(GS.collect_farm_job(coop) and GS.barn_count("egg") == eggs + 1 and GS.land_stock("butcher") > 0, "eggs fill the stall stock and one goes to the barn")
+	check(GS.collect_farm_job(coop) and GS.barn_count("egg") + GS.land_stock("butcher") > eggs, "eggs go to the barn, and the butcher's stock fills from there")
 	# Removing a building costs cash; the barn stays
 	var price: int = GS.remove_building_price(coop)
 	cash_then = GS.cash
@@ -1653,7 +1658,7 @@ func _test_farm_production() -> void:
 	# The barn fills up and grows
 	var cap: int = GS.barn_capacity()
 	GS.farm_barn["corn"] = cap
-	check(GS.barn_room() == 0, "the barn can fill up")
+	check(GS.barn_room("corn") == 0, "the barn can fill up with one crop")
 	GS.farm_tiles[c0] = {"t": "soil", "crop": "corn", "end": GS.now() - 1.0}
 	check(not GS.harvest_tile(c0), "a full barn takes no more corn")
 	check(GS.upgrade_barn() and GS.barn_capacity() > cap, "an upgrade gives it more room")
@@ -2164,7 +2169,7 @@ func _test_screen() -> void:
 			for k in range(1, 11):
 				await _mouse(pa.lerp(pb, k / 10.0))
 			await _mouse(pb, false)
-			check(row.all(func(c): return GS.tile_state(c) == "empty") and GS.land_stock("vegetable_stall") > 0, "dragging the sickle harvests the rest")
+			check(row.all(func(c): return GS.tile_state(c) == "empty") and GS.barn_count("carrot") + GS.land_stock("vegetable_stall") > 0, "dragging the sickle harvests the rest")
 			map.set_tool("")
 			map.open_build()
 			await get_tree().process_frame
