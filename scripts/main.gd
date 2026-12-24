@@ -39,7 +39,9 @@ const PILL_ICON := 90.0
 const PANEL_WIDTH := 1050.0
 const CLOSE_SIDE := 104.0
 const TILE_SIDE := 196.0
-const DOCK_HEIGHT := 412.0   # the room the shorter order cards gave back goes to the stations and buttons (Mr.Salmi)
+const DOCK_HEIGHT := 370.0   # stations keep their old height; the rest makes the five squares bigger
+const SQUARE_SIDE := 150.0
+const STALL_HEIGHT := 352.0   # the stall keeps its old height
 const SQUARE_BUTTON := 132.0
 const SIDE_BUTTON := 92.0
 const MARKET_CARD := Vector2(272, 390)    # one card in the market's rows of three              # the big tiles in item, dish and station panels
@@ -429,7 +431,7 @@ func _build_customers() -> Control:
 	# The special events (farm, market, renovation) first, then a divider and
 	# six orders; the row opens on the first order and drags sideways.
 	var holder := Control.new()
-	holder.custom_minimum_size = Vector2(0, 346)
+	holder.custom_minimum_size = Vector2(0, 378)
 	holder.mouse_filter = Control.MOUSE_FILTER_PASS
 	var scroll := ScrollContainer.new()
 	scroll.name = "OrdersScroll"
@@ -470,7 +472,7 @@ func _build_customers() -> Control:
 ## A thin gold post with a star between the events and the orders.
 func _events_divider() -> Control:
 	var post := Control.new()
-	post.custom_minimum_size = Vector2(26, 340)
+	post.custom_minimum_size = Vector2(26, 372)
 	post.mouse_filter = Control.MOUSE_FILTER_PASS
 	post.draw.connect(func():
 		var x := post.size.x / 2.0
@@ -775,6 +777,8 @@ func _build_dock() -> Control:
 	dock.custom_minimum_size = Vector2(0, DOCK_HEIGHT)
 	_stall_dock = StallDockScript.new()
 	_stall_dock.info_target = _show_shop_info
+	_stall_dock.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_stall_dock.custom_minimum_size.y = STALL_HEIGHT
 	dock.add_child(_stall_dock)
 	var right := VBoxContainer.new()
 	right.add_theme_constant_override("separation", 10)
@@ -785,7 +789,7 @@ func _build_dock() -> Control:
 	_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right.add_child(_grid)
 	right.add_child(_build_side_buttons())
-	dock.resized.connect(func():
+	dock.item_rect_changed.connect(func():   # on a move as well as a resize, so the wall follows the dock
 		if _backdrop and is_instance_valid(_backdrop):
 			_backdrop.wall_top = dock.get_global_rect().position.y - 60.0
 			_backdrop.queue_redraw())
@@ -801,6 +805,10 @@ func _build_dock() -> Control:
 		holder.add_child(shelf)
 		dock.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		holder.add_child(dock)
+		holder.item_rect_changed.connect(func():   # the kitchen wall starts just above the dock, wherever it lands
+			if _backdrop and is_instance_valid(_backdrop):
+				_backdrop.wall_top = holder.get_global_rect().position.y - 60.0
+				_backdrop.queue_redraw())
 		holder.resized.connect(func():
 			shelf.position = Vector2(_stall_dock.size.x - 6.0, _grid.position.y + _grid.size.y * 0.42)
 			shelf.size = Vector2(holder.size.x - _stall_dock.size.x + 12.0, _grid.size.y * 0.72))
@@ -839,6 +847,12 @@ func _build_side_buttons() -> Control:
 	column.add_child(_bin)
 	_refresh_rewards_button()
 	GameState.changed.connect(_refresh_rewards_button)
+	# Five equal squares; each picture is sized to fit its square (Mr.Salmi)
+	for b in column.get_children():
+		if b is Control:
+			b.custom_minimum_size = Vector2(SQUARE_SIDE, SQUARE_SIDE)
+			b.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
+			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return column
 
 
@@ -884,9 +898,10 @@ func _square_button(art: String, on_press: Callable) -> Button:
 		button.add_theme_stylebox_override(state, _ref_square_style(state == "pressed" or state == "hover_pressed") if framed else _square_style(state == "pressed" or state == "hover_pressed"))
 	var pic: TextureRect
 	if art.begins_with("res://"):
-		pic = UiKit.picture(load(art), SQUARE_BUTTON - 24)
+		pic = UiKit.picture(load(art), SQUARE_SIDE * 0.72)
+		pic.size = Vector2(SQUARE_SIDE, SQUARE_SIDE) * 0.72
 	else:
-		pic = Juice.picture(art, Vector2(SQUARE_BUTTON - 24, SQUARE_BUTTON - 24))
+		pic = Juice.picture(art, Vector2(SQUARE_SIDE * 0.72, SQUARE_SIDE * 0.72))
 	if art.begins_with("fun/"):
 		pic.texture = load("res://assets/ui/%s.png" % art)
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2031,19 +2046,26 @@ func _show_shop_info(uid: int) -> void:
 ## The workshop's Inventory tab: stored stations, each with a button to put it
 ## back on the grid.
 func _workshop_inventory(body: VBoxContainer) -> void:
+	# Every stall in the market: a tap opens its menu (restock, upgrade, what it sells)
+	var placed: Array = GameState.placed_stalls()
+	if not placed.is_empty():
+		body.add_child(_section_title("Your stalls"))
+		var open_cards: Array = []
+		for s in placed:
+			open_cards.append(_inventory_card("stalllevel:%s:%d" % [s["kind"], int(s["level"])],
+					str(GameData.shops[s["kind"]]["name"]), "Open", _show_shop_info.bind(int(s["uid"])), "OpenStall"))
+		body.add_child(_tile_grid(open_cards, 3))
 	var waiting: Array = GameState.stored_stalls()
 	if not waiting.is_empty():
-		body.add_child(_section_title("Stalls waiting for a market spot"))
+		body.add_child(_section_title("Stalls to place"))
 		var stall_cards: Array = []
 		for s in waiting:
 			var column := VBoxContainer.new()
 			column.add_theme_constant_override("separation", 8)
-			var pic := Picto.row(["stalllevel:%s:%d" % [s["kind"], int(s["level"])]], 130.0, BROWN)
-			pic.custom_minimum_size = Vector2(0, 140)
+			var pic := Picto.row(["stalllevel:%s:%d" % [s["kind"], int(s["level"])]], 110.0, BROWN)
+			pic.custom_minimum_size = Vector2(0, 120)
 			column.add_child(pic)
-			var name := _title(str(GameData.shops[s["kind"]]["name"]), 30, BROWN, true)
-			name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			column.add_child(name)
+			column.add_child(_inventory_name(str(GameData.shops[s["kind"]]["name"])))
 			var uid := int(s["uid"])
 			var place := _merge_button(func():
 				GameState.place_stall(uid)
@@ -2065,12 +2087,10 @@ func _workshop_inventory(body: VBoxContainer) -> void:
 	for m in stored:
 		var column := VBoxContainer.new()
 		column.add_theme_constant_override("separation", 8)
-		var pic := Picto.row(["machine:%s:%d" % [m["kind"], int(m["level"])]], 130.0, BROWN)
-		pic.custom_minimum_size = Vector2(0, 140)
+		var pic := Picto.row(["machine:%s:%d" % [m["kind"], int(m["level"])]], 110.0, BROWN)
+		pic.custom_minimum_size = Vector2(0, 120)
 		column.add_child(pic)
-		var name := _title(str(GameData.machines[m["kind"]]["name"]), 30, BROWN, true)
-		name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		column.add_child(name)
+		column.add_child(_inventory_name(str(GameData.machines[m["kind"]]["name"])))
 		var uid := int(m["uid"])
 		var place := _merge_button(func():
 			GameState.place_machine(uid)
@@ -2079,6 +2099,34 @@ func _workshop_inventory(body: VBoxContainer) -> void:
 		column.add_child(place)
 		cards.append(_card(column, 18))
 	body.add_child(_tile_grid(cards, 3))
+
+
+## A card's name in the inventory: fixed width, wraps instead of widening the window.
+func _inventory_name(text: String) -> Label:
+	var name := _title(text, 26, BROWN, true)
+	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name.custom_minimum_size = Vector2(INVENTORY_CARD, 0)
+	return name
+
+
+## One inventory card: picture, name and a button.
+func _inventory_card(picture: String, text: String, label: String, on_press: Callable, button_name := "") -> Control:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	var pic := Picto.row([picture], 110.0, BROWN)
+	pic.custom_minimum_size = Vector2(0, 120)
+	column.add_child(pic)
+	column.add_child(_inventory_name(text))
+	var button := _merge_button(on_press, label)
+	if button_name != "":
+		button.name = button_name
+	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	column.add_child(button)
+	return _card(column, 14)
+
+
+const INVENTORY_CARD := 190.0
 
 
 # --- The local market ------------------------------------------------------------

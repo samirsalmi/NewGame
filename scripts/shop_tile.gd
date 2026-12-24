@@ -89,24 +89,7 @@ func setup(stall_uid: int) -> void:
 	tag.add_child(_stock)
 	_picture.add_child(tag)
 	_picture.resized.connect(func(): tag.position = Vector2(_picture.size.x - tag.get_combined_minimum_size().x + 4, -6))
-	# A round wooden "i" at the picture's bottom-left opens the stall's menu
-	# (restock, upgrade, what it sells), so it doesn't need a long press
-	var menu := TextureButton.new()
-	menu.name = "StallMenu"
-	# No wooden "i" any more (Mr.Salmi, Dec 23): the paper tag itself opens the menu,
-	# so this button is an unseen area laid over the tag
-	menu.ignore_texture_size = true
-	menu.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	menu.custom_minimum_size = Vector2(100, 70)
-	menu.size = Vector2(100, 70)
-	menu.mouse_filter = Control.MOUSE_FILTER_STOP
-	menu.pressed.connect(func(): info_requested.emit(uid))
-	menu.button_down.connect(func():
-		menu.pivot_offset = menu.size / 2.0
-		menu.scale = Vector2(0.88, 0.88))
-	menu.button_up.connect(func(): menu.scale = Vector2.ONE)
-	_picture.add_child(menu)
-	_picture.resized.connect(func(): menu.position = Vector2(_picture.size.x - 96, 90 - 56))
+	# The stall's menu opens from the workshop's inventory, so taps on the stall only buy (Mr.Salmi)
 	var tag_art := "res://assets/ui/ref/stall_tag.png"
 	if ResourceLoader.exists(tag_art):
 		# A paper tag hanging from the awning saying what the stall sells
@@ -263,11 +246,8 @@ func _gui_input(event: InputEvent) -> void:
 		if event.pressed:
 			_pressed_at = GameState.now()
 		elif _pressed_at >= 0.0:
-			var held := GameState.now() - _pressed_at
 			_pressed_at = -1.0
-			if held >= LONG_PRESS:
-				info_requested.emit(uid)
-			else:
+			if true:
 				pivot_offset = size / 2.0
 				scale = Vector2(0.92, 0.92)
 				create_tween().tween_property(self, "scale", Vector2.ONE, 0.2) \

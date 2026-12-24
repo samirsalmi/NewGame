@@ -295,6 +295,11 @@ func _ready() -> void:
 						await get_tree().create_timer(0.8).timeout
 						main._confirm_level_down(int(GS.stalls_of("fruit_stall")[-1]["uid"]))
 				"machines": main._show_workshop("machines")
+				"inventory":
+					# One stall waiting for a spot, so the inventory shows both lists
+					GS._add_stall("vegetable_stall", 2)
+					GS.stalls[-1]["placed"] = false
+					main._show_workshop("inventory")
 				"menu": main._show_menu()
 				"item": main._show_item("carrot")
 				"dish": main._show_item("carrot_and_apple_salad")

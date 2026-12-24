@@ -45,7 +45,7 @@ var _press_position := Vector2.ZERO
 func _init(event_kind := "farm") -> void:
 	kind = event_kind
 	name = "Event_" + kind
-	custom_minimum_size = Vector2(WIDTH, 340)
+	custom_minimum_size = Vector2(WIDTH, 372)
 	mouse_filter = Control.MOUSE_FILTER_PASS   # lets the row scroll when dragged
 
 

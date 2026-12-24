@@ -14,9 +14,9 @@ const GlyphScript := preload("res://scripts/glyph.gd")
 const Juice := preload("res://scripts/juice.gd")
 const CARD_TOP := 78.0       # the person's head rises above the card
 const FIGURE_WIDTH := 212.0   # a little smaller than before, so a double order fits beside the person
-const ICON := 100.0
+const ICON := 88.0
 const TAP_DISTANCE := 24.0
-const TAG_SIZE := Vector2(150, 61)
+const TAG_SIZE := Vector2(124, 52)
 const BROWN := Color("4a2c1a")
 
 static var _figures: Array = []   # whole-figure pictures found in assets/customers/
@@ -47,7 +47,7 @@ var _time := 0.0
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(500, 340)
+	custom_minimum_size = Vector2(500, 372)
 	mouse_filter = Control.MOUSE_FILTER_PASS   # lets the row scroll when dragged
 
 
@@ -91,8 +91,9 @@ func _ready() -> void:
 		ref.texture_margin_bottom = 52
 		ref.content_margin_left = 22
 		ref.content_margin_right = 22
-		ref.content_margin_top = 46
-		ref.content_margin_bottom = 30   # the coin pill sits inside the frame, clear of its bottom edge
+		ref.content_margin_top = 52
+		ref.content_margin_bottom = 36
+		ref.content_margin_right = 30   # the coin pill sits inside the frame, clear of its bottom edge
 		_card.add_theme_stylebox_override("panel", ref)
 	_body.add_child(_card)
 
@@ -101,7 +102,7 @@ func _ready() -> void:
 	row.add_theme_constant_override("separation", 0)
 	_card.add_child(row)
 	var room := Control.new()   # where the person stands
-	room.custom_minimum_size = Vector2(FIGURE_WIDTH - 14, 0)
+	room.custom_minimum_size = Vector2(FIGURE_WIDTH - 44, 0)   # the person may overlap the order a little, so it all fits
 	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(room)
 
@@ -151,7 +152,7 @@ func _ready() -> void:
 	var coin := GlyphScript.new("coin", TAG_SIZE.y * 0.78)
 	coin.position = knob - coin.size / 2.0
 	tag.add_child(coin)
-	_pay = UiKit.label("", 34, BROWN)
+	_pay = UiKit.label("", 29, BROWN)
 	_pay.add_theme_font_override("font", UiKit.FONT_BOLD)
 	_pay.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_pay.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -173,8 +174,8 @@ func _ready() -> void:
 	var xp_line := HBoxContainer.new()
 	xp_line.add_theme_constant_override("separation", 2)
 	xp_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	xp_line.add_child(GlyphScript.new("star", 30.0))
-	_xp = UiKit.label("", 26, Color.WHITE)
+	xp_line.add_child(GlyphScript.new("star", 24.0))
+	_xp = UiKit.label("", 22, Color.WHITE)
 	_xp.add_theme_font_override("font", UiKit.FONT_BOLD)
 	xp_line.add_child(_xp)
 	_xp_row.add_child(xp_line)
