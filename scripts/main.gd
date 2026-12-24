@@ -39,7 +39,7 @@ const PILL_ICON := 90.0
 const PANEL_WIDTH := 1050.0
 const CLOSE_SIDE := 104.0
 const TILE_SIDE := 196.0
-const DOCK_HEIGHT := 352.0
+const DOCK_HEIGHT := 412.0   # the room the shorter order cards gave back goes to the stations and buttons (Mr.Salmi)
 const SQUARE_BUTTON := 132.0
 const SIDE_BUTTON := 92.0
 const MARKET_CARD := Vector2(272, 390)    # one card in the market's rows of three              # the big tiles in item, dish and station panels
@@ -429,7 +429,7 @@ func _build_customers() -> Control:
 	# The special events (farm, market, renovation) first, then a divider and
 	# six orders; the row opens on the first order and drags sideways.
 	var holder := Control.new()
-	holder.custom_minimum_size = Vector2(0, 418)
+	holder.custom_minimum_size = Vector2(0, 346)
 	holder.mouse_filter = Control.MOUSE_FILTER_PASS
 	var scroll := ScrollContainer.new()
 	scroll.name = "OrdersScroll"
@@ -470,7 +470,7 @@ func _build_customers() -> Control:
 ## A thin gold post with a star between the events and the orders.
 func _events_divider() -> Control:
 	var post := Control.new()
-	post.custom_minimum_size = Vector2(26, 412)
+	post.custom_minimum_size = Vector2(26, 340)
 	post.mouse_filter = Control.MOUSE_FILTER_PASS
 	post.draw.connect(func():
 		var x := post.size.x / 2.0

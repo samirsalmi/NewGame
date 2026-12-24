@@ -71,15 +71,17 @@ static func button(b: Button, colour := "green", font_size := 34, h := 30.0) -> 
 	b.add_theme_font_override("font", TITLE_FONT)
 	b.add_theme_font_size_override("font_size", font_size)
 	b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, 102)   # the pill art needs this height to keep its round ends
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER   # never stretched taller than the art, so the ends stay round
 
 
 static func _ref_pill(name: String, h: float, shade: float) -> StyleBoxTexture:
 	var p := StyleBoxTexture.new()
 	p.texture = load(REF + name + ".png")
-	p.texture_margin_left = 56
-	p.texture_margin_right = 56
-	p.texture_margin_top = 40
-	p.texture_margin_bottom = 46
+	# The pill art is exactly a button's height (102), so its round ends are never stretched
+	p.texture_margin_left = 50
+	p.texture_margin_right = 50
+	p.texture_margin_top = 36
+	p.texture_margin_bottom = 41
 	p.content_margin_left = h
 	p.content_margin_right = h
 	p.content_margin_top = 10

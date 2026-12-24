@@ -34,6 +34,9 @@ func _ready() -> void:
 		GS.machines[2]["end"] = GS.now() - 1   # a finished juice waiting in its station
 	GS._add_stall("fruit_stall", 2)
 	GS.stalls[0]["stock"] = 0
+	if "--stocked" in OS.get_cmdline_user_args():
+		GS.stalls[0]["stock"] = 50   # a stall with stock, to show its blue price pill
+		GS.free_tap_at = GS.now() + 600
 	GS._find_held()
 	GS.layout_changed.emit()
 	GS.guide_done = true

@@ -134,6 +134,7 @@ func setup(stall_uid: int) -> void:
 
 	_price_pill = PanelContainer.new()
 	_price_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_price_pill.custom_minimum_size = Vector2(0, 56)   # the small pill art's own height, so its ends stay round
 	_price_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_free_style = _pill_style("green")
 	_paid_style = _pill_style("blue")
@@ -223,11 +224,11 @@ func _pill_style(colour: String) -> StyleBox:
 	if colour == "blue":
 		# The reference's sky-blue pill with its gold rim (the bolt on it is the pill's own)
 		var p := StyleBoxTexture.new()
-		p.texture = load("res://assets/ui/ref/energy_pill_blue.png")
-		p.texture_margin_left = 54
-		p.texture_margin_right = 54
-		p.texture_margin_top = 30
-		p.texture_margin_bottom = 30
+		p.texture = load("res://assets/ui/ref/energy_pill_blue_small.png")   # drawn at its own small size, so it isn't squashed
+		p.texture_margin_left = 28
+		p.texture_margin_right = 28
+		p.texture_margin_top = 16
+		p.texture_margin_bottom = 16
 		p.content_margin_left = 22
 		p.content_margin_right = 20
 		p.content_margin_top = 6

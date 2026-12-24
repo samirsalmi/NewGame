@@ -47,7 +47,7 @@ var _time := 0.0
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(500, 412)
+	custom_minimum_size = Vector2(500, 340)
 	mouse_filter = Control.MOUSE_FILTER_PASS   # lets the row scroll when dragged
 
 
@@ -91,8 +91,8 @@ func _ready() -> void:
 		ref.texture_margin_bottom = 52
 		ref.content_margin_left = 22
 		ref.content_margin_right = 22
-		ref.content_margin_top = 64
-		ref.content_margin_bottom = 42   # the coin pill sits inside the frame, clear of its bottom edge
+		ref.content_margin_top = 46
+		ref.content_margin_bottom = 30   # the coin pill sits inside the frame, clear of its bottom edge
 		_card.add_theme_stylebox_override("panel", ref)
 	_body.add_child(_card)
 
@@ -111,10 +111,6 @@ func _ready() -> void:
 	order.add_theme_constant_override("separation", 6)
 	order.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(order)
-	var top_gap := Control.new()   # room for the send-away button
-	top_gap.custom_minimum_size = Vector2(0, 22)
-	top_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	order.add_child(top_gap)
 	# One box per wanted item: two for a double order (a dish with a dessert
 	# or a drink), side by side
 	_boxes = HBoxContainer.new()
@@ -134,7 +130,13 @@ func _ready() -> void:
 	tag.custom_minimum_size = TAG_SIZE
 	tag.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	order.add_child(tag)
+	# XP and money share one row under the dish; with no XP the money sits centred (Mr.Salmi)
+	var money_row := HBoxContainer.new()
+	money_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	money_row.add_theme_constant_override("separation", 10)
+	money_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	order.add_child(money_row)
+	money_row.add_child(tag)
 	# A flat beige pill, no inset (Mr.Salmi, Dec 23)
 	tag.texture = null
 	var flat := Panel.new()
@@ -167,8 +169,7 @@ func _ready() -> void:
 	badge.content_margin_top = 2
 	badge.content_margin_bottom = 2
 	_xp_row.add_theme_stylebox_override("panel", badge)
-	_xp_row.position = Vector2(-22, -20)
-	_xp_row.z_index = 2
+	_xp_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var xp_line := HBoxContainer.new()
 	xp_line.add_theme_constant_override("separation", 2)
 	xp_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -177,7 +178,8 @@ func _ready() -> void:
 	_xp.add_theme_font_override("font", UiKit.FONT_BOLD)
 	xp_line.add_child(_xp)
 	_xp_row.add_child(xp_line)
-	_icon.add_child(_xp_row)
+	money_row.add_child(_xp_row)
+	money_row.move_child(_xp_row, 0)
 
 	# The Serve button: a see-through green button over the order boxes once
 	# the board holds everything; a tap sells (dragging still works too)
@@ -250,7 +252,7 @@ func _make_box() -> PanelContainer:
 func _place() -> void:
 	_figure.position = Vector2(8, 0)
 	_figure.size = Vector2(FIGURE_WIDTH, size.y - 10)
-	_send_away.position = Vector2(size.x - 60, CARD_TOP - 24)
+	_send_away.position = Vector2(size.x - 74, CARD_TOP + 14)   # on the card's top-right corner
 	_figure.queue_redraw()
 
 
