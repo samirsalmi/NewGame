@@ -742,8 +742,23 @@ func open_orders() -> void:
 		card.add_child(row)
 		if not GameState.farm_order_ready(i):
 			row.add_child(UiKit.picture(FarmLandScript.art_texture("farm/truck"), 110.0))
-			row.add_child(UiKit.label("Next truck soon", 34, Color("8a6a4a"), false))
+			var wait_label := UiKit.label("Next truck in %s" % GameState.time_text(GameState.farm_order_wait_left(i)), 34, Color("8a6a4a"), false)
+			wait_label.name = "TruckWait"
+			row.add_child(wait_label)
 			column.add_child(card)
+			# counts down each second; the window refreshes when the truck comes
+			var tick := Timer.new()
+			tick.wait_time = 1.0
+			tick.autostart = true
+			var slot := i
+			tick.timeout.connect(func():
+				var left := GameState.farm_order_wait_left(slot)
+				if left <= 0:
+					tick.stop()
+					open_orders()
+				else:
+					wait_label.text = "Next truck in %s" % GameState.time_text(left))
+			card.add_child(tick)
 			continue
 		for g in order["want"]:
 			row.add_child(_good_tile(str(g), GameState.barn_count(str(g)), int(order["want"][g])))

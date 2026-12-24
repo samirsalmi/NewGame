@@ -191,6 +191,7 @@ func _ready() -> void:
 							"farmorders":
 								GS.farm_orders.clear()
 								GS._fill_orders()
+								GS.farm_orders[1]["after"] = GS.now() + 105.0   # one truck on its way
 								main._farm_map.open_orders()
 							"farmdig": main._farm_map.set_tool("dig")
 							"farmharvest": main._farm_map.set_tool("harvest")

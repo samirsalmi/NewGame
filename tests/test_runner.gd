@@ -1683,6 +1683,9 @@ func _test_farm_production() -> void:
 	GS.add_to_barn(order["want"])
 	cash_then = GS.cash
 	check(GS.deliver_farm_order(0) and GS.cash == cash_then + int(order["cash"]) and GS.farm_orders.size() == 3, "sending it pays cash and a new order comes")
+	check(not GS.farm_order_ready(0) and GS.farm_order_wait_left(0) > 100 and GS.farm_order_wait_left(0) <= 120, "the next order after a send comes in after a 2-minute wait")
+	check(not GS.deliver_farm_order(0), "a waiting order can't be sent")
+	GS.farm_orders[0]["after"] = 0.0
 	check(GS.skip_farm_order(1) and not GS.farm_order_ready(1), "a skipped order is replaced after a wait")
 	# Orders ask only for what the farm can make, plus one pointing to the cheapest next building
 	var reach: Array = GS._farm_goods_in_reach()

@@ -1998,6 +1998,13 @@ func farm_order_ready(i: int) -> bool:
 	return i < farm_orders.size() and now() >= float(farm_orders[i].get("after", 0.0))
 
 
+## Seconds until a waiting order comes in (0 when it is here).
+func farm_order_wait_left(i: int) -> int:
+	if i >= farm_orders.size():
+		return 0
+	return maxi(0, int(ceil(float(farm_orders[i].get("after", 0.0)) - now())))
+
+
 func deliver_farm_order(i: int) -> bool:
 	if not farm_building_built("orders") or not farm_order_ready(i):
 		return false
@@ -2006,7 +2013,9 @@ func deliver_farm_order(i: int) -> bool:
 		_refuse("Not enough in the barn yet.")
 		return false
 	cash += int(order["cash"])
-	farm_orders[i] = _new_farm_order()
+	var fresh := _new_farm_order()
+	fresh["after"] = now() + float(rule("farm_order_cooldown", 120))   # the next truck takes a while to come
+	farm_orders[i] = fresh
 	sound.emit("coins")
 	farm_order_done.emit(i, int(order["cash"]), int(order["xp"]))
 	add_farm_xp(int(order["xp"]))
