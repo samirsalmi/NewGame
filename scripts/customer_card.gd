@@ -145,7 +145,7 @@ func _ready() -> void:
 	flat.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	flat.offset_top = 4
 	flat.offset_bottom = -4
-	flat.add_theme_stylebox_override("panel", UiKit.box(Color("efdcb6"), 26))
+	flat.add_theme_stylebox_override("panel", UiKit.box(Color("efdcb6"), 26, 0, 3, Color("c99a5e")))   # thin honey edge, so it stands out
 	tag.add_child(flat)
 	var knob := Vector2(51, 50) * (TAG_SIZE.y / 104.0)
 	var coin := GlyphScript.new("coin", TAG_SIZE.y * 0.78)
@@ -232,7 +232,8 @@ func _make_box() -> PanelContainer:
 	var box := PanelContainer.new()
 	box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var bare := StyleBoxEmpty.new()   # the reference shows the dish on the card itself, with no box
+	# A soft beige tile with a thin honey edge, so the dish stands out on the white card (Mr.Salmi)
+	var bare := UiKit.box(Color("f3e3c3"), 18, 0, 3, Color("c99a5e"))
 	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
 		bare.set_content_margin(side, 6)
 	box.add_theme_stylebox_override("panel", bare)
